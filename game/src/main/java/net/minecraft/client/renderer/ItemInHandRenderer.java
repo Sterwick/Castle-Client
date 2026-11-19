@@ -4,6 +4,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.MoreObjects;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.effects.SpearAnimations;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -47,6 +48,8 @@ public class ItemInHandRenderer {
    private static final float ITEM_POS_X = 0.56F;
    private static final float ITEM_POS_Y = -0.52F;
    private static final float ITEM_POS_Z = -0.72F;
+   /** Castle Client: first-person item size when Smaller Tools is enabled. */
+   private static final float CASTLE_SMALLER_TOOLS_SCALE = 0.75F;
    private static final float ITEM_PRESWING_ROT_Y = 45.0F;
    private static final float ITEM_SWING_X_ROT_AMOUNT = -80.0F;
    private static final float ITEM_SWING_Y_ROT_AMOUNT = -20.0F;
@@ -138,7 +141,16 @@ public class ItemInHandRenderer {
       if (!itemStack.isEmpty()) {
          ItemStackRenderState renderState = new ItemStackRenderState();
          this.itemModelResolver.updateForTopItem(renderState, itemStack, type, mob.level(), mob, mob.getId() + type.ordinal());
+         boolean firstPerson = type == ItemDisplayContext.FIRST_PERSON_LEFT_HAND || type == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+         boolean smallerTools = firstPerson && CastleClientBridge.isSmallerToolsEnabled();
+         if (smallerTools) {
+            poseStack.pushPose();
+            poseStack.scale(CASTLE_SMALLER_TOOLS_SCALE, CASTLE_SMALLER_TOOLS_SCALE, CASTLE_SMALLER_TOOLS_SCALE);
+         }
          renderState.submit(poseStack, submitNodeCollector, lightCoords, OverlayTexture.NO_OVERLAY, 0);
+         if (smallerTools) {
+            poseStack.popPose();
+         }
       }
    }
 

@@ -73,12 +73,12 @@ public class CastleClientBridge {
 	public static native boolean isArmorHudEnabled();
 
 	/**
-	 * True while the Pie Chart mod is enabled. Minecraft decides whether to
-	 * collect the frame profile from this, and the HUD draws the chart.
+	 * True while the Smaller Tools mod is enabled. The first-person item
+	 * renderer shrinks the held item while this is on.
 	 */
 	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
-			+ " && window.CastleClient.pieChart);")
-	public static native boolean isPieChartEnabled();
+			+ " && window.CastleClient.smallerTools);")
+	public static native boolean isSmallerToolsEnabled();
 
 	/**
 	 * True while the No Hurt Cam mod is enabled. The camera shake from taking

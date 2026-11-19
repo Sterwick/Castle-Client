@@ -227,7 +227,8 @@
 
 			// The game polls these flags every frame: the lightmap reads
 			// `fullbright`; the HUD reads `totemCounter`, `keystrokes`,
-			// `appleSkin`, `minimap`, `armorHud` and `pieChart`.
+			// `appleSkin`, `minimap` and `armorHud`; the first-person item
+			// renderer reads `smallerTools`.
 			function setModFlag(flag, on) {
 				if (!window.CastleClient) window.CastleClient = {};
 				window.CastleClient[flag] = !!on;
@@ -286,10 +287,10 @@
 					description: "Shows your armor and durability next to the hotbar, like uku's Armor HUD.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("armorHud", on); } },
-				{ id: "pie-chart", name: "Pie Chart", flag: "pieChart",
-					description: "Shows the vanilla frame profiler pie chart, even without the F3 screen.",
+				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools",
+					description: "Shrinks the item in your first-person hand so it covers less of the screen.",
 					enabled: false,
-					onToggle: function (on) { setModFlag("pieChart", on); } },
+					onToggle: function (on) { setModFlag("smallerTools", on); } },
 				{ id: "no-hurt-cam", name: "No Hurt Cam", flag: "noHurtCam",
 					description: "Stops the camera shake when you take damage.",
 					enabled: false,
@@ -469,7 +470,7 @@
 			window.CastleClient.appleSkin = state.appleskin === undefined ? false : !!state.appleskin;
 			window.CastleClient.minimap = state.minimap === undefined ? false : !!state.minimap;
 			window.CastleClient.armorHud = state["armor-hud"] === undefined ? false : !!state["armor-hud"];
-			window.CastleClient.pieChart = state["pie-chart"] === undefined ? false : !!state["pie-chart"];
+			window.CastleClient.smallerTools = state["smaller-tools"] === undefined ? false : !!state["smaller-tools"];
 			window.CastleClient.noHurtCam = state["no-hurt-cam"] === undefined ? false : !!state["no-hurt-cam"];
 			window.CastleClient.dynamicFov = state["dynamic-fov"] === undefined ? true : !!state["dynamic-fov"];
 			window.CastleClient.entityCulling = state["entity-culling"] === undefined ? false : !!state["entity-culling"];

@@ -187,7 +187,7 @@ function menuState(cdp) {
       appleskin: !!document.querySelector('.castle-mod-row[data-mod-id="appleskin"]'),
       minimap: !!document.querySelector('.castle-mod-row[data-mod-id="minimap"]'),
       armorHud: !!document.querySelector('.castle-mod-row[data-mod-id="armor-hud"]'),
-      pieChart: !!document.querySelector('.castle-mod-row[data-mod-id="pie-chart"]'),
+      smallerTools: !!document.querySelector('.castle-mod-row[data-mod-id="smaller-tools"]'),
       noHurtCam: !!document.querySelector('.castle-mod-row[data-mod-id="no-hurt-cam"]'),
       dynamicFov: !!document.querySelector('.castle-mod-row[data-mod-id="dynamic-fov"]'),
       entityCulling: !!document.querySelector('.castle-mod-row[data-mod-id="entity-culling"]'),
@@ -303,8 +303,8 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 19 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.pieChart && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.blockOutline && menu.lowFire && menu.shulkerTooltips,
-    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, pieChart: menu.pieChart, noHurtCam: menu.noHurtCam, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips }));
+    menu.rows === 19 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.blockOutline && menu.lowFire && menu.shulkerTooltips,
+    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips }));
   check("empty placeholder boxes fill the grid", menu.placeholders >= 8,
     String(menu.placeholders));
   check(`panel is centered (dx=${menu.dx.toFixed(1)}, dy=${menu.dy.toFixed(1)})`,
@@ -375,7 +375,7 @@ async function main() {
   check("Totem Counter state persists", totemToggle.stored === false, JSON.stringify(totemToggle));
 
   const modToggles = await evaluate(cdp, `(() => {
-    const flags = { keystrokes: "keystrokes", appleskin: "appleSkin", minimap: "minimap", "armor-hud": "armorHud", "pie-chart": "pieChart", "no-hurt-cam": "noHurtCam", "dynamic-fov": "dynamicFov" };
+    const flags = { keystrokes: "keystrokes", appleskin: "appleSkin", minimap: "minimap", "armor-hud": "armorHud", "smaller-tools": "smallerTools", "no-hurt-cam": "noHurtCam", "dynamic-fov": "dynamicFov" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -408,11 +408,11 @@ async function main() {
     JSON.stringify(modToggles["armor-hud"]));
   check("Armor HUD state persists", modToggles["armor-hud"].stored === false,
     JSON.stringify(modToggles["armor-hud"]));
-  check("Pie Chart flips its HUD flag",
-    modToggles["pie-chart"].on === true && modToggles["pie-chart"].off === true,
-    JSON.stringify(modToggles["pie-chart"]));
-  check("Pie Chart state persists", modToggles["pie-chart"].stored === false,
-    JSON.stringify(modToggles["pie-chart"]));
+  check("Smaller Tools flips its render flag",
+    modToggles["smaller-tools"].on === true && modToggles["smaller-tools"].off === true,
+    JSON.stringify(modToggles["smaller-tools"]));
+  check("Smaller Tools state persists", modToggles["smaller-tools"].stored === false,
+    JSON.stringify(modToggles["smaller-tools"]));
 
   const newModToggles = await evaluate(cdp, `(() => {
     const flags = { "fast-crystals": "fastCrystals", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips" };

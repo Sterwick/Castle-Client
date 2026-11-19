@@ -318,26 +318,7 @@ public class Hud {
          } else if (this.minecraft.gui.screen() != null && this.minecraft.gui.screen().isInGameUi()) {
             this.extractSubtitleOverlay(graphics, true);
          }
-
-         if (!this.isHidden && CastleClientBridge.isPieChartEnabled()) {
-            this.extractCastlePieChart(graphics);
-         }
       }
-   }
-
-   /**
-    * Castle Client: Pie Chart mod. Draws the vanilla frame-profiler pie chart
-    * while the F3 debug screen is hidden; when the debug overlay already shows
-    * it, that path draws the single chart instead.
-    */
-   private void extractCastlePieChart(final GuiGraphicsExtractor graphics) {
-      if (this.minecraft.level == null || this.debugOverlay.showProfilerChart()) {
-         return;
-      }
-
-      graphics.nextStratum();
-      this.debugOverlay.getProfilerPieChart().setBottomOffset(10);
-      this.debugOverlay.getProfilerPieChart().extractRenderState(graphics);
    }
 
    private void extractBossOverlay(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {

@@ -142,7 +142,7 @@ Headless Chrome boots the real client, dismisses the first-launch profile and
 username screens, checks the title screen (including the Mods button), the mod
 overlay (Right Shift, Escape, outside click, centering, search bar, two-column
 grid, Fullbright + Totem Counter + Keystrokes + AppleSkin + Minimap +
-Armor HUD + Pie Chart with empty placeholders, each mod flag including Crystal
+Armor HUD + Smaller Tools with empty placeholders, each mod flag including Crystal
 Optimizer, Block Outline, Low Fire and Shulker Tooltips, the Block Outline
 right-click colour panel, the On/Off toggle,
 and that Right Shift stays inert while the game reports a focused text field), then

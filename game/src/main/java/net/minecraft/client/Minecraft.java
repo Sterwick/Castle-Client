@@ -871,8 +871,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
          while (this.running) {
             try {
                SingleTickProfiler tickProfiler = SingleTickProfiler.createTickProfiler("Renderer");
-               boolean shouldCollectFrameProfile = this.getDebugOverlay().showProfilerChart()
-                     || (this.level != null && CastleClientBridge.isPieChartEnabled());
+               boolean shouldCollectFrameProfile = this.getDebugOverlay().showProfilerChart();
 
                try (Profiler.Scope ignored = Profiler.use(this.constructProfiler(shouldCollectFrameProfile, tickProfiler))) {
                   this.metricsRecorder.startTick();

@@ -56,7 +56,7 @@ public class CastleClientBridge {
 		return false;
 	}
 
-	public static boolean isPieChartEnabled() {
+	public static boolean isSmallerToolsEnabled() {
 		// No mod menu outside the browser client.
 		return false;
 	}

@@ -120,7 +120,7 @@ public class ChatListener {
             LocalPlayer receiver = this.minecraft.player;
             if (receiver != null && receiver.chatAbilities().canReceivePlayerMessages()) {
                Component decoratedMessage = boundChatType.decorate(CHAT_VALIDATION_ERROR);
-               this.minecraft.gui.hud.getChat().addPlayerMessage(decoratedMessage, null, GuiMessageTag.chatError());
+               this.minecraft.gui.hud.getChat().addPlayerMessage(decoratedMessage, null, GuiMessageTag.chatError(), senderId);
                this.minecraft.getNarrator().saySystemChatQueued(boundChatType.decorateNarration(CHAT_VALIDATION_ERROR));
                this.previousMessageTime = Util.getMillis();
                return true;
@@ -136,7 +136,7 @@ public class ChatListener {
          LocalPlayer receiver = this.minecraft.player;
          if (receiver != null && receiver.chatAbilities().canReceivePlayerMessages()) {
             Component decoratedMessage = boundChatType.decorate(message);
-            this.minecraft.gui.hud.getChat().addPlayerMessage(decoratedMessage, null, GuiMessageTag.system());
+            this.minecraft.gui.hud.getChat().addPlayerMessage(decoratedMessage, null, GuiMessageTag.system(), null);
             this.narrateChatMessage(boundChatType, message);
             this.previousMessageTime = Util.getMillis();
             return true;
@@ -170,12 +170,12 @@ public class ChatListener {
             MessageSignature signature = message.signature();
             FilterMask filterMask = message.filterMask();
             if (filterMask.isEmpty()) {
-               this.minecraft.gui.hud.getChat().addPlayerMessage(decoratedMessage, signature, tag);
+               this.minecraft.gui.hud.getChat().addPlayerMessage(decoratedMessage, signature, tag, sender.getId());
                this.narrateChatMessage(boundChatType, message.decoratedContent());
             } else {
                Component filteredContent = filterMask.applyWithFormatting(message.signedContent());
                if (filteredContent != null) {
-                  this.minecraft.gui.hud.getChat().addPlayerMessage(boundChatType.decorate(filteredContent), signature, tag);
+                  this.minecraft.gui.hud.getChat().addPlayerMessage(boundChatType.decorate(filteredContent), signature, tag, sender.getId());
                   this.narrateChatMessage(boundChatType, filteredContent);
                }
             }

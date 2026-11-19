@@ -13,7 +13,7 @@ player-facing branding and adds the Castle Client mod-menu overlay.
 | Splash text | Moved below the taller 3:1 logo (`SplashRenderer`). |
 | Menu background | `Panorama.extractRenderState` draws one static, pre-darkened frame (`castle_menu.png`) cover-fitted to the window instead of the vanilla spinning cube-map panorama; the cube-map files stay in the pack but are never rendered, and the Panorama Speed accessibility slider no longer has a visible effect. The source photo is `panorama.png` in the repo root; regenerate the frame with `npm run make:menu-background`, which downsamples to 1920 px wide and multiplies brightness by 0.72. If the packed texture is missing, the client draws a dark fallback gradient instead of the magenta checkerboard. |
 | Web shells | `target_teavm/src/web/index.html` and `target_teavm_wasm_gc/src/web/index.html` use Castle Client titles, metadata, favicon, boot logo, countdown text and loading copy. The Mojang red boot stage was removed. |
-| Mod menu | A centered, tall overlay injected into both web shells, opened by the **Mods** button directly below **Multiplayer** on the title screen, or by **Right Shift**. It closes with Right Shift, Escape, or a click outside. It has a search bar and a scrollable two-column grid. **Fullbright** bypasses the vanilla gamma clamp in the lightmap renderer, **Totem Counter** draws a totem icon plus your combined totem count in the top-left corner, **Keystrokes** shows animated WASD/space, LMB/RMB CPS and FPS, **AppleSkin** recolours the black outline of the saturated part of the hunger bar to gold and adds food values to tooltips, **Minimap** draws a circular Xaero-style map with coordinates in the top-right corner, **Armor HUD** shows your four armor slots and their durability next to the hotbar, **Smaller Tools** shrinks the item in your first-person hand so it covers less of the screen, **No Hurt Cam** removes the damage camera shake, **Dynamic FOV** lets sprinting and speed effects widen the view (on by default; turn it off to lock the FOV), **Health Bars** draws simple mob and player health bars above entities (note: some servers consider health bars cheating, so check their rules), **Visual FPS Boosts** renders the world at 70% internal resolution and caps far entities, particles and block entities (the largest FPS gain, at the cost of a softer image), **Smart Hitboxes** outlines the entity under the crosshair, **Mouse Tweaks** scroll-to-move works in containers, **Crystal Optimizer** clears a crystal you hit without waiting for the server, **Block Outline** draws the block outline in a colour you pick, **Low Fire** lowers the burning overlay, **Shulker Tooltips** shows a shulker box's 9x3 contents in its tooltip, and the remaining grid slots are empty placeholder boxes. Right-click a **Block Outline** card to open its colour picker. The **Zoom** mod is always on and is not listed in the panel: hold **Z** to zoom. Right Shift never opens the panel while a text field has focus, so typing in chat cannot trigger it. |
+| Mod menu | A centered, tall overlay injected into both web shells, opened by the **Mods** button directly below **Multiplayer** on the title screen, or by **Right Shift**. It closes with Right Shift, Escape, or a click outside. It has a search bar and a scrollable two-column grid. **Fullbright** bypasses the vanilla gamma clamp in the lightmap renderer, **Totem Counter** draws a totem icon plus your combined totem count in the top-left corner, **Keystrokes** shows animated WASD/space, LMB/RMB CPS and FPS, **AppleSkin** recolours the black outline of the saturated part of the hunger bar to gold and adds food values to tooltips, **Minimap** draws a circular Xaero-style map with coordinates in the top-right corner, **Armor HUD** shows your four armor slots and their durability next to the hotbar, **Chat Heads** draws the sender's skin beside player chat lines, **Smaller Tools** shrinks the item in your first-person hand so it covers less of the screen, **No Hurt Cam** removes the damage camera shake, **Freelook** holds Left Alt to look around without turning your character, **Dynamic FOV** lets sprinting and speed effects widen the view (on by default; turn it off to lock the FOV), **Health Bars** draws simple mob and player health bars above entities (note: some servers consider health bars cheating, so check their rules), **Visual FPS Boosts** renders the world at 70% internal resolution and caps far entities, particles and block entities (the largest FPS gain, at the cost of a softer image), **Smart Hitboxes** outlines the entity under the crosshair, **Mouse Tweaks** scroll-to-move works in containers, **Crystal Optimizer** clears a crystal you hit without waiting for the server, **Anchor Optimizer** clears a respawn anchor you detonate without waiting for the server, **Block Outline** draws the block outline in a colour you pick, **Low Fire** lowers the burning overlay, **Shulker Tooltips** shows a shulker box's 9x3 contents in its tooltip, and the remaining grid slots are empty placeholder boxes. Right-click a **Block Outline** card to open its colour picker. The **Zoom** mod is always on and is not listed in the panel: hold **Z** to zoom. Right Shift never opens the panel while a text field has focus, so typing in chat cannot trigger it. |
 | Performance Mode | A normal toggle button in **Options**, directly under **Accessibility Settings**. It applies a low-end preset (render distance 2, simulation distance 2, 60 FPS cap, no mipmaps/anisotropy/texture filtering, minimal particles, no clouds or ambient occlusion) and shows `Performance Mode: ON`; clicking again restores the settings it snapshotted when switched on. The state is saved in `options.txt`. |
 | FPS & TPS counter | The **Show FPS & TPS** video setting (`options.eaglerPerformanceCounters`) now defaults to **off**. Profiles saved by older builds are migrated once on first launch, so their stored `true` no longer turns the overlay on; re-enabling it in **Video Settings** afterwards sticks, because `Options` writes a `castleclient.perfCountersDefaultOff` marker next to it. |
 | Community server | `ServerList.ensureCastleSmpAtTop()` guarantees **CastleSMP** (`wss://castlesmp.eagler.host`, EaglerX) is present, unhidden and at index 0. It runs when the multiplayer screen opens and on **Refresh**. Deleting the row keeps it hidden only until one of those happens, so it always comes back at the top. |
@@ -36,7 +36,7 @@ page behind it; clicking that dimmed area closes it.
 
 The panel is `min(86vh, 760px)` tall, with a search field above a two-column
 scrollable grid. **Fullbright**, **Totem Counter**, **Keystrokes**,
-**AppleSkin**, **Minimap**, **Armor HUD**, **Smaller Tools**, **No Hurt Cam**, **Dynamic FOV**, **Entity Culling**, **No Glint**, **Health Bars**, **Visual FPS Boosts**, **Smart Hitboxes**, **Mouse Tweaks**, **Crystal Optimizer**, **Block Outline**, **Low Fire** and **Shulker Tooltips** are working mods, and
+**AppleSkin**, **Minimap**, **Armor HUD**, **Chat Heads**, **Smaller Tools**, **No Hurt Cam**, **Freelook**, **Dynamic FOV**, **Entity Culling**, **No Glint**, **Health Bars**, **Visual FPS Boosts**, **Smart Hitboxes**, **Mouse Tweaks**, **Crystal Optimizer**, **Anchor Optimizer**, **Block Outline**, **Low Fire** and **Shulker Tooltips** are working mods, and
 the other ten slots are inert empty placeholder boxes. **Zoom** is always active
 and has no row in the panel.
 
@@ -112,6 +112,15 @@ contexts only, scales the item pose to `0.75`, then pops that scale before the
 caller continues. The empty-hand arm, maps and third-person/entity items are
 never scaled.
 
+Chat Heads toggles `window.CastleClient.chatHeads` (card id `chat-heads`).
+`ChatListener` passes the sender's UUID into `ChatComponent.addPlayerMessage`, and
+`GuiMessage` carries it through to each wrapped line. While the mod is on,
+`ChatComponent` resolves that UUID through `ClientPacketListener.getPlayerInfo`
+and draws the 8×8 skin face with `PlayerFaceExtractor` on the first line of the
+message, shifting the text right by 10 px. Player chat is wrapped 10 px narrower
+so it still fits the background. The clickable-text pass used by chat links
+never draws faces, so link hitboxes stay aligned with the visible text.
+
 Crystal Optimizer toggles `window.CastleClient.fastCrystals` (its card id is
 `fast-crystals`). `MultiPlayerGameMode.attack` reads it through
 `CastleClientBridge.isFastCrystalsEnabled()` and, after the normal attack packet
@@ -121,6 +130,18 @@ server's removal packet uses, so a later packet is a no-op. The next placement
 ray therefore ignores the crystal you just broke and a new one can go down
 immediately. The server still decides the explosion, so damage and knockback are
 unchanged; the mod only changes what your client aims at.
+
+Anchor Optimizer toggles `window.CastleClient.anchorOptimizer` (card id
+`anchor-optimizer`). After a charged respawn anchor is detonated,
+`MultiPlayerGameMode.performUseItemOn` reads
+`CastleClientBridge.isAnchorOptimizerEnabled()` and records the anchor position.
+`useItemOn` applies that removal with `Level.removeBlock(pos, false)` once the
+block-use prediction has closed, so the prediction handler cannot put the
+anchor back when the server acknowledges the action. The next placement ray
+therefore ignores the anchor you just used and a new one can go down
+immediately. Anchors in dimensions where they only set the respawn point
+(checked with `EnvironmentAttributes.RESPAWN_ANCHOR_WORKS`) are left in place,
+and the server still owns the explosion.
 
 Block Outline toggles `window.CastleClient.blockOutline`. `LevelRenderer.submitBlockOutline`
 reads it through `CastleClientBridge.isBlockOutlineEnabled()` and replaces the
@@ -168,6 +189,15 @@ polls the **Z** key (GLFW key code 90) while no screen is open and eases the
 field of view down to 1/4 of normal over a few frames, then eases back when the
 key is released. It only changes the first-person world FOV, so the HUD, third
 person and screenshots behave normally.
+
+Freelook toggles `window.CastleClient.freelook` (card id `freelook`). While the
+mod is on and **Left Alt** (GLFW key 342) is held in-game, `MouseHandler.turnPlayer`
+feeds the same mouse deltas into `Camera.addCastleFreelook` instead of
+`Player.turn`, so the view rotates without moving the character. `Camera` adds
+the accumulated offset to the entity's view rotation while it renders and
+clamps the pitch to ±90°. Releasing the key, opening a screen, or switching the
+mod off calls `Player.turn` with the accumulated amount, so the player snaps to
+wherever the camera was looking. Third-person camera modes are left alone.
 
 An empty registry is exposed to future mods:
 

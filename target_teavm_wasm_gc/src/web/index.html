@@ -290,8 +290,10 @@
 
 			// The game polls these flags every frame: the lightmap reads
 			// `fullbright`; the HUD reads `totemCounter`, `keystrokes`,
-			// `appleSkin`, `minimap` and `armorHud`; the first-person item
-			// renderer reads `smallerTools`.
+			// `appleSkin`, `minimap`, `armorHud` and `chatHeads`; the
+			// first-person item renderer reads `smallerTools`; the block-use
+			// path reads `anchorOptimizer`; the camera and mouse read
+			// `freelook`.
 			function setModFlag(flag, on) {
 				if (!window.CastleClient) window.CastleClient = {};
 				window.CastleClient[flag] = !!on;
@@ -350,6 +352,10 @@
 					description: "Shows your armor and durability next to the hotbar, like uku's Armor HUD.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("armorHud", on); } },
+				{ id: "chat-heads", name: "Chat Heads", flag: "chatHeads",
+					description: "Shows the sender's skin next to player chat messages.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("chatHeads", on); } },
 				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools",
 					description: "Shrinks the item in your first-person hand so it covers less of the screen.",
 					enabled: false,
@@ -358,6 +364,10 @@
 					description: "Stops the camera shake when you take damage.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("noHurtCam", on); } },
+				{ id: "freelook", name: "Freelook", flag: "freelook",
+					description: "Hold Left Alt to look around without turning your character. Release and your character turns to face where you were looking.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("freelook", on); } },
 				{ id: "dynamic-fov", name: "Dynamic FOV", flag: "dynamicFov",
 					description: "Lets sprinting and speed effects widen the field of view. Off locks the FOV.",
 					enabled: true,
@@ -390,6 +400,10 @@
 					description: "Removes a crystal you just hit from your screen immediately instead of waiting for the server, so the next one can be placed right away. Client-side only; the server still owns the explosion.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("fastCrystals", on); } },
+				{ id: "anchor-optimizer", name: "Anchor Optimizer", flag: "anchorOptimizer",
+					description: "Removes a respawn anchor you just detonated from your screen immediately, so you can place a new one right away. Client-side only; the server still owns the explosion.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("anchorOptimizer", on); } },
 				{ id: "block-outline", name: "Block Outline", flag: "blockOutline",
 					description: "Draws the block under your crosshair with your own colour instead of vanilla black. Right-click this card to pick the colour.",
 					enabled: false,
@@ -533,14 +547,17 @@
 			window.CastleClient.appleSkin = state.appleskin === undefined ? false : !!state.appleskin;
 			window.CastleClient.minimap = state.minimap === undefined ? false : !!state.minimap;
 			window.CastleClient.armorHud = state["armor-hud"] === undefined ? false : !!state["armor-hud"];
+			window.CastleClient.chatHeads = state["chat-heads"] === undefined ? false : !!state["chat-heads"];
 			window.CastleClient.smallerTools = state["smaller-tools"] === undefined ? false : !!state["smaller-tools"];
 			window.CastleClient.noHurtCam = state["no-hurt-cam"] === undefined ? false : !!state["no-hurt-cam"];
+			window.CastleClient.freelook = state.freelook === undefined ? false : !!state.freelook;
 			window.CastleClient.dynamicFov = state["dynamic-fov"] === undefined ? true : !!state["dynamic-fov"];
 			window.CastleClient.entityCulling = state["entity-culling"] === undefined ? false : !!state["entity-culling"];
 			window.CastleClient.noGlint = state["no-glint"] === undefined ? false : !!state["no-glint"];
 			window.CastleClient.visualFpsBoosts = state["visual-fps-boosts"] === undefined ? false : !!state["visual-fps-boosts"];
 			window.CastleClient.healthBars = state["health-bars"] === undefined ? false : !!state["health-bars"];
 			window.CastleClient.fastCrystals = state["fast-crystals"] === undefined ? false : !!state["fast-crystals"];
+			window.CastleClient.anchorOptimizer = state["anchor-optimizer"] === undefined ? false : !!state["anchor-optimizer"];
 			window.CastleClient.blockOutline = state["block-outline"] === undefined ? false : !!state["block-outline"];
 			window.CastleClient.lowFire = state["low-fire"] === undefined ? false : !!state["low-fire"];
 			window.CastleClient.shulkerTooltips = state["shulker-tooltips"] === undefined ? false : !!state["shulker-tooltips"];

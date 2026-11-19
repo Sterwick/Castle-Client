@@ -82,6 +82,9 @@ public class MultiPlayerGameMode {
    private GameType localPlayerMode = GameType.DEFAULT_MODE;
    private @Nullable GameType previousLocalPlayerMode;
    private int carriedIndex;
+   // Castle Client: an anchor detonated this tick, applied after the block-use
+   // prediction closes so the prediction handler cannot restore it on ack.
+   private @Nullable BlockPos castlePendingAnchor;
 
    public MultiPlayerGameMode(final Minecraft minecraft, final ClientPacketListener connection) {
       this.minecraft = minecraft;
@@ -329,6 +332,7 @@ public class MultiPlayerGameMode {
       MutableObject<InteractionResult> result = new MutableObject();
 	  net.lax1dude.eaglercraft.v1_8.minecraft.EaglerClientPerf.actionSent(
 			net.lax1dude.eaglercraft.v1_8.minecraft.EaglerClientPerf.ACTION_USE_BLOCK);
+      this.castlePendingAnchor = null;
       this.startPrediction(this.minecraft.level, sequence -> {
          result.setValue(this.performUseItemOn(player, hand, blockHit));
          net.lax1dude.eaglercraft.v1_8.minecraft.EaglerClientPerf.useBlockSent(
@@ -336,6 +340,7 @@ public class MultiPlayerGameMode {
          );
          return new ServerboundUseItemOnPacket(hand, blockHit, sequence);
       });
+      this.castleApplyAnchorOptimization();
       return (InteractionResult)result.get();
    }
 
@@ -362,6 +367,7 @@ public class MultiPlayerGameMode {
          if (itemUse instanceof InteractionResult.TryEmptyHandInteraction && hand == InteractionHand.MAIN_HAND) {
             InteractionResult use = blockState.useWithoutItem(this.minecraft.level, player, blockHit);
             if (use.consumesAction()) {
+               this.castleNoteAnchorUse(pos, blockState);
                return use;
             }
          }
@@ -381,6 +387,46 @@ public class MultiPlayerGameMode {
          return success;
       } else {
          return InteractionResult.PASS;
+      }
+   }
+
+   /**
+    * Castle Client: Anchor Optimizer. The server removes a detonated respawn
+    * anchor, but until that block update arrives the client still has the
+    * empty anchor in the world and the next placement ray hits it. Removing
+    * the block locally lets a new anchor go down immediately. The server still
+    * owns the explosion, so damage and knockback are unchanged.
+    */
+   private void castleNoteAnchorUse(final BlockPos pos, final BlockState state) {
+      if (!net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge.isAnchorOptimizerEnabled()) {
+         return;
+      }
+      if (!(state.getBlock() instanceof net.minecraft.world.level.block.RespawnAnchorBlock)) {
+         return;
+      }
+      if (state.getValue(net.minecraft.world.level.block.RespawnAnchorBlock.CHARGE) <= 0) {
+         return;
+      }
+      // In dimensions where the anchor only sets the respawn point it does not
+      // explode, so the block must stay.
+      if (this.minecraft.level.environmentAttributes()
+            .getValue(net.minecraft.world.attribute.EnvironmentAttributes.RESPAWN_ANCHOR_WORKS, pos)) {
+         return;
+      }
+      // Deferred: removing a block inside the prediction context stores the
+      // charged anchor as the known server state, so the ack would put it back
+      // for a tick. The removal happens once the prediction has closed.
+      this.castlePendingAnchor = pos.immutable();
+   }
+
+   private void castleApplyAnchorOptimization() {
+      BlockPos pos = this.castlePendingAnchor;
+      this.castlePendingAnchor = null;
+      if (pos == null) {
+         return;
+      }
+      if (this.minecraft.level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.RespawnAnchorBlock) {
+         this.minecraft.level.removeBlock(pos, false);
       }
    }
 

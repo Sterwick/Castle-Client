@@ -187,8 +187,10 @@ function menuState(cdp) {
       appleskin: !!document.querySelector('.castle-mod-row[data-mod-id="appleskin"]'),
       minimap: !!document.querySelector('.castle-mod-row[data-mod-id="minimap"]'),
       armorHud: !!document.querySelector('.castle-mod-row[data-mod-id="armor-hud"]'),
+      chatHeads: !!document.querySelector('.castle-mod-row[data-mod-id="chat-heads"]'),
       smallerTools: !!document.querySelector('.castle-mod-row[data-mod-id="smaller-tools"]'),
       noHurtCam: !!document.querySelector('.castle-mod-row[data-mod-id="no-hurt-cam"]'),
+      freelook: !!document.querySelector('.castle-mod-row[data-mod-id="freelook"]'),
       dynamicFov: !!document.querySelector('.castle-mod-row[data-mod-id="dynamic-fov"]'),
       entityCulling: !!document.querySelector('.castle-mod-row[data-mod-id="entity-culling"]'),
       noGlint: !!document.querySelector('.castle-mod-row[data-mod-id="no-glint"]'),
@@ -197,6 +199,7 @@ function menuState(cdp) {
       smartHitboxes: !!document.querySelector('.castle-mod-row[data-mod-id="smart-hitboxes"]'),
       mouseTweaks: !!document.querySelector('.castle-mod-row[data-mod-id="mouse-tweaks"]'),
       fastCrystals: !!document.querySelector('.castle-mod-row[data-mod-id="fast-crystals"]'),
+      anchorOptimizer: !!document.querySelector('.castle-mod-row[data-mod-id="anchor-optimizer"]'),
       blockOutline: !!document.querySelector('.castle-mod-row[data-mod-id="block-outline"]'),
       lowFire: !!document.querySelector('.castle-mod-row[data-mod-id="low-fire"]'),
       shulkerTooltips: !!document.querySelector('.castle-mod-row[data-mod-id="shulker-tooltips"]'),
@@ -303,8 +306,8 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 19 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.blockOutline && menu.lowFire && menu.shulkerTooltips,
-    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips }));
+    menu.rows === 22 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.chatHeads && menu.smallerTools && menu.noHurtCam && menu.freelook && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips,
+    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, chatHeads: menu.chatHeads, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, freelook: menu.freelook, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips }));
   check("empty placeholder boxes fill the grid", menu.placeholders >= 8,
     String(menu.placeholders));
   check(`panel is centered (dx=${menu.dx.toFixed(1)}, dy=${menu.dy.toFixed(1)})`,
@@ -375,7 +378,7 @@ async function main() {
   check("Totem Counter state persists", totemToggle.stored === false, JSON.stringify(totemToggle));
 
   const modToggles = await evaluate(cdp, `(() => {
-    const flags = { keystrokes: "keystrokes", appleskin: "appleSkin", minimap: "minimap", "armor-hud": "armorHud", "smaller-tools": "smallerTools", "no-hurt-cam": "noHurtCam", "dynamic-fov": "dynamicFov" };
+    const flags = { keystrokes: "keystrokes", appleskin: "appleSkin", minimap: "minimap", "armor-hud": "armorHud", "chat-heads": "chatHeads", "smaller-tools": "smallerTools", "no-hurt-cam": "noHurtCam", freelook: "freelook", "dynamic-fov": "dynamicFov" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -413,9 +416,19 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
   check("Smaller Tools state persists", modToggles["smaller-tools"].stored === false,
     JSON.stringify(modToggles["smaller-tools"]));
+  check("Chat Heads flips its render flag",
+    modToggles["chat-heads"].on === true && modToggles["chat-heads"].off === true,
+    JSON.stringify(modToggles["chat-heads"]));
+  check("Chat Heads state persists", modToggles["chat-heads"].stored === false,
+    JSON.stringify(modToggles["chat-heads"]));
+  check("Freelook flips its camera flag",
+    modToggles.freelook.on === true && modToggles.freelook.off === true,
+    JSON.stringify(modToggles.freelook));
+  check("Freelook state persists", modToggles.freelook.stored === false,
+    JSON.stringify(modToggles.freelook));
 
   const newModToggles = await evaluate(cdp, `(() => {
-    const flags = { "fast-crystals": "fastCrystals", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips" };
+    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -430,7 +443,7 @@ async function main() {
     });
     return out;
   })()`);
-  ["fast-crystals", "block-outline", "low-fire", "shulker-tooltips"].forEach(function (id) {
+  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips"].forEach(function (id) {
     check(id + " flips its flag", newModToggles[id].on === true && newModToggles[id].off === true,
       JSON.stringify(newModToggles[id]));
     check(id + " state persists", newModToggles[id].stored === false, JSON.stringify(newModToggles[id]));

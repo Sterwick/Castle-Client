@@ -80,6 +80,12 @@ public class Camera implements TrackedWaypoint.Camera {
    private static final float CASTLE_ZOOM_FACTOR = 4.0F;
    private float castleZoomSmooth;
    private long castleZoomLastMs;
+   // Castle Client: the Freelook mod. Hold Left Alt to turn the camera without
+   // turning the player; releasing the key snaps the player to the new view.
+   public static final int CASTLE_FREELOOK_KEY = 342;
+   private float castleFreelookYaw;
+   private float castleFreelookPitch;
+   private boolean castleFreelookHeld;
    private float hudFov;
    private float depthFar;
    private boolean isPanoramicMode;
@@ -106,6 +112,7 @@ public class Camera implements TrackedWaypoint.Camera {
          }
 
          float partialTicks = this.getCameraEntityPartialTicks(deltaTracker);
+         this.castleFreelookTick(player);
          this.alignWithEntity(partialTicks);
          this.fov = this.calculateFov(partialTicks);
          this.hudFov = this.calculateHudFov(partialTicks);
@@ -255,6 +262,47 @@ public class Camera implements TrackedWaypoint.Camera {
       return 1.0F + this.castleZoomSmooth * (CASTLE_ZOOM_FACTOR - 1.0F);
    }
 
+   /** Castle Client: accumulates Freelook mouse deltas while the key is held. */
+   public void addCastleFreelook(final float yaw, final float pitch) {
+      this.castleFreelookYaw += yaw;
+      this.castleFreelookPitch += pitch;
+   }
+
+   /**
+    * Castle Client: Freelook. MouseHandler feeds deltas into the camera while
+    * Left Alt is held and the mod is on. When the key is released (or the mod
+    * is switched off) the player is turned by the accumulated amount so the
+    * camera and player end up looking the same way.
+    */
+   private void castleFreelookTick(final LocalPlayer player) {
+      boolean active = this.minecraft.level != null
+            && this.minecraft.gui.screen() == null
+            && this.minecraft.options.getCameraType().isFirstPerson()
+            && CastleClientBridge.isFreelookEnabled()
+            && InputConstants.isKeyDown(this.minecraft.getWindow(), CASTLE_FREELOOK_KEY);
+      if (active) {
+         this.castleFreelookHeld = true;
+         return;
+      }
+
+      if (this.castleFreelookHeld) {
+         this.castleFreelookHeld = false;
+         if (this.castleFreelookYaw != 0.0F || this.castleFreelookPitch != 0.0F) {
+            player.turn(this.castleFreelookYaw, this.castleFreelookPitch);
+            this.castleFreelookYaw = 0.0F;
+            this.castleFreelookPitch = 0.0F;
+         }
+      }
+   }
+
+   /** Castle Client: entity view rotation plus the active Freelook offset. */
+   private void castleAlignWithEntity(final float partialTicks) {
+      this.setRotation(
+         this.entity.getViewYRot(partialTicks) + this.castleFreelookYaw * 0.15F,
+         Mth.clamp(this.entity.getViewXRot(partialTicks) + this.castleFreelookPitch * 0.15F, -90.0F, 90.0F)
+      );
+   }
+
    private float calculateHudFov(final float partialTicks) {
       return this.modifyFovBasedOnDeathOrFluid(partialTicks, 70.0F);
    }
@@ -283,10 +331,10 @@ public class Camera implements TrackedWaypoint.Camera {
             .subtract(minecart.position())
             .subtract(this.entity.getVehicleAttachmentPoint(minecart))
             .add(new Vec3(0.0, Mth.lerp(partialTicks, this.eyeHeightOld, this.eyeHeight), 0.0));
-         this.setRotation(this.entity.getViewYRot(partialTicks), this.entity.getViewXRot(partialTicks));
+         this.castleAlignWithEntity(partialTicks);
          this.setPosition(behavior.getCartLerpPosition(partialTicks).add(positionOffset));
       } else {
-         this.setRotation(this.entity.getViewYRot(partialTicks), this.entity.getViewXRot(partialTicks));
+         this.castleAlignWithEntity(partialTicks);
          this.setPosition(
             Mth.lerp(partialTicks, this.entity.xo, this.entity.getX()),
             Mth.lerp(partialTicks, this.entity.yo, this.entity.getY()) + Mth.lerp(partialTicks, this.eyeHeightOld, this.eyeHeight),

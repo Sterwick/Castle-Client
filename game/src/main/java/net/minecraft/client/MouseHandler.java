@@ -10,6 +10,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
@@ -462,7 +463,16 @@ public class MouseHandler {
 
       this.minecraft.getTutorial().onMouse(xo, yo);
       if (this.minecraft.player != null) {
-         this.minecraft.player.turn(this.minecraft.options.invertMouseX().get() ? -xo : xo, this.minecraft.options.invertMouseY().get() ? -yo : yo);
+         double turnX = this.minecraft.options.invertMouseX().get() ? -xo : xo;
+         double turnY = this.minecraft.options.invertMouseY().get() ? -yo : yo;
+         if (this.minecraft.options.getCameraType().isFirstPerson()
+            && CastleClientBridge.isFreelookEnabled()
+            && InputConstants.isKeyDown(this.minecraft.getWindow(), Camera.CASTLE_FREELOOK_KEY)) {
+            // Castle Client: Freelook turns the camera instead of the player.
+            this.minecraft.gameRenderer.mainCamera().addCastleFreelook((float)turnX, (float)turnY);
+         } else {
+            this.minecraft.player.turn(turnX, turnY);
+         }
       }
    }
 

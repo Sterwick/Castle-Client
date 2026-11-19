@@ -147,6 +147,31 @@ public class CastleClientBridge {
 	public static native boolean isFastCrystalsEnabled();
 
 	/**
+	 * True while the Anchor Optimizer mod is enabled. A detonated respawn
+	 * anchor is removed from the client level so the next placement can
+	 * happen immediately.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.anchorOptimizer);")
+	public static native boolean isAnchorOptimizerEnabled();
+
+	/**
+	 * True while the Chat Heads mod is enabled. Player chat lines draw the
+	 * sender's skin beside the message.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.chatHeads);")
+	public static native boolean isChatHeadsEnabled();
+
+	/**
+	 * True while the Freelook mod is enabled. Holding Left Alt lets the
+	 * camera turn without turning the player.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.freelook);")
+	public static native boolean isFreelookEnabled();
+
+	/**
 	 * True while the Block Outline mod is enabled. The selected block outline is
 	 * drawn with the player's configured colour instead of vanilla black.
 	 */

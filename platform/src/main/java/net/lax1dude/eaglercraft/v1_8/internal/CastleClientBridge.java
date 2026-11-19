@@ -101,6 +101,21 @@ public class CastleClientBridge {
 		return false;
 	}
 
+	public static boolean isAnchorOptimizerEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isChatHeadsEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isFreelookEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
 	public static boolean isBlockOutlineEnabled() {
 		// No mod menu outside the browser client.
 		return false;

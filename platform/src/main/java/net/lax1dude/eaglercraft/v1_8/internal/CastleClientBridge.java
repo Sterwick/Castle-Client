@@ -1,0 +1,138 @@
+/*
+ * Copyright (c) 2025 lax1dude. All Rights Reserved.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+ * IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+ * INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+ * NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ * POSSIBILITY OF SUCH DAMAGE.
+ *
+ */
+
+package net.lax1dude.eaglercraft.v1_8.internal;
+
+/**
+ * Hooks from the game UI into the Castle Client web shell. Non-web targets have
+ * no DOM overlay, so every entry point is a no-op there.
+ */
+public class CastleClientBridge {
+
+	public static void toggleModMenu() {
+		// Nothing to toggle outside the browser client.
+	}
+
+	public static boolean isFullbright() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isTotemCounterEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isKeystrokesEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isAppleSkinEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isMinimapEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isArmorHudEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isPieChartEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isNoHurtCamEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isDynamicFovEnabled() {
+		// No mod menu outside the browser client; keep vanilla FOV.
+		return true;
+	}
+
+	public static boolean isEntityCullingEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isNoGlintEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isVisualFpsBoostsEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	/** Internal render resolution multiplier; 1.0 keeps native resolution. */
+	public static float renderScale() {
+		return isVisualFpsBoostsEnabled() ? 0.7F : 1.0F;
+	}
+
+	public static boolean isHealthBarsEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isFastCrystalsEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isBlockOutlineEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static int getCastleBlockOutlineColor() {
+		// -1 keeps the vanilla black outline outside the browser client.
+		return -1;
+	}
+
+	public static boolean isLowFireEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isShulkerTooltipsEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isSmartHitboxesEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isMouseTweaksEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static void setCastleTyping(boolean typing) {
+		// No web shell outside the browser client.
+	}
+
+}

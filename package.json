@@ -1,0 +1,37 @@
+{
+  "name": "castle-client-26.2-build-tools",
+  "private": true,
+  "description": "Castle Client 26.2 - a Castle Client branded build of the Eaglercraft 26.2 workspace",
+  "scripts": {
+    "build:dev:web": "node wasm-toolchain/build-dev-web.js",
+    "build:dev:web:client": "node wasm-toolchain/build-dev-web.js --reuse-mesh --reuse-server",
+    "build:dev:web:diagnostic": "node wasm-toolchain/build-dev-web.js --reuse-mesh --reuse-server --diagnostic",
+    "deploy:dev:web": "node wasm-toolchain/build-dev-web.js --reuse-client --reuse-mesh --reuse-server",
+    "make:sounds": "node wasm-toolchain/make-sounds-epk.js target_teavm/build/web/sounds.epk --include-music",
+    "make:music": "node wasm-toolchain/make-empty-epk.js target_teavm/build/web/music.epk music.epk",
+    "make:epks": "npm run make:sounds && npm run make:music",
+    "make:hud-sprites": "node wasm-toolchain/make-hud-sprites.js",
+    "make:menu-background": "node wasm-toolchain/make-menu-background.js",
+    "link:client": "EAGLER_LINK_HEAP_MIB=\"${EAGLER_LINK_HEAP_MIB:-10240}\" node wasm-toolchain/link-web-target-standalone.js client",
+    "link:client:fast": "EAGLER_LINK_HEAP_MIB=\"${EAGLER_LINK_HEAP_MIB:-10240}\" node wasm-toolchain/link-web-target-standalone.js client --fast-analysis",
+    "link:mesh": "EAGLER_LINK_HEAP_MIB=\"${EAGLER_LINK_HEAP_MIB:-10240}\" node wasm-toolchain/link-web-target-standalone.js mesh",
+    "link:server": "EAGLER_SERVER_LINK_HEAP_MIB=\"${EAGLER_SERVER_LINK_HEAP_MIB:-10240}\" node wasm-toolchain/link-server-standalone.js",
+    "deploy:web": "bash wasm-toolchain/deploy_wasm_web.sh",
+    "deploy:web:fast": "EAGLER_CLIENT_GEN=\"$PWD/target_teavm_wasm_gc/build/generated/teavm/wasm-gc-fast-analysis\" bash wasm-toolchain/deploy_wasm_web.sh",
+    "serve:web": "node wasm-toolchain/serve-web.js",
+    "pack:web": "node wasm-toolchain/pack-web-folder.js",
+    "pack:web:release": "node wasm-toolchain/pack-web-folder.js --release",
+    "status": "node wasm-toolchain/serve-web.js --status",
+    "test:smoke": "node wasm-toolchain/smoke-test.js",
+    "pack:single:castle": "node wasm-toolchain/build-single-html.js --skip-build --output castle-client.html",
+    "build:single": "node wasm-toolchain/build-single-html.js",
+    "build:lite": "bash lite/build-demo.sh",
+    "build:release:web:tested": "node wasm-toolchain/build-single-html.js --reuse-client --reuse-mesh --reuse-server",
+    "pack:single": "node wasm-toolchain/build-single-html.js --skip-build",
+    "build:single:lean": "node wasm-toolchain/build-single-html.js",
+    "pack:single:lean": "node wasm-toolchain/build-single-html.js --skip-build"
+  },
+  "dependencies": {
+    "brotli-dec-wasm": "2.3.2"
+  }
+}

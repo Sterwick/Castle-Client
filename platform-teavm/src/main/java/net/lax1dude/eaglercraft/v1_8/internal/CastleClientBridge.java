@@ -1,0 +1,208 @@
+/*
+ * Copyright (c) 2025 lax1dude. All Rights Reserved.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+ * IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+ * INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+ * NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ * POSSIBILITY OF SUCH DAMAGE.
+ *
+ */
+
+package net.lax1dude.eaglercraft.v1_8.internal;
+
+import org.teavm.jso.JSBody;
+
+/**
+ * Web implementation of the Castle Client shell bridge. The overlay itself is
+ * plain DOM; this only asks the page to open or close it.
+ */
+public class CastleClientBridge {
+
+	@JSBody(params = {}, script = "if (typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.mods && window.CastleClient.mods.toggle) {"
+			+ " window.CastleClient.mods.toggle(); }")
+	public static native void toggleModMenu();
+
+	/**
+	 * True while the Fullbright mod is enabled. The shell keeps the flag in sync
+	 * with the mod menu and localStorage; the lightmap reads it every frame.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.fullbright);")
+	public static native boolean isFullbright();
+
+	/**
+	 * True while the Keystrokes mod is enabled. The HUD reads it every frame.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.keystrokes);")
+	public static native boolean isKeystrokesEnabled();
+
+	/**
+	 * True while the AppleSkin mod is enabled. The HUD and item tooltips read it.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.appleSkin);")
+	public static native boolean isAppleSkinEnabled();
+
+	/**
+	 * True while the Totem Counter mod is enabled. The HUD reads it every frame.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.totemCounter);")
+	public static native boolean isTotemCounterEnabled();
+
+	/**
+	 * True while the Minimap mod is enabled. The HUD reads it every frame.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.minimap);")
+	public static native boolean isMinimapEnabled();
+
+	/**
+	 * True while the Armor HUD mod is enabled. The HUD reads it every frame.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.armorHud);")
+	public static native boolean isArmorHudEnabled();
+
+	/**
+	 * True while the Pie Chart mod is enabled. Minecraft decides whether to
+	 * collect the frame profile from this, and the HUD draws the chart.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.pieChart);")
+	public static native boolean isPieChartEnabled();
+
+	/**
+	 * True while the No Hurt Cam mod is enabled. The camera shake from taking
+	 * damage is skipped while this is on.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.noHurtCam);")
+	public static native boolean isNoHurtCamEnabled();
+
+	/**
+	 * True while the Dynamic FOV mod is enabled. When off, sprinting, speed
+	 * effects and other movement modifiers no longer change the field of view.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.dynamicFov);")
+	public static native boolean isDynamicFovEnabled();
+
+	/**
+	 * True while the Entity Culling mod is enabled. Distant entities and entities
+	 * hidden behind blocks are skipped before their render state is extracted.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.entityCulling);")
+	public static native boolean isEntityCullingEnabled();
+
+	/**
+	 * True while the No Glint mod is enabled. Enchanted items render without the
+	 * enchantment glint overlay.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.noGlint);")
+	public static native boolean isNoGlintEnabled();
+
+	/**
+	 * True while the Visual FPS Boosts mod is enabled. It lowers the internal
+	 * render resolution and applies entity, particle and block-entity budgets.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.visualFpsBoosts);")
+	public static native boolean isVisualFpsBoostsEnabled();
+
+	/**
+	 * Internal render resolution multiplier. The browser canvas keeps its CSS
+	 * size, so the backing store is simply rendered smaller and upscaled by the
+	 * compositor. 1.0 = native resolution.
+	 */
+	public static float renderScale() {
+		return isVisualFpsBoostsEnabled() ? 0.7F : 1.0F;
+	}
+
+	/**
+	 * True while the Health Bars mod is enabled. The HUD projects living
+	 * entities to the screen and draws a small bar above each one.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.healthBars);")
+	public static native boolean isHealthBarsEnabled();
+
+	/**
+	 * True while the Fast Crystals mod is enabled. Attacking an end crystal
+	 * removes it from the client immediately instead of waiting for the server's
+	 * removal packet, so the next placement ray does not hit the old crystal.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.fastCrystals);")
+	public static native boolean isFastCrystalsEnabled();
+
+	/**
+	 * True while the Block Outline mod is enabled. The selected block outline is
+	 * drawn with the player's configured colour instead of vanilla black.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.blockOutline);")
+	public static native boolean isBlockOutlineEnabled();
+
+	/**
+	 * ARGB colour for the Block Outline mod, seeded by the web shell from the
+	 * per-mod settings panel. -1 means "not configured" and keeps vanilla black.
+	 */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return -1;"
+			+ " var c = window.CastleClient.blockOutlineColor;"
+			+ " return (typeof c === \"number\") ? (c | 0) : -1;")
+	public static native int getCastleBlockOutlineColor();
+
+	/**
+	 * True while the Low Fire mod is enabled. The first-person fire overlay is
+	 * pushed lower on screen so it blocks less of the view.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.lowFire);")
+	public static native boolean isLowFireEnabled();
+
+	/**
+	 * True while the Shulker Tooltips mod is enabled. Shulker boxes show their
+	 * full 9x3 contents grid in the item tooltip.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.shulkerTooltips);")
+	public static native boolean isShulkerTooltipsEnabled();
+
+	/**
+	 * True while the Smart Hitboxes mod is enabled. Only the entity under the
+	 * crosshair, within vanilla reach, is outlined instead of every entity.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.smartHitboxes);")
+	public static native boolean isSmartHitboxesEnabled();
+
+	/**
+	 * True while the Mouse Tweaks mod is enabled. Scrolling over a slot performs
+	 * the same server-authoritative quick-move a shift-click would.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.mouseTweaks);")
+	public static native boolean isMouseTweaksEnabled();
+
+	/**
+	 * Tells the web shell whether an in-game text field (chat, sign, book, search
+	 * box...) currently has focus. The shell reads it so the Right Shift mod-menu
+	 * shortcut never fires while the player is typing.
+	 */
+	@JSBody(params = { "typing" }, script = "if (typeof window !== \"undefined\") {"
+			+ " if (!window.CastleClient) window.CastleClient = {};"
+			+ " window.CastleClient.typing = !!typing; }")
+	public static native void setCastleTyping(boolean typing);
+
+}

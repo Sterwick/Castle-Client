@@ -1,0 +1,263 @@
+# Castle Client 26.2
+
+Castle Client is a Castle Client branded build of the Eaglercraft 26.2 (u2) workspace.
+The game engine is still Eaglercraft/Minecraft 26.2 — this project changes the
+player-facing branding and adds the Castle Client mod-menu overlay.
+
+## What was changed
+
+| Area | Change |
+| --- | --- |
+| Title-screen logo | `game/src/main/resources/assets/minecraft/textures/gui/title/minecraft.png` is now the Castle Client logo (1024×340, drawn 256×85). `LogoRenderer` no longer draws the Minecraft/Java Edition logos or the `minceraft` easter egg. |
+| Title-screen text | Bottom-left version line reads `Castle Client 26.2`, with `Client by sterwickg` below it. The Eaglercraft Credits screen lists `Made by o_xer` and `Client Made By Sterwickg` in the same aqua style. |
+| Splash text | Moved below the taller 3:1 logo (`SplashRenderer`). |
+| Menu background | `Panorama.extractRenderState` draws one static, pre-darkened frame (`castle_menu.png`) cover-fitted to the window instead of the vanilla spinning cube-map panorama; the cube-map files stay in the pack but are never rendered, and the Panorama Speed accessibility slider no longer has a visible effect. The source photo is `panorama.png` in the repo root; regenerate the frame with `npm run make:menu-background`, which downsamples to 1920 px wide and multiplies brightness by 0.72. If the packed texture is missing, the client draws a dark fallback gradient instead of the magenta checkerboard. |
+| Web shells | `target_teavm/src/web/index.html` and `target_teavm_wasm_gc/src/web/index.html` use Castle Client titles, metadata, favicon, boot logo, countdown text and loading copy. The Mojang red boot stage was removed. |
+| Mod menu | A centered, tall overlay injected into both web shells, opened by the **Mods** button directly below **Multiplayer** on the title screen, or by **Right Shift**. It closes with Right Shift, Escape, or a click outside. It has a search bar and a scrollable two-column grid. **Fullbright** bypasses the vanilla gamma clamp in the lightmap renderer, **Totem Counter** draws a totem icon plus your combined totem count in the top-left corner, **Keystrokes** shows animated WASD/space, LMB/RMB CPS and FPS, **AppleSkin** recolours the black outline of the saturated part of the hunger bar to gold and adds food values to tooltips, **Minimap** draws a circular Xaero-style map with coordinates in the top-right corner, **Armor HUD** shows your four armor slots and their durability next to the hotbar, **Pie Chart** draws the vanilla frame-profiler chart in the bottom-right corner, **No Hurt Cam** removes the damage camera shake, **Dynamic FOV** lets sprinting and speed effects widen the view (on by default; turn it off to lock the FOV), **Health Bars** draws simple mob and player health bars above entities (note: some servers consider health bars cheating, so check their rules), **Visual FPS Boosts** renders the world at 70% internal resolution and caps far entities, particles and block entities (the largest FPS gain, at the cost of a softer image), **Smart Hitboxes** outlines the entity under the crosshair, **Mouse Tweaks** scroll-to-move works in containers, **Crystal Optimizer** clears a crystal you hit without waiting for the server, **Block Outline** draws the block outline in a colour you pick, **Low Fire** lowers the burning overlay, **Shulker Tooltips** shows a shulker box's 9x3 contents in its tooltip, and the remaining grid slots are empty placeholder boxes. Right-click a **Block Outline** card to open its colour picker. The **Zoom** mod is always on and is not listed in the panel: hold **Z** to zoom. Right Shift never opens the panel while a text field has focus, so typing in chat cannot trigger it. |
+| Performance Mode | A normal toggle button in **Options**, directly under **Accessibility Settings**. It applies a low-end preset (render distance 2, simulation distance 2, 60 FPS cap, no mipmaps/anisotropy/texture filtering, minimal particles, no clouds or ambient occlusion) and shows `Performance Mode: ON`; clicking again restores the settings it snapshotted when switched on. The state is saved in `options.txt`. |
+| FPS & TPS counter | The **Show FPS & TPS** video setting (`options.eaglerPerformanceCounters`) now defaults to **off**. Profiles saved by older builds are migrated once on first launch, so their stored `true` no longer turns the overlay on; re-enabling it in **Video Settings** afterwards sticks, because `Options` writes a `castleclient.perfCountersDefaultOff` marker next to it. |
+| Community server | `ServerList.ensureCastleSmpAtTop()` guarantees **CastleSMP** (`wss://castlesmp.eagler.host`, EaglerX) is present, unhidden and at index 0. It runs when the multiplayer screen opens and on **Refresh**. Deleting the row keeps it hidden only until one of those happens, so it always comes back at the top. |
+| Resource-pack icon | `game/src/main/resources/pack.png` is now the Castle Client castle mark. |
+| Audio pack | `npm run make:sounds` uses `wasm-toolchain/make-sounds-epk.js` to pack the 26.2 effects plus a curated background-audio set into `sounds.epk` (about 148 MB). It keeps the main overworld, nether, end and menu music, cave/biome/underwater/weather ambience, and drops music discs and the many one-shot ambient variants. `--all-audio` packs every track instead. Sources are `--source <dir>` or `CASTLE_SOUNDS_SOURCES`; the local default is `wasm-toolchain/audio-extra` plus a 26.2 asset tree. `music.epk` remains a valid empty pack because everything ships in `sounds.epk`. |
+
+## Mod menu
+
+The overlay is plain DOM, independent of the game's rendering, so it survives
+all web targets. It never steals input unless it is open: Right Shift and Esc
+are captured before the game sees them. While the search box is focused, other
+keys are stopped before the game's handler so typing does not trigger controls.
+
+The title-screen **Mods** button is a normal Minecraft `Button`, so it lines up
+with the other menu buttons at any GUI scale and window size. It only asks the
+shell to toggle the overlay through `CastleClientBridge.toggleModMenu()`
+(`:platform` no-op, `:platform-teavm` `@JSBody`), the same same-FQN shadowing
+pattern the rest of the platform layer uses. The panel is centered and dims the
+page behind it; clicking that dimmed area closes it.
+
+The panel is `min(86vh, 760px)` tall, with a search field above a two-column
+scrollable grid. **Fullbright**, **Totem Counter**, **Keystrokes**,
+**AppleSkin**, **Minimap**, **Armor HUD**, **Pie Chart**, **No Hurt Cam**, **Dynamic FOV**, **Entity Culling**, **No Glint**, **Health Bars**, **Visual FPS Boosts**, **Smart Hitboxes**, **Mouse Tweaks**, **Crystal Optimizer**, **Block Outline**, **Low Fire** and **Shulker Tooltips** are working mods, and
+the other ten slots are inert empty placeholder boxes. **Zoom** is always active
+and has no row in the panel.
+
+Fullbright toggles `window.CastleClient.fullbright`. The shell seeds that flag
+from `localStorage` before the game starts, and the game's lightmap polls it
+through `CastleClientBridge.isFullbright()`, raising the brightness factor to
+`8.0` — far past the vanilla `0..1` gamma clamp — when it is on. There is no CSS
+filter on the canvas, so the real lightmap (including caves) is recomputed.
+
+Totem Counter toggles `window.CastleClient.totemCounter`. `Hud` reads it through
+`CastleClientBridge.isTotemCounterEnabled()` and, when on, draws the totem item
+icon with the combined count of every totem in the main inventory, hotbar,
+equipment slots and offhand on a translucent dark plate in the top-left corner.
+It sits directly under the Keystrokes panel when that mod is also on.
+
+Keystrokes toggles `window.CastleClient.keystrokes`. `Hud` reads it through
+`CastleClientBridge.isKeystrokesEnabled()` and draws a KeystrokesMod-style panel:
+W above A/S/D, a wide space bar, LMB/RMB boxes with live CPS, and an FPS chip.
+Key backgrounds and label colors ease toward their pressed state using real
+frame time, so the animation is identical at any framerate. CPS counts rising
+mouse-button edges in the last second; the click history is a fixed-size ring
+buffer, so it never allocates per frame.
+
+AppleSkin toggles `window.CastleClient.appleSkin`. `Hud` reads it through
+`CastleClientBridge.isAppleSkinEnabled()` and, over the `saturation / 20` slice
+of the 81 px food row, keeps the vanilla hunger icons but draws a cloned sprite
+on top, so the black outline of every covered drumstick becomes the saturation
+gold instead of gaining an outer halo. The sprite is generated once by
+`npm run make:hud-sprites` (`wasm-toolchain/make-hud-sprites.js`): it copies
+`food_empty.png` (and the `_hunger` variant), clears every interior pixel that
+is not on the 1 px border of the silhouette and recolours the remaining rim. The
+vanilla meat highlight stays visible through the hollow interior, and the
+partially covered icon at the left edge is clipped with a scissor, so the bar
+never looks thick. Both sprites are written to `source/assets/...` and
+`game/src/main/resources/...`; re-run the script if the vanilla art or the gold
+changes. `ItemStack` also appends `+N hunger` (green) and `+N saturation`
+(gold) lines to food tooltips. All flags come from the same `localStorage` map,
+so every mod survives a reload.
+
+Minimap toggles `window.CastleClient.minimap`. `Hud` reads it through
+`CastleClientBridge.isMinimapEnabled()` and draws a Xaero-style circular map in
+the top-right corner: north-up, 128 blocks across at GUI scale 3, with the
+player arrow rotating with view yaw, a north marker and an `X/Y/Z` plate
+underneath. The first build allocates one 128×128 `NativeImage` backed by a
+`DynamicTexture`; afterwards the HUD reuses it and only re-rasterizes when the
+player crosses a block boundary (throttled to 250 ms) or every 2 seconds. A
+rebuild writes 16 rows per frame and uploads the texture once the whole map is
+ready, so the previous map stays visible and no single frame pays for all 16k
+columns. Each
+texel samples the world-surface block, takes its vanilla `MapColor` and shades
+it by the height difference against the west and north neighbours, so cliffs
+and hills read as light/dark bands. Unloaded chunks and the outside of the
+circle are transparent, with a two-tone beveled frame baked into the texture, so
+a frame costs one textured quad plus a handful of triangle-scanline fills.
+
+Armor HUD toggles `window.CastleClient.armorHud`. `Hud` reads it through
+`CastleClientBridge.isArmorHudEnabled()` and reproduces the default look of
+uku's Armor HUD: a vanilla-hotbar-style strip left of the hotbar with the four
+armor slots (helmet, chestplate, leggings, boots) in the mod's `IF_ANY_PRESENT`
+mode, so all four slots appear as soon as one piece is worn and missing pieces
+show the vanilla empty-slot icon. The item icon keeps its normal durability bar
+(and count), the strip is anchored exactly like the mod's default `HOTBAR`/`LEFT`
+configuration (7 px gap to the hotbar, shifting left for the offhand slot or the
+hotbar attack indicator), and the strip disappears while no armor is worn.
+Pieces at or below 10% or 20 points of durability get the mod's 8×8 red warning
+badge above the slot, including its default ±2 px random bob; the badge's pixels
+are embedded in `Hud`, so the HUD still needs no extra texture assets.
+
+Pie Chart toggles `window.CastleClient.pieChart`. While it is on, `Minecraft`
+passes the flag into `constructProfiler`, so the vanilla `fpsPieProfiler` records
+the frame even though `F3` is hidden, and `Hud.extractCastlePieChart` draws the
+existing `ProfilerPieChart` in the bottom-right corner. It reuses the same
+picture-in-picture chart renderer as the vanilla debug screen, so slices,
+percentages and colours are identical; if the debug screen is already showing
+the chart, only that one draws.
+
+Crystal Optimizer toggles `window.CastleClient.fastCrystals` (its card id is
+`fast-crystals`). `MultiPlayerGameMode.attack` reads it through
+`CastleClientBridge.isFastCrystalsEnabled()` and, after the normal attack packet
+and swing, removes that end crystal from the client level
+with `ClientLevel.removeEntity(id, RemovalReason.DISCARDED)` — the same path the
+server's removal packet uses, so a later packet is a no-op. The next placement
+ray therefore ignores the crystal you just broke and a new one can go down
+immediately. The server still decides the explosion, so damage and knockback are
+unchanged; the mod only changes what your client aims at.
+
+Block Outline toggles `window.CastleClient.blockOutline`. `LevelRenderer.submitBlockOutline`
+reads it through `CastleClientBridge.isBlockOutlineEnabled()` and replaces the
+vanilla `ARGB.black(102)` outline colour with the opaque ARGB value from
+`CastleClientBridge.getCastleBlockOutlineColor()` (`-1` keeps vanilla). The
+colour comes from the card's settings panel: right-click the **Block Outline**
+row, pick a colour, and the shell stores `block-outline.color` next to the mod
+flags and pushes it as `window.CastleClient.blockOutlineColor` both at boot and
+on every change. The high-contrast accessibility outline is left alone.
+
+Low Fire toggles `window.CastleClient.lowFire`. `ScreenEffectRenderer.submitFire`
+reads it through `CastleClientBridge.isLowFireEnabled()` and moves both
+first-person fire quads from `-0.3` to `-0.55` on the Y axis, so the overlay sits
+lower on screen and covers less of the view while burning.
+
+Shulker Tooltips toggles `window.CastleClient.shulkerTooltips`. `BlockItem.getTooltipImage`
+returns a `ShulkerTooltip` for shulker box items while the mod is on and the
+vanilla tooltip display still shows `minecraft:container`; `ClientTooltipComponent`
+maps it to `ClientShulkerTooltip`, which draws the 9x3 grid with plain slot fills
+and the normal item icons, counts and durability bars. No shulker data is
+duplicated: the component is the vanilla `ItemContainerContents`.
+
+Smart Hitboxes toggles `window.CastleClient.smartHitboxes`. When on,
+`LevelRenderer.submitCastleSmartHitboxes` reads `Minecraft.crosshairPickEntity`
+— the entity vanilla already resolved for the current frame's crosshair pick, so
+it is by definition inside vanilla reach — and emits one white cuboid into the
+same gizmo pipeline the `F3+B` debug hitboxes use. Only that entity is outlined;
+nothing else on screen is annotated, and the vanilla keybind is untouched.
+
+Mouse Tweaks toggles `window.CastleClient.mouseTweaks`. `AbstractContainerScreen`
+scrolls the hovered slot by sending a `ContainerInput.QUICK_MOVE` for it, i.e.
+exactly the packet a shift-click produces. Doing it through the normal
+container-input path keeps the server authoritative; the menu is never edited
+client-side, so nothing can desync. Scrolling is ignored while an item is on the
+cursor, matching vanilla shift-click rules.
+
+The mod menu's Right Shift shortcut is suppressed while a text field has focus.
+Every frame `Minecraft.runTick` calls `CastleClientBridge.setCastleTyping`, which
+pushes `window.CastleClient.typing` from the current `Screen` (chat, sign/book
+editors and any focused `EditBox`/`AbstractTextAreaWidget`), and the web shell
+returns early instead of toggling the panel when it sees that flag.
+
+Zoom is always enabled and deliberately absent from the mod menu. `Camera`
+polls the **Z** key (GLFW key code 90) while no screen is open and eases the
+field of view down to 1/4 of normal over a few frames, then eases back when the
+key is released. It only changes the first-person world FOV, so the HUD, third
+person and screenshots behave normally.
+
+An empty registry is exposed to future mods:
+
+```js
+CastleClient.mods.register({
+  id: "example",
+  name: "Example Mod",
+  description: "Shown in the Castle Client mod menu.",
+  enabled: true,
+  onToggle(enabled) {
+    // Hook the real mod behaviour here.
+  }
+});
+```
+
+Available API:
+
+- `CastleClient.mods.register(mod)` / `unregister(id)`
+- `CastleClient.mods.list()`
+- `CastleClient.mods.isEnabled(id)` / `setEnabled(id, enabled)`
+- `CastleClient.mods.open()` / `close()` / `toggle()` / `isOpen()`
+- `castleclient:mod-toggle` window event, `detail = { id, enabled, mod }`
+
+Toggle states are persisted in `localStorage` under `castleclient.mods.v1`.
+Built-in mods are installed by the shell on boot; anything registered later is
+appended to the same grid.
+
+## Always-on engine tuning
+
+Three background optimizations are always enabled and intentionally have no mod
+menu switch:
+
+- **Noisium-style noise memo.** `NormalNoise.getValue` keeps a small
+  direct-mapped memo of exact coordinate triples, so world generation stops
+  re-evaluating noise positions that several density functions request again.
+  Keys are raw IEEE bits, so a hit always returns the exact value the regular
+  path would have produced.
+- **FerriteCore-style block-state dedup.** Block-state face-support tables are
+  canonicalized and shared instead of allocating one 18-entry boolean array per
+  state. Vanilla already shares property and neighbour tables, so this completes
+  the applicable part of FerriteCore for this engine.
+- **Lithium-style chunk tick.** `ServerLevel.tickChunk` no longer pushes and
+  pops the profiler once per randomly ticking block, which is the dominant cost
+  inside that loop in singleplayer. Random positions are still allocated fresh,
+  exactly like vanilla, because `randomTick` handlers queue follow-up block and
+  fluid ticks whose `ScheduledTick` keeps the `BlockPos` reference; reusing one
+  mutable position would corrupt those queued ticks. Only the integrated server
+  is affected, so this is a singleplayer win; multiplayer servers tick
+  themselves.
+
+## Build
+
+Java 25 and Node are required. `npm install` once for the Brotli decoder.
+
+```sh
+# Compile the patched game code only
+./gradlew :game:compileJava --console=plain --no-daemon
+
+# Pack the Castle Client resources into assets.epk
+./gradlew :target_lwjgl_desktop:buildAssetsEPK --console=plain --no-daemon
+
+# Pack the real sound effects. Point CASTLE_SOUNDS_SOURCES (or --source) at an
+# assets/minecraft tree; with no sources it writes a valid empty pack fallback.
+npm run make:sounds
+
+# Link the three WASM-GC images
+EAGLER_LINK_HEAP_MIB=11264 node wasm-toolchain/link-web-target-standalone.js client
+EAGLER_LINK_HEAP_MIB=11264 node wasm-toolchain/link-web-target-standalone.js mesh
+node wasm-toolchain/link-server-standalone.js
+
+# Assemble the multi-file website
+bash wasm-toolchain/deploy_wasm_web.sh
+python3 -m http.server 8000 --directory target_teavm_wasm_gc/build/web
+```
+
+Or build the single-file client with `npm run build:single`.
+
+See `GUIDE.md` for the upstream build constraints (roughly 10 GiB of build
+memory, 30–40 minutes for a full HTML build).
+
+## Notes
+
+- Minecraft/Mojang assets are not redistributed here; build from the project
+  inputs you are entitled to use.
+- OptiFine/Iris shaderpacks such as Complementary are not supported. The
+  Wasm-GC client renders through WebGL2 and has no shaderpack loader, so
+  shadow-map and PBR packs cannot be loaded.
+- Browsers keep a new `AudioContext` suspended until a user gesture. The web
+  shell resumes it on the first click, keypress or touch, so one interaction
+  after the game boots is all that is needed to hear the sound effects.
+- `receipt.json` and the manifest files belong to the upstream workspace and
+  are left untouched so the project can still be reused by the patcher.

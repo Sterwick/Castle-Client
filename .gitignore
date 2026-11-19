@@ -1,0 +1,17 @@
+# Local cache of Minecraft 26.2 sound effects that were missing from the
+# computer's main asset tree, downloaded by packer setup and consumed by
+# wasm-toolchain/make-sounds-epk.js. Rebuild or delete freely; it is not part
+# of the client source.
+/wasm-toolchain/audio-extra/
+
+# ---- generated build output (never commit) ----
+.gradle/
+build/
+node_modules/
+dist/
+wasm-toolchain/generated/
+*.log
+
+# ---- macOS metadata ----
+.DS_Store
+**/.DS_Store

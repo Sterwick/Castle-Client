@@ -6,7 +6,8 @@ Castle Client is a Castle Client branded build of the Eaglercraft 26.2 (u2) work
 The game engine is still Eaglercraft/Minecraft 26.2 — this project changes the
 player-facing branding and adds the Castle Client mod-menu overlay.
 
-## What was changed
+## What was changed (Take this as a summary of the commits that was added before github repo)
+(And yes, this summary was made by AI)
 
 | Area | Change |
 | --- | --- |
@@ -277,8 +278,11 @@ python3 -m http.server 8000 --directory target_teavm_wasm_gc/build/web
 
 Or build the single-file client with `npm run build:single`.
 
+OR (IMPORTANT NOTE FROM STERWICKG HERE) Rebuild using bash rebuild-release.sh
+This sometimes fixes corruption
+
 See `GUIDE.md` for the upstream build constraints (roughly 10 GiB of build
-memory, 30–40 minutes for a full HTML build).
+memory, 1.5-3 hours for full build with sound).
 
 ## Notes
 

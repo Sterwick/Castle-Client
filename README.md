@@ -1,5 +1,7 @@
 # Castle Client 26.2
 
+Kyprix If you see this don't make your own client off this, and only make pull requests on updates your 99.99% sure will work. (Check with AI, thats what I do when I'm also too lazy)
+
 Castle Client is a Castle Client branded build of the Eaglercraft 26.2 (u2) workspace.
 The game engine is still Eaglercraft/Minecraft 26.2 — this project changes the
 player-facing branding and adds the Castle Client mod-menu overlay.

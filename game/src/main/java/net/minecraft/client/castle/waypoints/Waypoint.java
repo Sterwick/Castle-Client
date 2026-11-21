@@ -32,12 +32,13 @@ public final class Waypoint {
       0xFFB8C2CC
    };
 
-   private final String name;
+   private final long id;
+   private String name;
    private final String dimension;
    private final int x;
    private final int y;
    private final int z;
-   private final int color;
+   private int color;
    private final int icon;
    private final boolean beam;
    private final boolean visible;
@@ -47,6 +48,7 @@ public final class Waypoint {
    private transient boolean armed;
 
    public Waypoint(
+      final long id,
       final String name,
       final String dimension,
       final int x,
@@ -58,6 +60,7 @@ public final class Waypoint {
       final boolean visible,
       final boolean death
    ) {
+      this.id = id;
       this.name = name;
       this.dimension = dimension;
       this.x = x;
@@ -70,8 +73,23 @@ public final class Waypoint {
       this.death = death;
    }
 
+   /** Stable identifier used by the settings panel, independent of list position. */
+   public long id() {
+      return this.id;
+   }
+
    public String name() {
       return this.name;
+   }
+
+   /** Renames in place so the renderer and the settings panel see one object. */
+   public void rename(final String name) {
+      this.name = name;
+   }
+
+   /** Recolours in place; {@code color} is opaque ARGB. */
+   public void recolor(final int color) {
+      this.color = color;
    }
 
    public String dimension() {

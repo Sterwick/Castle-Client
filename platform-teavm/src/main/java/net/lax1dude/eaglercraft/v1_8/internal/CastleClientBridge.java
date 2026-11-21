@@ -156,22 +156,6 @@ public class CastleClientBridge {
 	public static native boolean isAnchorOptimizerEnabled();
 
 	/**
-	 * True while the Chat Heads mod is enabled. Player chat lines draw the
-	 * sender's skin beside the message.
-	 */
-	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
-			+ " && window.CastleClient.chatHeads);")
-	public static native boolean isChatHeadsEnabled();
-
-	/**
-	 * True while the Freelook mod is enabled. Holding Left Alt lets the
-	 * camera turn without turning the player.
-	 */
-	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
-			+ " && window.CastleClient.freelook);")
-	public static native boolean isFreelookEnabled();
-
-	/**
 	 * True while the Block Outline mod is enabled. The selected block outline is
 	 * drawn with the player's configured colour instead of vanilla black.
 	 */
@@ -237,12 +221,52 @@ public class CastleClientBridge {
 	public static native boolean isWaypointsEnabled();
 
 	/**
-	 * True while the Cinematic Shaders mod is enabled. Runs one depth-aware colour
-	 * grade over the world before the hand and GUI passes.
+	 * Reads a rebindable key from the shell as a GLFW key code. The shell stores
+	 * one entry per action in {@code CastleClient.keybinds}; a missing entry uses
+	 * the game's hard-coded default, which is also what every desktop target uses.
 	 */
-	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
-			+ " && window.CastleClient.cinematicShaders);")
-	public static native boolean isCinematicShadersEnabled();
+	@JSBody(params = { "action", "fallback" }, script = "if (typeof window === \"undefined\" || !window.CastleClient"
+			+ " || !window.CastleClient.keybinds) return fallback | 0;"
+			+ " var v = window.CastleClient.keybinds[action];"
+			+ " return (typeof v === \"number\") ? (v | 0) : (fallback | 0);")
+	public static native int getCastleKeybind(String action, int fallback);
+
+	/**
+	 * Pops one queued schematic action ("load", "place", "unload" or "ghosts")
+	 * from the settings panel, or null when nothing is queued.
+	 */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return null;"
+			+ " var a = window.CastleClient.schematicAction;"
+			+ " if (!a) return null; window.CastleClient.schematicAction = null; return String(a);")
+	public static native String takeCastleSchematicAction();
+
+	/**
+	 * Pops one queued waypoint action from the settings panel. Actions are
+	 * tab-separated: add, rename, color and delete.
+	 */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient"
+			+ " || !window.CastleClient.waypointActions) return null;"
+			+ " var a = window.CastleClient.waypointActions;"
+			+ " return a.length ? String(a.shift()) : null;")
+	public static native String takeCastleWaypointAction();
+
+	/**
+	 * Publishes the loaded schematic's state for the settings panel. The blob is
+	 * tab-separated and rebuilt only when something changes.
+	 */
+	@JSBody(params = { "data" }, script = "if (typeof window !== \"undefined\") {"
+			+ " if (!window.CastleClient) window.CastleClient = {};"
+			+ " window.CastleClient.schematicData = String(data); }")
+	public static native void setCastleSchematicStatus(String data);
+
+	/**
+	 * Publishes the waypoint list for the settings panel. Each line is one
+	 * waypoint and its fields are tab-separated.
+	 */
+	@JSBody(params = { "data" }, script = "if (typeof window !== \"undefined\") {"
+			+ " if (!window.CastleClient) window.CastleClient = {};"
+			+ " window.CastleClient.waypointData = String(data); }")
+	public static native void setCastleWaypointData(String data);
 
 	/**
 	 * Tells the web shell whether an in-game text field (chat, sign, book, search

@@ -25,8 +25,10 @@ import org.jspecify.annotations.Nullable;
  * the screen for those out of view, dots on the minimap, and a plain list.
  *
  * <p>Controls, all in game with no screen open: <b>N</b> marks where you stand,
- * <b>U</b> opens and closes the list. Deaths leave a waypoint too, cleared when you
- * walk back to it.
+ * <b>U</b> opens and closes the list. Both keys can be rebound from the mod's
+ * right-click settings panel, which also lists every waypoint with a rename box,
+ * a colour picker and a delete button. Deaths leave a waypoint too, cleared when
+ * you walk back to it.
  */
 public final class WaypointManager {
 
@@ -36,8 +38,10 @@ public final class WaypointManager {
    private static final int KEY_LIST = 85;
 
    private static final String STORAGE_KEY = "castle.waypoints";
-   private static final String HEADER = "castle-waypoints-v1";
+   private static final String HEADER_V1 = "castle-waypoints-v1";
+   private static final String HEADER = "castle-waypoints-v2";
    private static final int MAX_WAYPOINTS = 256;
+   private static final long PUBLISH_INTERVAL_MS = 250L;
 
    private final List<Waypoint> waypoints = new ArrayList<>();
    private boolean loaded;
@@ -45,6 +49,9 @@ public final class WaypointManager {
    private boolean deathHandled;
    private boolean lastAdd;
    private boolean lastList;
+   private long nextId = 1L;
+   private String lastPublished;
+   private long lastPublishedAt;
 
    private WaypointManager() {
    }
@@ -59,9 +66,11 @@ public final class WaypointManager {
 
    public void tick(final Minecraft minecraft) {
       this.ensureLoaded();
+      this.handleSettingsActions(minecraft);
+      this.publish(false);
 
-      boolean add = key(minecraft, KEY_ADD);
-      boolean list = key(minecraft, KEY_LIST);
+      boolean add = key(minecraft, "waypoints.add", KEY_ADD);
+      boolean list = key(minecraft, "waypoints.list", KEY_LIST);
 
       if (!CastleClientBridge.isWaypointsEnabled()) {
          this.lastAdd = add;
@@ -89,8 +98,122 @@ public final class WaypointManager {
       this.tickDeaths(minecraft);
    }
 
-   private static boolean key(final Minecraft minecraft, final int key) {
-      return InputConstants.isKeyDown(minecraft.getWindow(), key);
+   private static boolean key(final Minecraft minecraft, final String action, final int fallback) {
+      return InputConstants.isKeyDown(minecraft.getWindow(), CastleClientBridge.getCastleKeybind(action, fallback));
+   }
+
+   /** Actions queued by the right-click settings panel in the web shell. */
+   private void handleSettingsActions(final Minecraft minecraft) {
+      String action;
+      while ((action = CastleClientBridge.takeCastleWaypointAction()) != null && !action.isEmpty()) {
+         String[] parts = action.split("\t", 3);
+         try {
+            switch (parts[0]) {
+               case "add":
+                  this.addHere(minecraft);
+                  break;
+               case "rename":
+                  if (parts.length >= 3) {
+                     this.rename(Long.parseLong(parts[1]), decode(parts[2]));
+                  }
+                  break;
+               case "color":
+                  if (parts.length >= 3) {
+                     this.setColor(Long.parseLong(parts[1]), (int)Long.parseLong(parts[2]));
+                  }
+                  break;
+               case "delete":
+                  this.delete(Long.parseLong(parts[1]));
+                  break;
+               default:
+                  break;
+            }
+         } catch (RuntimeException exception) {
+            // A malformed queued action must never stop the game tick.
+         }
+      }
+   }
+
+   private static String decode(final String value) {
+      try {
+         return java.net.URLDecoder.decode(value, StandardCharsets.UTF_8);
+      } catch (RuntimeException exception) {
+         return value;
+      }
+   }
+
+   /** Renames a waypoint by its stable id and refreshes the settings list. */
+   public void rename(final long id, final String name) {
+      Waypoint waypoint = this.find(id);
+      if (waypoint == null) {
+         return;
+      }
+      String trimmed = name == null ? "" : name.trim();
+      waypoint.rename(trimmed.isEmpty() ? waypoint.name() : trimmed);
+      this.save();
+      this.publish(true);
+   }
+
+   /** Recolours a waypoint by its stable id. */
+   public void setColor(final long id, final int color) {
+      Waypoint waypoint = this.find(id);
+      if (waypoint == null) {
+         return;
+      }
+      waypoint.recolor(color | 0xFF000000);
+      this.save();
+      this.publish(true);
+   }
+
+   /** Removes a waypoint by its stable id. */
+   public void delete(final long id) {
+      if (this.waypoints.removeIf(waypoint -> waypoint.id() == id)) {
+         this.save();
+         this.publish(true);
+      }
+   }
+
+   private @Nullable Waypoint find(final long id) {
+      for (Waypoint waypoint : this.waypoints) {
+         if (waypoint.id() == id) {
+            return waypoint;
+         }
+      }
+      return null;
+   }
+
+   /**
+    * Publishes the current list to the web settings panel. The panel reads this
+    * tab-separated blob and rebuilds its rows without touching the game.
+    */
+   private void publish(final boolean force) {
+      long now = net.minecraft.util.Util.getMillis();
+      if (!force && now - this.lastPublishedAt < PUBLISH_INTERVAL_MS) {
+         return;
+      }
+      this.lastPublishedAt = now;
+
+      StringBuilder builder = new StringBuilder();
+      for (Waypoint waypoint : this.waypoints) {
+         builder.append(waypoint.id())
+            .append('\t').append(escape(waypoint.name()))
+            .append('\t').append(escape(waypoint.dimension()))
+            .append('\t').append(waypoint.x())
+            .append('\t').append(waypoint.y())
+            .append('\t').append(waypoint.z())
+            .append('\t').append(Integer.toHexString(waypoint.color()))
+            .append('\t').append(waypoint.icon())
+            .append('\t').append(waypoint.death() ? '1' : '0')
+            .append('\t').append(waypoint.beam() ? '1' : '0')
+            .append('\t').append(waypoint.visible() ? '1' : '0')
+            .append('\n');
+      }
+
+      String data = builder.toString();
+      if (force || !data.equals(this.lastPublished)) {
+         this.lastPublished = data;
+         CastleClientBridge.setCastleWaypointData(data);
+      }
    }
 
    private void addHere(final Minecraft minecraft) {
@@ -107,6 +230,7 @@ public final class WaypointManager {
       int number = this.waypoints.size() + 1;
       this.add(
          new Waypoint(
+            this.nextId++,
             "Waypoint " + number,
             minecraft.level.dimension().identifier().toString(),
             player.getBlockX(),
@@ -134,6 +258,7 @@ public final class WaypointManager {
             if (this.waypoints.size() < MAX_WAYPOINTS) {
                this.add(
                   new Waypoint(
+                     this.nextId++,
                      "Death",
                      minecraft.level.dimension().identifier().toString(),
                      player.getBlockX(),
@@ -179,7 +304,9 @@ public final class WaypointManager {
 
    private void add(final Waypoint waypoint) {
       this.waypoints.add(waypoint);
+      this.nextId = Math.max(this.nextId, waypoint.id() + 1L);
       this.save();
+      this.publish(true);
    }
 
    private void message(final Minecraft minecraft, final String text) {
@@ -207,7 +334,12 @@ public final class WaypointManager {
       this.waypoints.clear();
       String text = new String(data, StandardCharsets.UTF_8);
       String[] lines = text.split("\n");
-      if (lines.length == 0 || !HEADER.equals(lines[0])) {
+      if (lines.length == 0) {
+         return;
+      }
+
+      boolean v2 = HEADER.equals(lines[0]);
+      if (!v2 && !HEADER_V1.equals(lines[0])) {
          return;
       }
 
@@ -215,35 +347,39 @@ public final class WaypointManager {
          if (this.waypoints.size() >= MAX_WAYPOINTS) {
             break;
          }
-         Waypoint waypoint = parseLine(lines[i]);
+         Waypoint waypoint = parseLine(lines[i], v2);
          if (waypoint != null) {
             this.waypoints.add(waypoint);
+            this.nextId = Math.max(this.nextId, waypoint.id() + 1L);
          }
       }
+      this.publish(true);
    }
 
-   private static @Nullable Waypoint parseLine(final String line) {
+   private @Nullable Waypoint parseLine(final String line, final boolean v2) {
       if (line.isEmpty()) {
          return null;
       }
 
       String[] parts = line.split("\t", -1);
-      if (parts.length < 10) {
+      int offset = v2 ? 1 : 0;
+      if (parts.length < 10 + offset) {
          return null;
       }
 
       try {
-         String dimension = unescape(parts[0]);
-         int x = Integer.parseInt(parts[1]);
-         int y = Integer.parseInt(parts[2]);
-         int z = Integer.parseInt(parts[3]);
-         int color = (int)Long.parseLong(parts[4], 16);
-         int icon = Mth.clamp(Integer.parseInt(parts[5]), 0, 7);
-         boolean beam = "1".equals(parts[6]);
-         boolean visible = "1".equals(parts[7]);
-         boolean death = "1".equals(parts[8]);
-         String name = unescape(parts[9]);
-         return new Waypoint(name, dimension, x, y, z, color, icon, beam, visible, death);
+         long id = v2 ? Long.parseLong(parts[0]) : this.nextId++;
+         String dimension = unescape(parts[offset]);
+         int x = Integer.parseInt(parts[offset + 1]);
+         int y = Integer.parseInt(parts[offset + 2]);
+         int z = Integer.parseInt(parts[offset + 3]);
+         int color = (int)Long.parseLong(parts[offset + 4], 16);
+         int icon = Mth.clamp(Integer.parseInt(parts[offset + 5]), 0, 7);
+         boolean beam = "1".equals(parts[offset + 6]);
+         boolean visible = "1".equals(parts[offset + 7]);
+         boolean death = "1".equals(parts[offset + 8]);
+         String name = unescape(parts[offset + 9]);
+         return new Waypoint(id, name, dimension, x, y, z, color, icon, beam, visible, death);
       } catch (RuntimeException exception) {
          return null;
       }
@@ -253,7 +389,8 @@ public final class WaypointManager {
       StringBuilder builder = new StringBuilder();
       builder.append(HEADER).append('\n');
       for (Waypoint waypoint : this.waypoints) {
-         builder.append(escape(waypoint.dimension()))
+         builder.append(waypoint.id())
+            .append('\t').append(escape(waypoint.dimension()))
             .append('\t').append(waypoint.x())
             .append('\t').append(waypoint.y())
             .append('\t').append(waypoint.z())

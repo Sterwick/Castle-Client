@@ -106,16 +106,6 @@ public class CastleClientBridge {
 		return false;
 	}
 
-	public static boolean isChatHeadsEnabled() {
-		// No mod menu outside the browser client.
-		return false;
-	}
-
-	public static boolean isFreelookEnabled() {
-		// No mod menu outside the browser client.
-		return false;
-	}
-
 	public static boolean isBlockOutlineEnabled() {
 		// No mod menu outside the browser client.
 		return false;
@@ -156,9 +146,27 @@ public class CastleClientBridge {
 		return false;
 	}
 
-	public static boolean isCinematicShadersEnabled() {
-		// No mod menu outside the browser client.
-		return false;
+	public static int getCastleKeybind(String action, int fallback) {
+		// No rebinding UI outside the browser client; keep the game default.
+		return fallback;
+	}
+
+	public static String takeCastleSchematicAction() {
+		// No settings panel outside the browser client.
+		return null;
+	}
+
+	public static String takeCastleWaypointAction() {
+		// No settings panel outside the browser client.
+		return null;
+	}
+
+	public static void setCastleSchematicStatus(String data) {
+		// No settings panel outside the browser client.
+	}
+
+	public static void setCastleWaypointData(String data) {
+		// No settings panel outside the browser client.
 	}
 
 	public static void setCastleTyping(boolean typing) {

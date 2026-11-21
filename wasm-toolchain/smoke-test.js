@@ -187,10 +187,8 @@ function menuState(cdp) {
       appleskin: !!document.querySelector('.castle-mod-row[data-mod-id="appleskin"]'),
       minimap: !!document.querySelector('.castle-mod-row[data-mod-id="minimap"]'),
       armorHud: !!document.querySelector('.castle-mod-row[data-mod-id="armor-hud"]'),
-      chatHeads: !!document.querySelector('.castle-mod-row[data-mod-id="chat-heads"]'),
       smallerTools: !!document.querySelector('.castle-mod-row[data-mod-id="smaller-tools"]'),
       noHurtCam: !!document.querySelector('.castle-mod-row[data-mod-id="no-hurt-cam"]'),
-      freelook: !!document.querySelector('.castle-mod-row[data-mod-id="freelook"]'),
       dynamicFov: !!document.querySelector('.castle-mod-row[data-mod-id="dynamic-fov"]'),
       entityCulling: !!document.querySelector('.castle-mod-row[data-mod-id="entity-culling"]'),
       noGlint: !!document.querySelector('.castle-mod-row[data-mod-id="no-glint"]'),
@@ -205,7 +203,6 @@ function menuState(cdp) {
       shulkerTooltips: !!document.querySelector('.castle-mod-row[data-mod-id="shulker-tooltips"]'),
       schematics: !!document.querySelector('.castle-mod-row[data-mod-id="schematics"]'),
       waypoints: !!document.querySelector('.castle-mod-row[data-mod-id="waypoints"]'),
-      cinematicShaders: !!document.querySelector('.castle-mod-row[data-mod-id="cinematic-shaders"]'),
       placeholders: document.querySelectorAll(".castle-mod-empty").length,
       empty: !!document.querySelector(".castle-empty"),
       width: r ? r.width : 0,
@@ -309,8 +306,8 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 25 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.chatHeads && menu.smallerTools && menu.noHurtCam && menu.freelook && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.cinematicShaders,
-    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, chatHeads: menu.chatHeads, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, freelook: menu.freelook, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips, schematics: menu.schematics, waypoints: menu.waypoints, cinematicShaders: menu.cinematicShaders }));
+    menu.rows === 22 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints,
+    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips, schematics: menu.schematics, waypoints: menu.waypoints }));
   check("empty placeholder boxes fill the grid", menu.placeholders >= 8,
     String(menu.placeholders));
   check(`panel is centered (dx=${menu.dx.toFixed(1)}, dy=${menu.dy.toFixed(1)})`,
@@ -337,7 +334,7 @@ async function main() {
   })()`);
   check("search filters the mod list",
     searchFilter.filtered && searchFilter.filtered.length === 1 && searchFilter.filtered[0] === "fullbright"
-      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 19 && searchFilter.placeholders >= 8,
+      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 22 && searchFilter.placeholders >= 8,
     JSON.stringify(searchFilter));
 
   const fullbright = await evaluate(cdp, `(() => {
@@ -381,7 +378,7 @@ async function main() {
   check("Totem Counter state persists", totemToggle.stored === false, JSON.stringify(totemToggle));
 
   const modToggles = await evaluate(cdp, `(() => {
-    const flags = { keystrokes: "keystrokes", appleskin: "appleSkin", minimap: "minimap", "armor-hud": "armorHud", "chat-heads": "chatHeads", "smaller-tools": "smallerTools", "no-hurt-cam": "noHurtCam", freelook: "freelook", "dynamic-fov": "dynamicFov" };
+    const flags = { keystrokes: "keystrokes", appleskin: "appleSkin", minimap: "minimap", "armor-hud": "armorHud", "smaller-tools": "smallerTools", "no-hurt-cam": "noHurtCam", "dynamic-fov": "dynamicFov" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -419,16 +416,6 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
   check("Smaller Tools state persists", modToggles["smaller-tools"].stored === false,
     JSON.stringify(modToggles["smaller-tools"]));
-  check("Chat Heads flips its render flag",
-    modToggles["chat-heads"].on === true && modToggles["chat-heads"].off === true,
-    JSON.stringify(modToggles["chat-heads"]));
-  check("Chat Heads state persists", modToggles["chat-heads"].stored === false,
-    JSON.stringify(modToggles["chat-heads"]));
-  check("Freelook flips its camera flag",
-    modToggles.freelook.on === true && modToggles.freelook.off === true,
-    JSON.stringify(modToggles.freelook));
-  check("Freelook state persists", modToggles.freelook.stored === false,
-    JSON.stringify(modToggles.freelook));
 
   const newModToggles = await evaluate(cdp, `(() => {
     const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips" };
@@ -480,6 +467,38 @@ async function main() {
     outlineSettings.color === ((0xff000000 | 0x12ab34) | 0), JSON.stringify(outlineSettings));
   check("outline colour persists", outlineSettings.stored === "#12ab34", JSON.stringify(outlineSettings));
   check("Back returns to the mod list", outlineSettings.closed === true, JSON.stringify(outlineSettings));
+
+  const moreSettings = await evaluate(cdp, `(() => {
+    const out = {};
+    function open(id) {
+      const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
+      if (!row) return null;
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+      const panel = document.getElementById("castle-mod-settings");
+      return panel && !panel.hidden ? panel : null;
+    }
+    let panel = open("schematics");
+    out.schematicKeys = panel ? panel.querySelectorAll(".castle-keybind").length : -1;
+    out.schematicButtons = panel ? panel.querySelectorAll(".castle-setting-button").length : -1;
+    out.schematicInfo = !!(panel && panel.querySelector('[data-castle-info="schematic"]'));
+    document.getElementById("castle-mod-back").click();
+
+    panel = open("waypoints");
+    out.waypointKeys = panel ? panel.querySelectorAll(".castle-keybind").length : -1;
+    out.waypointAdd = panel ? panel.querySelectorAll(".castle-setting-button").length : -1;
+    out.waypointList = !!(panel && panel.querySelector('[data-castle-info="waypoints"]'));
+    document.getElementById("castle-mod-back").click();
+
+    out.menuOpen = document.getElementById("castle-mod-menu").classList.contains("castle-open");
+    return out;
+  })()`);
+  check("Schematics settings list keys, load and status",
+    moreSettings.schematicKeys === 11 && moreSettings.schematicButtons === 3 && moreSettings.schematicInfo === true,
+    JSON.stringify(moreSettings));
+  check("Waypoints settings list keys, add and the waypoint list",
+    moreSettings.waypointKeys === 2 && moreSettings.waypointAdd === 1 && moreSettings.waypointList === true,
+    JSON.stringify(moreSettings));
+  check("settings panels return to the open menu", moreSettings.menuOpen === true, JSON.stringify(moreSettings));
 
   const menuShot = await screenshot(cdp, "mod-menu");
 

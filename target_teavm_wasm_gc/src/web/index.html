@@ -240,6 +240,105 @@
 			background: #1e1e1e;
 			cursor: pointer;
 		}
+
+		.castle-setting-input[type="text"],
+		.castle-setting-select {
+			min-width: 120px;
+			padding: 6px 8px;
+			border: 2px solid #101010;
+			background: #1e1e1e;
+			color: #ededed;
+			font: 13px "Trebuchet MS", "Segoe UI", sans-serif;
+		}
+		.castle-setting-button {
+			padding: 7px 12px;
+			border: 2px solid;
+			border-color: #8a8a8a #262626 #262626 #8a8a8a;
+			background: #454545;
+			color: #dcdcdc;
+			font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		.castle-setting-button:hover { background: #525252; }
+		.castle-setting-button:active { border-color: #262626 #8a8a8a #8a8a8a #262626; }
+		.castle-keybind {
+			min-width: 132px;
+			padding: 6px 10px;
+			border: 2px solid;
+			border-color: #8a8a8a #262626 #262626 #8a8a8a;
+			background: #454545;
+			color: #dcdcdc;
+			font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		.castle-keybind:hover { background: #525252; }
+		.castle-keybind:active { border-color: #262626 #8a8a8a #8a8a8a #262626; }
+		.castle-keybind.castle-keybind-capturing {
+			background: #3f6a34;
+			border-color: #8fbb7f #1d3018 #1d3018 #8fbb7f;
+			color: #f0f0f0;
+		}
+		.castle-setting-info {
+			padding: 10px 12px;
+			border: 2px solid #1c1c1c;
+			background: #2b2b2b;
+			color: #c9c9c9;
+			font-size: 12px;
+			line-height: 1.45;
+			box-shadow: inset 1px 1px 0 #454545, inset -1px -1px 0 #202020;
+		}
+		.castle-waypoint-row {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 58px auto;
+			gap: 8px;
+			align-items: center;
+			padding: 9px 10px;
+			border: 2px solid #1c1c1c;
+			background: #343434;
+			box-shadow: inset 1px 1px 0 #4d4d4d, inset -1px -1px 0 #242424;
+		}
+		.castle-waypoint-name {
+			min-width: 0;
+			width: 100%;
+			box-sizing: border-box;
+			padding: 5px 7px;
+			border: 2px solid #101010;
+			background: #1e1e1e;
+			color: #ededed;
+			font: 13px "Trebuchet MS", "Segoe UI", sans-serif;
+		}
+		.castle-waypoint-color {
+			width: 52px;
+			height: 28px;
+			padding: 2px;
+			border: 2px solid #101010;
+			background: #1e1e1e;
+			cursor: pointer;
+		}
+		.castle-waypoint-delete {
+			padding: 6px 9px;
+			border: 2px solid;
+			border-color: #a65a5a #3a1d1d #3a1d1d #a65a5a;
+			background: #6a3434;
+			color: #f0dede;
+			font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		.castle-waypoint-delete:hover { background: #7d3d3d; }
+		.castle-waypoint-meta {
+			grid-column: 1 / -1;
+			font-size: 11px;
+			color: #9a9a9a;
+		}
+		.castle-waypoint-empty {
+			padding: 12px;
+			border: 2px dashed #3b3b3b;
+			background: #2e2e2e;
+			color: #9a9a9a;
+			font-size: 12px;
+			text-align: center;
+		}
+
 		.castle-mod-empty {
 			min-height: 104px;
 			border: 2px dashed #3b3b3b;
@@ -267,6 +366,10 @@
 			var settingsView = null, settingsTitle = null, settingsBody = null, settingsMod = null;
 			var query = "";
 			var swallowRightShift = false;
+			var capturingKey = null;
+			var swallowCaptureKeyup = false;
+			var settingsRefreshTimer = null;
+			var lastWaypointSignature = null;
 
 			function esc(value) {
 				return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
@@ -290,10 +393,9 @@
 
 			// The game polls these flags every frame: the lightmap reads
 			// `fullbright`; the HUD reads `totemCounter`, `keystrokes`,
-			// `appleSkin`, `minimap`, `armorHud` and `chatHeads`; the
-			// first-person item renderer reads `smallerTools`; the block-use
-			// path reads `anchorOptimizer`; the camera and mouse read
-			// `freelook`.
+			// `appleSkin`, `minimap` and `armorHud`; the first-person item
+			// renderer reads `smallerTools`; the block-use path reads
+			// `anchorOptimizer`.
 			function setModFlag(flag, on) {
 				if (!window.CastleClient) window.CastleClient = {};
 				window.CastleClient[flag] = !!on;
@@ -303,6 +405,7 @@
 			function settingsValues(mod) {
 				var out = {};
 				(mod.settings || []).forEach(function (setting) {
+					if (setting.type === "button" || setting.type === "info") return;
 					var stored = state[mod.id + "." + setting.key];
 					out[setting.key] = stored === undefined ? setting.def : stored;
 				});
@@ -321,6 +424,260 @@
 				if (match) color = (0xff000000 | parseInt(match[1], 16)) | 0;
 				if (!window.CastleClient) window.CastleClient = {};
 				window.CastleClient[flag] = color;
+			}
+
+			function setSchematicAction(action) {
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.schematicAction = String(action);
+			}
+
+			function pushWaypointAction(op, id, arg) {
+				if (!window.CastleClient) window.CastleClient = {};
+				if (!window.CastleClient.waypointActions) window.CastleClient.waypointActions = [];
+				window.CastleClient.waypointActions.push([op, String(id), encodeURIComponent(arg == null ? "" : String(arg))].join("\t"));
+			}
+
+			// The shell stores GLFW key codes so the game can read them with
+			// InputConstants.isKeyDown. There is no browser-to-GLFW library in the
+			// page, so map the physical key here.
+			function eventToGlfw(ev) {
+				var code = ev.code || "";
+				var match = /^Key([A-Z])$/.exec(code);
+				if (match) return match[1].charCodeAt(0);
+				match = /^Digit([0-9])$/.exec(code);
+				if (match) return 48 + Number(match[1]);
+				match = /^Numpad([0-9])$/.exec(code);
+				if (match) return 320 + Number(match[1]);
+				match = /^F([0-9]{1,2})$/.exec(code);
+				if (match) {
+					var fn = Number(match[1]);
+					if (fn >= 1 && fn <= 25) return 289 + fn;
+				}
+				var named = {
+					Space: 32, Escape: 256, Enter: 257, Tab: 258, Backspace: 259,
+					Insert: 260, Delete: 261, Right: 262, Left: 263, Down: 264, Up: 265,
+					PageUp: 266, PageDown: 267, Home: 268, End: 269, CapsLock: 280,
+					ShiftLeft: 340, ControlLeft: 341, AltLeft: 342, MetaLeft: 343,
+					ShiftRight: 344, ControlRight: 345, AltRight: 346, MetaRight: 347,
+					ContextMenu: 348, Quote: 39, Comma: 44, Minus: 45, Period: 46,
+					Slash: 47, Semicolon: 59, Equal: 61, BracketLeft: 91, Backslash: 92,
+					BracketRight: 93, Backquote: 96, NumpadDivide: 331, NumpadMultiply: 332,
+					NumpadSubtract: 333, NumpadAdd: 334, NumpadEnter: 335
+				};
+				if (named[code] !== undefined) return named[code];
+				var arrow = { 37: 263, 38: 265, 39: 262, 40: 264 };
+				if (arrow[ev.keyCode]) return arrow[ev.keyCode];
+				if (ev.keyCode === 33) return 266;
+				if (ev.keyCode === 34) return 267;
+				if (ev.keyCode === 36) return 268;
+				if (ev.keyCode === 35) return 269;
+				if (ev.keyCode === 45) return 260;
+				if (ev.keyCode === 46) return 261;
+				if (ev.keyCode >= 65 && ev.keyCode <= 90) return ev.keyCode;
+				if (ev.keyCode >= 48 && ev.keyCode <= 57) return ev.keyCode;
+				if (ev.keyCode >= 16 && ev.keyCode <= 18) return ev.keyCode + 324;
+				return 0;
+			}
+
+			function glfwName(code) {
+				code = Number(code) | 0;
+				if (code >= 65 && code <= 90) return String.fromCharCode(code);
+				if (code >= 48 && code <= 57) return String.fromCharCode(code);
+				if (code >= 320 && code <= 329) return "Numpad " + (code - 320);
+				if (code >= 290 && code <= 314) return "F" + (code - 289);
+				var names = {
+					32: "Space", 256: "Escape", 257: "Enter", 258: "Tab", 259: "Backspace",
+					260: "Insert", 261: "Delete", 262: "Right Arrow", 263: "Left Arrow",
+					264: "Down Arrow", 265: "Up Arrow", 266: "Page Up", 267: "Page Down",
+					268: "Home", 269: "End", 280: "Caps Lock", 340: "Left Shift",
+					341: "Left Ctrl", 342: "Left Alt", 343: "Left Super", 344: "Right Shift",
+					345: "Right Ctrl", 346: "Right Alt", 347: "Right Super", 348: "Menu",
+					330: "Numpad .", 331: "Numpad /", 332: "Numpad *", 333: "Numpad -",
+					334: "Numpad +", 335: "Numpad Enter", 39: "'", 44: ",", 45: "-",
+					46: ".", 47: "/", 59: ";", 61: "=", 91: "[", 92: "\\", 93: "]",
+					96: "`"
+				};
+				return names[code] || ("Key " + code);
+			}
+
+			function applyKeybinds() {
+				if (!window.CastleClient) window.CastleClient = {};
+				var binds = {};
+				BUILTIN_MODS.forEach(function (mod) {
+					(mod.settings || []).forEach(function (setting) {
+						if (setting.type !== "keybind") return;
+						var action = setting.action || (mod.id + "." + setting.key);
+						var stored = state[mod.id + "." + setting.key];
+						var code = typeof stored === "number" ? stored : parseInt(stored, 10);
+						binds[action] = isFinite(code) ? (code | 0) : (setting.def | 0);
+					});
+				});
+				window.CastleClient.keybinds = binds;
+			}
+
+			function storeSetting(mod, setting, value) {
+				state[mod.id + "." + setting.key] = value;
+				save();
+				applySettings(mod);
+				applyKeybinds();
+			}
+
+			function runSettingAction(mod, setting) {
+				if (setting.action === "add") {
+					pushWaypointAction("add", 0, "");
+				} else if (setting.action) {
+					setSchematicAction(setting.action);
+				}
+			}
+
+			function beginKeyCapture(mod, setting, button) {
+				capturingKey = { mod: mod, setting: setting, button: button };
+				button.textContent = "Press a key...";
+				button.classList.add("castle-keybind-capturing");
+			}
+
+			function endKeyCapture() {
+				if (!capturingKey) return;
+				var cap = capturingKey;
+				var stored = parseInt(state[cap.mod.id + "." + cap.setting.key], 10);
+				cap.button.textContent = glfwName(isFinite(stored) ? stored : cap.setting.def);
+				cap.button.classList.remove("castle-keybind-capturing");
+				capturingKey = null;
+			}
+
+			function wpUnescape(value) {
+				return String(value == null ? "" : value).replace(/\\([\\tnr])/g, function (_, c) {
+					return c === "t" ? "\t" : (c === "n" ? "\n" : (c === "r" ? "\r" : "\\"));
+				});
+			}
+
+			function readWaypointRows() {
+				var raw = window.CastleClient && window.CastleClient.waypointData;
+				if (!raw) return [];
+				return String(raw).split("\n").filter(function (line) { return line.length > 0; }).map(function (line) {
+					var p = line.split("\t");
+					if (p.length < 11) return null;
+					return {
+						id: p[0], name: wpUnescape(p[1]), dimension: wpUnescape(p[2]),
+						x: p[3], y: p[4], z: p[5], color: p[6], icon: p[7],
+						death: p[8] === "1", beam: p[9] === "1", visible: p[10] === "1"
+					};
+				}).filter(function (row) { return !!row; });
+			}
+
+			function colorHex(argb) {
+				var value = (parseInt(argb, 16) >>> 0).toString(16);
+				while (value.length < 8) value = "0" + value;
+				return "#" + value.slice(2);
+			}
+
+			function shortDimension(dimension) {
+				var text = String(dimension || "");
+				var slash = text.indexOf(":");
+				return slash >= 0 ? text.slice(slash + 1) : text;
+			}
+
+			function refreshSchematicInfo() {
+				if (!settingsBody) return;
+				var box = settingsBody.querySelector('[data-castle-info="schematic"]');
+				if (!box) return;
+				var raw = String((window.CastleClient && window.CastleClient.schematicData) || "0");
+				var p = raw.split("\t");
+				var status = wpUnescape(p[14] || "");
+				if (p[0] !== "1") {
+					box.innerHTML = "<strong>No schematic loaded</strong>"
+						+ (status ? "<br>" + esc(status) : "")
+						+ "<br>Choose a .litematic, .schem or .nbt file with the button below.";
+					return;
+				}
+				box.innerHTML = "<strong>" + esc(wpUnescape(p[1] || "")) + "</strong>"
+					+ (p[2] ? " &middot; " + esc(wpUnescape(p[2])) : "")
+					+ "<br>Size " + esc(p[3] || "0") + " x " + esc(p[4] || "0") + " x " + esc(p[5] || "0")
+					+ "<br>Origin " + esc(p[6] || "0") + ", " + esc(p[7] || "0") + ", " + esc(p[8] || "0")
+					+ "<br>Dimension " + esc(wpUnescape(p[9] || ""))
+					+ "<br>Verified " + esc(p[10] || "0") + " / " + esc(p[11] || "0")
+					+ " &middot; missing " + esc(p[12] || "0") + " &middot; wrong " + esc(p[13] || "0")
+					+ (status ? "<br>" + esc(status) : "");
+			}
+
+			function refreshWaypointList() {
+				if (!settingsBody) return;
+				var list = settingsBody.querySelector('[data-castle-info="waypoints"]');
+				if (!list) return;
+				var raw = String((window.CastleClient && window.CastleClient.waypointData) || "");
+				if (raw === lastWaypointSignature) return;
+				if (document.activeElement && list.contains(document.activeElement)
+					&& document.activeElement.tagName === "INPUT") return;
+				lastWaypointSignature = raw;
+				list.innerHTML = "";
+				var rows = readWaypointRows();
+				if (rows.length === 0) {
+					var empty = document.createElement("div");
+					empty.className = "castle-waypoint-empty";
+					empty.textContent = "No waypoints yet. Press your add key in game, or use Add waypoint here.";
+					list.appendChild(empty);
+					return;
+				}
+				rows.forEach(function (row) {
+					var item = document.createElement("div");
+					item.className = "castle-waypoint-row";
+
+					var name = document.createElement("input");
+					name.className = "castle-waypoint-name";
+					name.type = "text";
+					name.value = row.name;
+					name.setAttribute("aria-label", "Waypoint name");
+					name.addEventListener("change", function () {
+						pushWaypointAction("rename", row.id, name.value);
+					});
+
+					var color = document.createElement("input");
+					color.className = "castle-waypoint-color";
+					color.type = "color";
+					color.value = colorHex(row.color);
+					color.setAttribute("aria-label", "Waypoint colour");
+					color.addEventListener("change", function () {
+						var rgb = parseInt(String(color.value || "#ffffff").replace("#", ""), 16);
+						pushWaypointAction("color", row.id, String((0xff000000 | rgb) | 0));
+					});
+
+					var remove = document.createElement("button");
+					remove.type = "button";
+					remove.className = "castle-waypoint-delete";
+					remove.textContent = "Delete";
+					remove.addEventListener("click", function () {
+						pushWaypointAction("delete", row.id, "");
+						item.remove();
+						lastWaypointSignature = null;
+					});
+
+					var meta = document.createElement("div");
+					meta.className = "castle-waypoint-meta";
+					meta.textContent = shortDimension(row.dimension) + " - " + row.x + ", " + row.y + ", " + row.z
+						+ (row.death ? " - death" : "");
+
+					item.appendChild(name);
+					item.appendChild(color);
+					item.appendChild(remove);
+					item.appendChild(meta);
+					list.appendChild(item);
+				});
+			}
+
+			function startSettingsRefresh(mod) {
+				stopSettingsRefresh();
+				settingsRefreshTimer = setInterval(function () {
+					if (!settingsMod || settingsMod !== mod) { stopSettingsRefresh(); return; }
+					if (mod.id === "schematics") refreshSchematicInfo();
+					if (mod.id === "waypoints") refreshWaypointList();
+				}, 600);
+			}
+
+			function stopSettingsRefresh() {
+				if (settingsRefreshTimer) {
+					clearInterval(settingsRefreshTimer);
+					settingsRefreshTimer = null;
+				}
 			}
 
 			// Real mods first; the rest of the two-column grid is filled with
@@ -352,10 +709,6 @@
 					description: "Shows your armor and durability next to the hotbar, like uku's Armor HUD.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("armorHud", on); } },
-				{ id: "chat-heads", name: "Chat Heads", flag: "chatHeads",
-					description: "Shows the sender's skin next to player chat messages.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("chatHeads", on); } },
 				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools",
 					description: "Shrinks the item in your first-person hand so it covers less of the screen.",
 					enabled: false,
@@ -364,10 +717,6 @@
 					description: "Stops the camera shake when you take damage.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("noHurtCam", on); } },
-				{ id: "freelook", name: "Freelook", flag: "freelook",
-					description: "Hold Left Alt to look around without turning your character. Release and your character turns to face where you were looking.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("freelook", on); } },
 				{ id: "dynamic-fov", name: "Dynamic FOV", flag: "dynamicFov",
 					description: "Lets sprinting and speed effects widen the field of view. Off locks the FOV.",
 					enabled: true,
@@ -419,17 +768,34 @@
 					enabled: false,
 					onToggle: function (on) { setModFlag("shulkerTooltips", on); } },
 				{ id: "schematics", name: "Schematics", flag: "schematics",
-					description: "Loads .litematic, .schem and .nbt builds as see-through ghosts. L load, K place, R turn, M mirror, arrows nudge, G ghosts, X unload.",
+					description: "Loads .litematic, .schem and .nbt builds as outline-only ghosts. L load, K place, R turn, arrows nudge, G ghosts, X unload. Right-click for keys and loading.",
 					enabled: false,
+					settings: [
+						{ key: "load", label: "Load a schematic", type: "keybind", def: 76 },
+						{ key: "place", label: "Move to you", type: "keybind", def: 75 },
+						{ key: "turn", label: "Turn 90 degrees", type: "keybind", def: 82 },
+						{ key: "ghosts", label: "Toggle ghost outlines", type: "keybind", def: 71 },
+						{ key: "unload", label: "Unload", type: "keybind", def: 88 },
+						{ key: "left", label: "Nudge left", type: "keybind", def: 263 },
+						{ key: "right", label: "Nudge right", type: "keybind", def: 262 },
+						{ key: "up", label: "Nudge forward", type: "keybind", def: 265 },
+						{ key: "down", label: "Nudge back", type: "keybind", def: 264 },
+						{ key: "pageUp", label: "Nudge up", type: "keybind", def: 266 },
+						{ key: "pageDown", label: "Nudge down", type: "keybind", def: 267 },
+						{ key: "loadFile", label: "Load a schematic file", type: "button", action: "load", buttonLabel: "Choose file..." },
+						{ key: "placeHere", label: "Move the schematic to you", type: "button", action: "place", buttonLabel: "Place here" },
+						{ key: "unloadNow", label: "Unload the current schematic", type: "button", action: "unload", buttonLabel: "Unload" }
+					],
 					onToggle: function (on) { setModFlag("schematics", on); } },
 				{ id: "waypoints", name: "Waypoints", flag: "waypoints",
-					description: "Named, coloured places in each world with distance, beams, edge arrows and minimap dots. N adds where you stand, U lists them.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("waypoints", on); } },
-				{ id: "cinematic-shaders", name: "Cinematic Shaders", flag: "cinematicShaders",
-					description: "One depth-aware film-grade post pass: crispening, cool shadows, warm highlights and a soft vignette that leaves the sky alone.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("cinematicShaders", on); } }
+					description: "Named, coloured places in each world with distance, beams, edge arrows and minimap dots. N adds where you stand, U lists them. Right-click to rebind keys, rename, recolour or delete waypoints.",
+					enabled: true,
+					settings: [
+						{ key: "add", label: "Add waypoint", type: "keybind", def: 78 },
+						{ key: "list", label: "Open waypoint list", type: "keybind", def: 85 },
+						{ key: "addHere", label: "Add a waypoint here", type: "button", action: "add", buttonLabel: "Add here" }
+					],
+					onToggle: function (on) { setModFlag("waypoints", on); } }
 			];
 
 			function render() {
@@ -486,39 +852,104 @@
 			}
 
 			// Right-clicking a mod card opens its settings view, which replaces
-			// the list inside the same panel. Values are saved as they change.
+			// the list inside the same panel. Values are saved as they change;
+			// keybind rows capture the next key and store its GLFW code.
 			function openSettings(mod) {
 				if (!mod || !mod.settings || !settingsView) return;
+				stopSettingsRefresh();
 				settingsMod = mod;
+				lastWaypointSignature = null;
 				if (settingsTitle) settingsTitle.textContent = mod.name || mod.id;
 				settingsBody.innerHTML = "";
 				var values = settingsValues(mod);
 				mod.settings.forEach(function (setting) {
-					var row = document.createElement("label");
+					var type = setting.type || "text";
+					if (type === "button") {
+						var actionRow = document.createElement("div");
+						actionRow.className = "castle-setting-row";
+						var actionLabel = document.createElement("span");
+						actionLabel.className = "castle-setting-label";
+						actionLabel.textContent = setting.label || setting.key;
+						var actionButton = document.createElement("button");
+						actionButton.type = "button";
+						actionButton.className = "castle-setting-button";
+						actionButton.textContent = setting.buttonLabel || "Run";
+						actionButton.addEventListener("click", function () { runSettingAction(mod, setting); });
+						actionRow.appendChild(actionLabel);
+						actionRow.appendChild(actionButton);
+						settingsBody.appendChild(actionRow);
+						return;
+					}
+
+					var row = document.createElement("div");
 					row.className = "castle-setting-row";
 					var label = document.createElement("span");
 					label.className = "castle-setting-label";
 					label.textContent = setting.label || setting.key;
-					var input = document.createElement("input");
-					input.className = "castle-setting-input";
-					input.type = setting.type === "color" ? "color" : "text";
-					input.value = values[setting.key];
-					input.setAttribute("aria-label", setting.label || setting.key);
-					input.addEventListener("input", function () {
-						state[mod.id + "." + setting.key] = input.value;
-						save();
-						applySettings(mod);
-					});
-					row.appendChild(label);
-					row.appendChild(input);
+
+					if (type === "keybind") {
+						var keyButton = document.createElement("button");
+						keyButton.type = "button";
+						keyButton.className = "castle-setting-input castle-keybind";
+						var current = parseInt(values[setting.key], 10);
+						keyButton.textContent = glfwName(isFinite(current) ? current : setting.def);
+						keyButton.setAttribute("aria-label", setting.label || setting.key);
+						keyButton.addEventListener("click", function (ev) {
+							ev.preventDefault();
+							beginKeyCapture(mod, setting, keyButton);
+						});
+						row.appendChild(label);
+						row.appendChild(keyButton);
+					} else if (type === "select") {
+						var select = document.createElement("select");
+						select.className = "castle-setting-input castle-setting-select";
+						(setting.options || []).forEach(function (option) {
+							var item = document.createElement("option");
+							item.value = option[0];
+							item.textContent = option[1];
+							select.appendChild(item);
+						});
+						select.value = values[setting.key];
+						select.setAttribute("aria-label", setting.label || setting.key);
+						select.addEventListener("change", function () { storeSetting(mod, setting, select.value); });
+						row.appendChild(label);
+						row.appendChild(select);
+					} else {
+						var input = document.createElement("input");
+						input.className = "castle-setting-input";
+						input.type = type === "color" ? "color" : "text";
+						input.value = values[setting.key];
+						input.setAttribute("aria-label", setting.label || setting.key);
+						input.addEventListener("input", function () { storeSetting(mod, setting, input.value); });
+						row.appendChild(label);
+						row.appendChild(input);
+					}
 					settingsBody.appendChild(row);
 				});
+
+				if (mod.id === "schematics") {
+					var schematicInfo = document.createElement("div");
+					schematicInfo.className = "castle-setting-info";
+					schematicInfo.setAttribute("data-castle-info", "schematic");
+					settingsBody.appendChild(schematicInfo);
+					refreshSchematicInfo();
+				}
+				if (mod.id === "waypoints") {
+					var waypointList = document.createElement("div");
+					waypointList.setAttribute("data-castle-info", "waypoints");
+					settingsBody.appendChild(waypointList);
+					refreshWaypointList();
+				}
+
+				startSettingsRefresh(mod);
 				if (panel) panel.classList.add("castle-settings-open");
 				settingsView.hidden = false;
 				try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
 			}
 
 			function closeSettings() {
+				stopSettingsRefresh();
+				endKeyCapture();
 				if (!settingsView) return;
 				settingsView.hidden = true;
 				if (panel) panel.classList.remove("castle-settings-open");
@@ -559,10 +990,8 @@
 			window.CastleClient.appleSkin = state.appleskin === undefined ? false : !!state.appleskin;
 			window.CastleClient.minimap = state.minimap === undefined ? false : !!state.minimap;
 			window.CastleClient.armorHud = state["armor-hud"] === undefined ? false : !!state["armor-hud"];
-			window.CastleClient.chatHeads = state["chat-heads"] === undefined ? false : !!state["chat-heads"];
 			window.CastleClient.smallerTools = state["smaller-tools"] === undefined ? false : !!state["smaller-tools"];
 			window.CastleClient.noHurtCam = state["no-hurt-cam"] === undefined ? false : !!state["no-hurt-cam"];
-			window.CastleClient.freelook = state.freelook === undefined ? false : !!state.freelook;
 			window.CastleClient.dynamicFov = state["dynamic-fov"] === undefined ? true : !!state["dynamic-fov"];
 			window.CastleClient.entityCulling = state["entity-culling"] === undefined ? false : !!state["entity-culling"];
 			window.CastleClient.noGlint = state["no-glint"] === undefined ? false : !!state["no-glint"];
@@ -581,8 +1010,7 @@
 			window.CastleClient.smartHitboxes = state["smart-hitboxes"] === undefined ? false : !!state["smart-hitboxes"];
 			window.CastleClient.mouseTweaks = state["mouse-tweaks"] === undefined ? false : !!state["mouse-tweaks"];
 			window.CastleClient.schematics = state.schematics === undefined ? false : !!state.schematics;
-			window.CastleClient.waypoints = state.waypoints === undefined ? false : !!state.waypoints;
-			window.CastleClient.cinematicShaders = state["cinematic-shaders"] === undefined ? false : !!state["cinematic-shaders"];
+			window.CastleClient.waypoints = state.waypoints === undefined ? true : !!state.waypoints;
 			window.CastleClient.mods = {
 				register: function (mod) {
 					if (!mod || !mod.id) return null;
@@ -648,6 +1076,7 @@
 				BUILTIN_MODS.forEach(function (mod) {
 					if (mod.flag) setModFlag(mod.flag, isEnabled(mod));
 				});
+				applyKeybinds();
 				render();
 			}
 
@@ -657,6 +1086,27 @@
 
 			// Capture phase: the game must never see the menu key.
 			window.addEventListener("keydown", function (ev) {
+				if (capturingKey) {
+					ev.preventDefault();
+					ev.stopImmediatePropagation();
+					if (ev.repeat) return;
+					swallowCaptureKeyup = true;
+					if (ev.key === "Escape" || ev.code === "Escape" || ev.keyCode === 27) {
+						endKeyCapture();
+						return;
+					}
+					var captured = eventToGlfw(ev);
+					if (!captured) return;
+					var cap = capturingKey;
+					state[cap.mod.id + "." + cap.setting.key] = captured;
+					save();
+					cap.button.textContent = glfwName(captured);
+					cap.button.classList.remove("castle-keybind-capturing");
+					capturingKey = null;
+					applySettings(cap.mod);
+					applyKeybinds();
+					return;
+				}
 				if (isRightShift(ev)) {
 					// The game pushes `typing` every frame while a text field (chat,
 					// sign, book, search box...) has focus: never steal the menu key
@@ -692,6 +1142,12 @@
 				}
 			}, true);
 			window.addEventListener("keyup", function (ev) {
+				if (swallowCaptureKeyup) {
+					swallowCaptureKeyup = false;
+					ev.preventDefault();
+					ev.stopImmediatePropagation();
+					return;
+				}
 				if (isRightShift(ev) && swallowRightShift) {
 					swallowRightShift = false;
 					ev.preventDefault();

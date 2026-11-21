@@ -10,7 +10,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Optionull;
 import net.minecraft.client.CommandHistory;
@@ -21,8 +20,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
@@ -39,7 +36,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraft.world.entity.player.PlayerSkin;
 import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
@@ -54,9 +50,6 @@ public class ChatComponent {
    private static final int TIME_BEFORE_MESSAGE_DELETION = 60;
    private static final Component DELETED_CHAT_MESSAGE = Component.translatable("chat.deleted_marker").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
    public static final int MESSAGE_BOTTOM_TO_MESSAGE_TOP = 8;
-   /** Castle Client: Chat Heads face size and the gap before the message text. */
-   private static final int CASTLE_CHAT_HEAD_SIZE = 8;
-   private static final int CASTLE_CHAT_HEAD_GAP = 2;
    public static final Identifier QUEUE_EXPAND_ID = Identifier.withDefaultNamespace("internal/expand_chat_queue");
    private static final Style QUEUE_EXPAND_TEXT_STYLE = Style.EMPTY
       .withClickEvent(new ClickEvent.Custom(QUEUE_EXPAND_ID, Optional.empty()))
@@ -192,16 +185,6 @@ public class ChatComponent {
                int entryTop = entryBottom - entryHeight;
                int textTop = entryBottom - entryBottomToMessageY;
                int textX = 0;
-               UUID sender = line.sender();
-               if (line.startOfEntry() && sender != null && CastleClientBridge.isChatHeadsEnabled()) {
-                  ClientPacketListener connection = ChatComponent.this.minecraft.getConnection();
-                  PlayerInfo senderInfo = connection != null ? connection.getPlayerInfo(sender) : null;
-                  if (senderInfo != null) {
-                     graphics.handlePlayerFace(senderInfo.getSkin(), 0, textTop, CASTLE_CHAT_HEAD_SIZE, alpha * textOpacity);
-                     textX = CASTLE_CHAT_HEAD_SIZE + CASTLE_CHAT_HEAD_GAP;
-                  }
-               }
-
                boolean hoveredOverCurrentLine = graphics.handleMessage(textX, textTop, alpha * textOpacity, line.content());
                this.hoveredOverCurrentMessage |= hoveredOverCurrentLine;
                boolean forceIconRendering;
@@ -307,9 +290,6 @@ public class ChatComponent {
 
    private void addMessageToDisplayQueue(final GuiMessage message) {
       int maxWidth = Mth.floor(this.getWidth() / this.getScale());
-      if (message.sender() != null && CastleClientBridge.isChatHeadsEnabled()) {
-         maxWidth -= CASTLE_CHAT_HEAD_SIZE + CASTLE_CHAT_HEAD_GAP;
-      }
       List<FormattedCharSequence> lines = message.splitLines(this.minecraft.font, maxWidth);
       boolean chatting = this.isChatFocused();
 
@@ -542,9 +522,6 @@ public class ChatComponent {
 
       void handleTagIcon(int left, int bottom, boolean forceVisible, GuiMessageTag tag, GuiMessageTag.Icon icon);
 
-      /** Castle Client: draws a chat-head face. Only drawable chat modes implement it. */
-      default void handlePlayerFace(final PlayerSkin skin, final int x, final int y, final int size, final float opacity) {
-      }
    }
 
    public enum ChatMethod {
@@ -666,10 +643,6 @@ public class ChatComponent {
       public void handleTagIcon(final int left, final int bottom, final boolean forceVisible, final GuiMessageTag tag, final GuiMessageTag.Icon icon) {
       }
 
-      @Override
-      public void handlePlayerFace(final PlayerSkin skin, final int x, final int y, final int size, final float opacity) {
-         PlayerFaceExtractor.extractRenderState(this.graphics, skin, x, y, size, ARGB.white(opacity));
-      }
    }
 
    private static class DrawingFocusedGraphicsAccess implements ChatComponent.ChatGraphicsAccess, Consumer<Style> {
@@ -754,10 +727,6 @@ public class ChatComponent {
          }
       }
 
-      @Override
-      public void handlePlayerFace(final PlayerSkin skin, final int x, final int y, final int size, final float opacity) {
-         PlayerFaceExtractor.extractRenderState(this.graphics, skin, x, y, size, ARGB.white(opacity));
-      }
 
       private void showTooltip(final GuiMessageTag tag) {
          if (tag.text() != null) {

@@ -148,7 +148,7 @@ grid, Fullbright + Totem Counter + Keystrokes + AppleSkin + Minimap +
 Armor HUD + Smaller Tools with empty placeholders, each
 mod flag including Crystal Optimizer, Anchor Optimizer, Block Outline, Low Fire,
 Shulker Tooltips, Schematics and Waypoints, the Block Outline
-right-click colour panel, the Schematics load/key panel and the
+right-click colour panel, the Schematics upload/layer panel and the
 Waypoints key/rename/colour/delete panel, the On/Off toggle,
 and that Right Shift stays inert while the game reports a focused text field), then
 opens Options,

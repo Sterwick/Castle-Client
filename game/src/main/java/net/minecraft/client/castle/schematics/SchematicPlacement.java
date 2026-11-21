@@ -131,6 +131,54 @@ public final class SchematicPlacement {
       return this.y + localY;
    }
 
+   /** Inverse of {@link #worldX(int, int)}; used by the ghost preview's neighbour lookup. */
+   public int localX(final int worldX, final int worldZ) {
+      int mirroredX;
+      int mirroredZ;
+      switch (this.turns & 3) {
+         case 1:
+            mirroredX = worldZ - this.z;
+            mirroredZ = this.x + this.schematic.sizeZ() - 1 - worldX;
+            break;
+         case 2:
+            mirroredX = this.x + this.schematic.sizeX() - 1 - worldX;
+            mirroredZ = this.z + this.schematic.sizeZ() - 1 - worldZ;
+            break;
+         case 3:
+            mirroredX = this.z + this.schematic.sizeX() - 1 - worldZ;
+            mirroredZ = worldX - this.x;
+            break;
+         default:
+            mirroredX = worldX - this.x;
+            mirroredZ = worldZ - this.z;
+      }
+      return this.mirror == MIRROR_LEFT_RIGHT ? this.schematic.sizeX() - 1 - mirroredX : mirroredX;
+   }
+
+   /** Inverse of {@link #worldZ(int, int)}; used by the ghost preview's neighbour lookup. */
+   public int localZ(final int worldX, final int worldZ) {
+      int mirroredX;
+      int mirroredZ;
+      switch (this.turns & 3) {
+         case 1:
+            mirroredX = worldZ - this.z;
+            mirroredZ = this.x + this.schematic.sizeZ() - 1 - worldX;
+            break;
+         case 2:
+            mirroredX = this.x + this.schematic.sizeX() - 1 - worldX;
+            mirroredZ = this.z + this.schematic.sizeZ() - 1 - worldZ;
+            break;
+         case 3:
+            mirroredX = this.z + this.schematic.sizeX() - 1 - worldZ;
+            mirroredZ = worldX - this.x;
+            break;
+         default:
+            mirroredX = worldX - this.x;
+            mirroredZ = worldZ - this.z;
+      }
+      return this.mirror == MIRROR_FRONT_BACK ? this.schematic.sizeZ() - 1 - mirroredZ : mirroredZ;
+   }
+
    public BlockPos worldPos(final int localX, final int localY, final int localZ) {
       return new BlockPos(this.worldX(localX, localZ), this.worldY(localY), this.worldZ(localX, localZ));
    }

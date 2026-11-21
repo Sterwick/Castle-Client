@@ -156,6 +156,15 @@ public class CastleClientBridge {
 		return null;
 	}
 
+	public static String takeCastleSchematicUpload() {
+		// No settings panel outside the browser client.
+		return null;
+	}
+
+	public static void adjustCastleSchematicLayerY(int delta) {
+		// No settings panel outside the browser client.
+	}
+
 	public static boolean isCastleSchematicSingleLayer() {
 		// Desktop always shows the full schematic.
 		return false;

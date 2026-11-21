@@ -301,7 +301,6 @@ public class Hud {
             int castleHudTop = this.extractCastleKeystrokes(graphics);
             this.extractCastleTotemCounter(graphics, castleHudTop == 0 ? 3 : castleHudTop + 3);
             this.extractCastleMinimap(graphics, deltaTracker);
-            this.extractCastleSchematicHud(graphics, castleHudTop == 0 ? 3 : castleHudTop + 3);
             net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.extractHud(graphics);
             this.extractCastleHealthBars(graphics);
             this.extractEffects(graphics, deltaTracker);
@@ -1113,64 +1112,6 @@ public class Hud {
          if (lo < hi) {
             graphics.fill(Math.round(lo), scanY, Math.round(hi), scanY + 1, color);
          }
-      }
-   }
-
-   /**
-    * Castle Client: Schematics panel. Shows what file is loaded, where it stands,
-    * the verify progress and the top few materials still missing. The ghosts
-    * themselves are drawn by the level renderer.
-    */
-   private void extractCastleSchematicHud(final GuiGraphicsExtractor graphics, final int top) {
-      if (!CastleClientBridge.isSchematicsEnabled()) {
-         return;
-      }
-
-      net.minecraft.client.castle.schematics.SchematicManager manager =
-         net.minecraft.client.castle.schematics.SchematicManager.INSTANCE;
-      if (!manager.isLoaded()) {
-         return;
-      }
-
-      java.util.List<net.minecraft.client.castle.schematics.SchematicManager.MaterialLine> materials =
-         manager.materials(this.minecraft.player);
-      Font font = this.getFont();
-      int x = 4;
-      int y = top + 14;
-      int width = 186;
-      int height = 40 + Math.min(materials.size(), 6) * 10;
-      graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0x8055AAFF);
-      graphics.fill(x, y, x + width, y + height, 0x90000000);
-
-      int textY = y + 3;
-      graphics.text(font, manager.name(), x + 4, textY, 0xFFFFFFFF, false);
-      textY += 10;
-
-      boolean sameDimension = manager.isInCurrentDimension(this.minecraft);
-      String where = sameDimension
-         ? manager.originX() + " " + manager.originY() + " " + manager.originZ()
-         : "in " + manager.dimensionName() + " (K to move)";
-      graphics.text(font, where, x + 4, textY, sameDimension ? 0xFFB8C2CC : 0xFFFFAA55, false);
-      textY += 10;
-
-      String progress = manager.correct() + "/" + manager.total() + "  " + Math.round(manager.progress() * 100.0F) + "%";
-      graphics.text(font, progress, x + 4, textY, 0xFF9CFF4D, false);
-      textY += 10;
-
-      int barWidth = width - 8;
-      graphics.fill(x + 4, textY, x + 4 + barWidth, textY + 3, 0xFF2C333A);
-      graphics.fill(x + 4, textY, x + 4 + Math.round(barWidth * manager.progress()), textY + 3, 0xFF4DFF7A);
-      textY += 6;
-
-      String counts = "missing " + manager.missing() + "   wrong " + manager.wrong() + "   extra " + manager.extra();
-      graphics.text(font, counts, x + 4, textY, 0xFFE0B060, false);
-      textY += 10;
-
-      for (int i = 0; i < materials.size() && i < 6; i++) {
-         net.minecraft.client.castle.schematics.SchematicManager.MaterialLine line = materials.get(i);
-         String label = line.name() + " x" + line.needed();
-         graphics.text(font, label, x + 4, textY, line.enough() ? 0xFF9CFF4D : 0xFFE0B060, false);
-         textY += 10;
       }
    }
 

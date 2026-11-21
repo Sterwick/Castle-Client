@@ -376,6 +376,51 @@
 				window.CastleClient.schematicAction = String(action);
 			}
 
+			function adjustSchematicLayerY(delta) {
+				var current = parseInt(state["schematics.layerY"], 10);
+				if (!isFinite(current)) current = 64;
+				var next = current + (delta | 0);
+				state["schematics.layerY"] = String(next);
+				save();
+				var mod = null;
+				for (var i = 0; i < BUILTIN_MODS.length; i++) {
+					if (BUILTIN_MODS[i].id === "schematics") { mod = BUILTIN_MODS[i]; break; }
+				}
+				if (mod) applySettings(mod);
+				if (settingsBody) {
+					var field = settingsBody.querySelector('[data-castle-setting="layerY"]');
+					if (field) field.value = next;
+				}
+			}
+
+			function uploadSchematicFile() {
+				var input = document.createElement("input");
+				input.type = "file";
+				input.accept = ".litematic,.schem,.nbt";
+				input.style.position = "fixed";
+				input.style.left = "-9999px";
+				document.body.appendChild(input);
+				input.addEventListener("change", function () {
+					var file = input.files && input.files[0];
+					if (!file) { input.remove(); return; }
+					var reader = new FileReader();
+					reader.onload = function () {
+						var bytes = new Uint8Array(reader.result);
+						var binary = "";
+						var chunk = 0x8000;
+						for (var i = 0; i < bytes.length; i += chunk) {
+							binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+						}
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.schematicUpload = file.name + "\t" + btoa(binary);
+						input.remove();
+					};
+					reader.onerror = function () { input.remove(); };
+					reader.readAsArrayBuffer(file);
+				});
+				input.click();
+			}
+
 			function pushWaypointAction(op, id, arg) {
 				if (!window.CastleClient) window.CastleClient = {};
 				if (!window.CastleClient.waypointActions) window.CastleClient.waypointActions = [];
@@ -426,6 +471,7 @@
 
 			function glfwName(code) {
 				code = Number(code) | 0;
+				if (code <= 0) return "Unbound";
 				if (code >= 65 && code <= 90) return String.fromCharCode(code);
 				if (code >= 48 && code <= 57) return String.fromCharCode(code);
 				if (code >= 320 && code <= 329) return "Numpad " + (code - 320);
@@ -468,7 +514,13 @@
 			}
 
 			function runSettingAction(mod, setting) {
-				if (setting.action === "add") {
+				if (setting.action === "upload") {
+					uploadSchematicFile();
+				} else if (setting.action === "layerUp") {
+					adjustSchematicLayerY(1);
+				} else if (setting.action === "layerDown") {
+					adjustSchematicLayerY(-1);
+				} else if (setting.action === "add") {
 					pushWaypointAction("add", 0, "");
 				} else if (setting.action) {
 					setSchematicAction(setting.action);
@@ -713,25 +765,21 @@
 					enabled: false,
 					onToggle: function (on) { setModFlag("shulkerTooltips", on); } },
 				{ id: "schematics", name: "Schematics", flag: "schematics",
-					description: "Loads .litematic, .schem and .nbt builds as outline-only ghosts. L load, K place, R turn, arrows nudge, G ghosts, X unload. Right-click for keys and loading.",
+					description: "Uploads .litematic, .schem and .nbt builds as normal block previews with a blue outline. Loading is in the settings panel; place and turn start unbound. X unloads.",
 					enabled: false,
 					settings: [
-						{ key: "load", label: "Load a schematic", type: "keybind", def: 76 },
-						{ key: "place", label: "Move to you", type: "keybind", def: 75 },
-						{ key: "turn", label: "Turn 90 degrees", type: "keybind", def: 82 },
-						{ key: "ghosts", label: "Toggle ghost outlines", type: "keybind", def: 71 },
+						{ key: "place", label: "Move to you", type: "keybind", def: -1 },
+						{ key: "turn", label: "Turn 90 degrees", type: "keybind", def: -1 },
 						{ key: "unload", label: "Unload", type: "keybind", def: 88 },
-						{ key: "left", label: "Nudge left", type: "keybind", def: 263 },
-						{ key: "right", label: "Nudge right", type: "keybind", def: 262 },
-						{ key: "up", label: "Nudge forward", type: "keybind", def: 265 },
-						{ key: "down", label: "Nudge back", type: "keybind", def: 264 },
-						{ key: "pageUp", label: "Nudge up", type: "keybind", def: 266 },
-						{ key: "pageDown", label: "Nudge down", type: "keybind", def: 267 },
+						{ key: "layerUp", label: "Layer up", type: "keybind", def: 266 },
+						{ key: "layerDown", label: "Layer down", type: "keybind", def: 267 },
 						{ key: "singleLayer", label: "Single layer only", type: "checkbox", def: false },
 						{ key: "layerY", label: "Layer Y", type: "number", def: 64 },
-						{ key: "loadFile", label: "Load a schematic file", type: "button", action: "load", buttonLabel: "Choose file..." },
+						{ key: "uploadFile", label: "Upload a schematic file", type: "button", action: "upload", buttonLabel: "Upload..." },
 						{ key: "placeHere", label: "Move the schematic to you", type: "button", action: "place", buttonLabel: "Place here" },
-						{ key: "unloadNow", label: "Unload the current schematic", type: "button", action: "unload", buttonLabel: "Unload" }
+						{ key: "unloadNow", label: "Unload the current schematic", type: "button", action: "unload", buttonLabel: "Unload" },
+						{ key: "layerUpButton", label: "Move the layer up one", type: "button", action: "layerUp", buttonLabel: "Layer up" },
+						{ key: "layerDownButton", label: "Move the layer down one", type: "button", action: "layerDown", buttonLabel: "Layer down" }
 					],
 					onSettings: function (values) {
 						if (!window.CastleClient) window.CastleClient = {};
@@ -847,6 +895,7 @@
 						var current = parseInt(values[setting.key], 10);
 						keyButton.textContent = glfwName(isFinite(current) ? current : setting.def);
 						keyButton.setAttribute("aria-label", setting.label || setting.key);
+						keyButton.setAttribute("data-castle-setting", setting.key);
 						keyButton.addEventListener("click", function (ev) {
 							ev.preventDefault();
 							beginKeyCapture(mod, setting, keyButton);
@@ -864,6 +913,7 @@
 						});
 						select.value = values[setting.key];
 						select.setAttribute("aria-label", setting.label || setting.key);
+						select.setAttribute("data-castle-setting", setting.key);
 						select.addEventListener("change", function () { storeSetting(mod, setting, select.value); });
 						row.appendChild(label);
 						row.appendChild(select);
@@ -873,6 +923,7 @@
 						check.type = "checkbox";
 						check.checked = !!values[setting.key];
 						check.setAttribute("aria-label", setting.label || setting.key);
+						check.setAttribute("data-castle-setting", setting.key);
 						check.addEventListener("change", function () { storeSetting(mod, setting, check.checked); });
 						row.appendChild(label);
 						row.appendChild(check);
@@ -882,6 +933,7 @@
 						input.type = type === "color" ? "color" : (type === "number" ? "number" : "text");
 						input.value = values[setting.key];
 						input.setAttribute("aria-label", setting.label || setting.key);
+						input.setAttribute("data-castle-setting", setting.key);
 						input.addEventListener("input", function () { storeSetting(mod, setting, input.value); });
 						row.appendChild(label);
 						row.appendChild(input);
@@ -973,6 +1025,7 @@
 			window.CastleClient.mouseTweaks = state["mouse-tweaks"] === undefined ? false : !!state["mouse-tweaks"];
 			window.CastleClient.schematics = state.schematics === undefined ? false : !!state.schematics;
 			window.CastleClient.waypoints = state.waypoints === undefined ? true : !!state.waypoints;
+			window.CastleClient.adjustSchematicLayerY = adjustSchematicLayerY;
 			window.CastleClient.mods = {
 				register: function (mod) {
 					if (!mod || !mod.id) return null;
@@ -1093,6 +1146,13 @@
 					ev.stopImmediatePropagation();
 					return;
 				}
+				if (isOpen() && panel && ev.target && panel.contains(ev.target)
+					&& (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA" || ev.target.tagName === "SELECT")) {
+					// Settings fields (rename boxes, colour/number inputs) must keep
+					// normal typing; the game's gameplay key handler would cancel it.
+					ev.stopImmediatePropagation();
+					return;
+				}
 				if (ev.key === "Escape" || ev.code === "Escape" || ev.keyCode === 27) {
 					if (isOpen()) {
 						ev.preventDefault();
@@ -1104,6 +1164,11 @@
 				}
 			}, true);
 			window.addEventListener("keyup", function (ev) {
+				if (isOpen() && panel && ev.target && panel.contains(ev.target)
+					&& (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA" || ev.target.tagName === "SELECT")) {
+					ev.stopImmediatePropagation();
+					return;
+				}
 				if (swallowCaptureKeyup) {
 					swallowCaptureKeyup = false;
 					ev.preventDefault();

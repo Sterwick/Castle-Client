@@ -240,6 +240,20 @@ public class CastleClientBridge {
 			+ " if (!a) return null; window.CastleClient.schematicAction = null; return String(a);")
 	public static native String takeCastleSchematicAction();
 
+	/**
+	 * Pops a schematic file uploaded from the settings panel. The value is
+	 * {@code fileName + "\t" + base64 bytes}, or null when nothing is queued.
+	 */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return null;"
+			+ " var a = window.CastleClient.schematicUpload;"
+			+ " if (!a) return null; window.CastleClient.schematicUpload = null; return String(a);")
+	public static native String takeCastleSchematicUpload();
+
+	/** Moves the single-layer Y level up or down from the in-game key. */
+	@JSBody(params = { "delta" }, script = "if (typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.adjustSchematicLayerY) window.CastleClient.adjustSchematicLayerY(delta | 0);")
+	public static native void adjustCastleSchematicLayerY(int delta);
+
 	/** True when the schematic overlay should show only one world Y layer. */
 	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
 			+ " && window.CastleClient.schematicSingleLayer);")

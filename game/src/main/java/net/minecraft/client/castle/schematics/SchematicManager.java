@@ -4,13 +4,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.lax1dude.eaglercraft.v1_8.EagRuntime;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
-import net.lax1dude.eaglercraft.v1_8.internal.FileChooserResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -40,62 +39,39 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Castle Client's Schematics mod: loads a build from a file, places it in the world, draws
- * each missing block's real model with a blue outline, shades wrong/extra blocks, verifies
- * what is already there, and keeps a material list for the HUD.
+ * each missing block's real model with a blue outline, verifies what is already there, and
+ * keeps a material list.
  *
- * <p>Controls, all in game with no screen open:
- * <ul>
- *    <li><b>L</b> choose a file, <b>K</b> move it to you, <b>X</b> unload it</li>
- *    <li><b>R</b> turn, <b>G</b> toggle ghost outlines</li>
- *    <li>Arrow keys nudge on X/Z, Page Up/Down nudge on Y</li>
- * </ul>
- *
- * <p>Every key, and the load/place/unload actions, is also available from the
- * mod's right-click settings panel. Keys are read through
- * {@link CastleClientBridge#getCastleKeybind(String, int)} so the shell can
- * rebind them without a game restart.
+ * <p>Loading is done from the mod's right-click settings panel ("Upload schematic"),
+ * so there is no in-game load key. The remaining controls are <b>K</b> place and
+ * <b>X</b> unload, plus the layer keys; place and turn start unbound and every
+ * action can be rebound from the same panel.
  */
 public final class SchematicManager {
 
    public static final SchematicManager INSTANCE = new SchematicManager();
 
-   private static final int KEY_LOAD = 76;
-   private static final int KEY_PLACE = 75;
-   private static final int KEY_TURN = 82;
-   private static final int KEY_GHOSTS = 71;
+   private static final int KEY_PLACE = -1;
+   private static final int KEY_TURN = -1;
    private static final int KEY_UNLOAD = 88;
-   private static final int KEY_LEFT = 263;
-   private static final int KEY_RIGHT = 262;
-   private static final int KEY_UP = 265;
-   private static final int KEY_DOWN = 264;
-   private static final int KEY_PAGE_UP = 266;
-   private static final int KEY_PAGE_DOWN = 267;
+   private static final int KEY_LAYER_UP = 266;
+   private static final int KEY_LAYER_DOWN = 267;
 
    private static final int VERIFY_BUDGET = 8192;
    private static final int MAX_GHOSTS = 2048;
-   private static final int MAX_VISIBLE_GHOSTS = 512;
-   private static final int MAX_BLOCK_PREVIEWS = 512;
    private static final int GHOST_SCAN_BUDGET = 65536;
    private static final long GHOST_REBUILD_MS = 400L;
    private static final long MATERIAL_REBUILD_MS = 1000L;
 
    private @Nullable Schematic schematic;
    private @Nullable SchematicPlacement placement;
-   private boolean ghosts = true;
    private int range = 48;
-   private boolean waitingForFile;
 
-   private boolean lastLoad;
    private boolean lastPlace;
    private boolean lastTurn;
-   private boolean lastGhosts;
    private boolean lastUnload;
-   private boolean lastLeft;
-   private boolean lastRight;
-   private boolean lastUp;
-   private boolean lastDown;
-   private boolean lastPageUp;
-   private boolean lastPageDown;
+   private boolean lastLayerUp;
+   private boolean lastLayerDown;
 
    private int verifyCursor;
    private int passCorrect;
@@ -214,10 +190,6 @@ public final class SchematicManager {
       return total <= 0 ? 1.0F : Math.min(1.0F, (float)this.correct / total);
    }
 
-   public boolean ghosts() {
-      return this.ghosts;
-   }
-
    public int range() {
       return this.range;
    }
@@ -301,7 +273,7 @@ public final class SchematicManager {
 
    public void tick(final Minecraft minecraft) {
       this.handleSettingsActions(minecraft);
-      this.pollFileChooser(minecraft);
+      this.pollUpload(minecraft);
       this.publishStatus();
 
       if (!CastleClientBridge.isSchematicsEnabled()) {
@@ -314,64 +286,33 @@ public final class SchematicManager {
          return;
       }
 
-      boolean load = key(minecraft, "schematics.load", KEY_LOAD);
       boolean place = key(minecraft, "schematics.place", KEY_PLACE);
       boolean turn = key(minecraft, "schematics.turn", KEY_TURN);
-      boolean ghosts = key(minecraft, "schematics.ghosts", KEY_GHOSTS);
       boolean unload = key(minecraft, "schematics.unload", KEY_UNLOAD);
-      boolean left = key(minecraft, "schematics.left", KEY_LEFT);
-      boolean right = key(minecraft, "schematics.right", KEY_RIGHT);
-      boolean up = key(minecraft, "schematics.up", KEY_UP);
-      boolean down = key(minecraft, "schematics.down", KEY_DOWN);
-      boolean pageUp = key(minecraft, "schematics.pageUp", KEY_PAGE_UP);
-      boolean pageDown = key(minecraft, "schematics.pageDown", KEY_PAGE_DOWN);
+      boolean layerUp = key(minecraft, "schematics.layerUp", KEY_LAYER_UP);
+      boolean layerDown = key(minecraft, "schematics.layerDown", KEY_LAYER_DOWN);
 
-      if (load && !this.lastLoad) {
-         this.chooseFile(minecraft);
-      }
       if (place && !this.lastPlace) {
          this.placeHere(minecraft);
       }
       if (turn && !this.lastTurn) {
          this.turn(minecraft);
       }
-      if (ghosts && !this.lastGhosts) {
-         this.ghosts = !this.ghosts;
-         this.ghostBuiltAt = 0L;
-      }
       if (unload && !this.lastUnload) {
          this.unload(minecraft);
       }
-      if (left && !this.lastLeft) {
-         this.nudge(minecraft, -1, 0, 0);
+      if (layerUp && !this.lastLayerUp) {
+         CastleClientBridge.adjustCastleSchematicLayerY(1);
       }
-      if (right && !this.lastRight) {
-         this.nudge(minecraft, 1, 0, 0);
-      }
-      if (up && !this.lastUp) {
-         this.nudge(minecraft, 0, 0, -1);
-      }
-      if (down && !this.lastDown) {
-         this.nudge(minecraft, 0, 0, 1);
-      }
-      if (pageUp && !this.lastPageUp) {
-         this.nudge(minecraft, 0, 1, 0);
-      }
-      if (pageDown && !this.lastPageDown) {
-         this.nudge(minecraft, 0, -1, 0);
+      if (layerDown && !this.lastLayerDown) {
+         CastleClientBridge.adjustCastleSchematicLayerY(-1);
       }
 
-      this.lastLoad = load;
       this.lastPlace = place;
       this.lastTurn = turn;
-      this.lastGhosts = ghosts;
       this.lastUnload = unload;
-      this.lastLeft = left;
-      this.lastRight = right;
-      this.lastUp = up;
-      this.lastDown = down;
-      this.lastPageUp = pageUp;
-      this.lastPageDown = pageDown;
+      this.lastLayerUp = layerUp;
+      this.lastLayerDown = layerDown;
 
       if (this.schematic != null && this.placement != null && minecraft.level != null) {
          if (this.placement.dimension().equals(minecraft.level.dimension())) {
@@ -385,23 +326,40 @@ public final class SchematicManager {
       String action;
       while ((action = CastleClientBridge.takeCastleSchematicAction()) != null && !action.isEmpty()) {
          switch (action) {
-            case "load":
-               this.chooseFile(minecraft);
-               break;
             case "place":
                this.placeHere(minecraft);
                break;
             case "unload":
                this.unload(minecraft);
                break;
-            case "ghosts":
-               this.ghosts = !this.ghosts;
-               this.ghostBuiltAt = 0L;
-               this.setStatus(this.ghosts ? "Ghost outlines on" : "Ghost outlines off");
-               break;
             default:
                break;
          }
+      }
+   }
+
+   private void pollUpload(final Minecraft minecraft) {
+      String upload = CastleClientBridge.takeCastleSchematicUpload();
+      if (upload == null || upload.isEmpty()) {
+         return;
+      }
+
+      int tab = upload.indexOf('\t');
+      if (tab <= 0) {
+         this.setStatus("Could not read the uploaded file");
+         return;
+      }
+
+      String fileName = upload.substring(0, tab);
+      try {
+         byte[] data = Base64.getDecoder().decode(upload.substring(tab + 1));
+         this.load(minecraft, fileName, data);
+      } catch (SchematicException exception) {
+         this.setStatus("Could not load: " + exception.getMessage());
+      } catch (IllegalArgumentException exception) {
+         this.setStatus("Could not decode the uploaded file");
+      } catch (RuntimeException exception) {
+         this.setStatus("Could not load: " + exception.getClass().getSimpleName());
       }
    }
 
@@ -449,61 +407,16 @@ public final class SchematicManager {
    }
 
    private void captureKeys(final Minecraft minecraft) {
-      this.lastLoad = key(minecraft, "schematics.load", KEY_LOAD);
       this.lastPlace = key(minecraft, "schematics.place", KEY_PLACE);
       this.lastTurn = key(minecraft, "schematics.turn", KEY_TURN);
-      this.lastGhosts = key(minecraft, "schematics.ghosts", KEY_GHOSTS);
       this.lastUnload = key(minecraft, "schematics.unload", KEY_UNLOAD);
-      this.lastLeft = key(minecraft, "schematics.left", KEY_LEFT);
-      this.lastRight = key(minecraft, "schematics.right", KEY_RIGHT);
-      this.lastUp = key(minecraft, "schematics.up", KEY_UP);
-      this.lastDown = key(minecraft, "schematics.down", KEY_DOWN);
-      this.lastPageUp = key(minecraft, "schematics.pageUp", KEY_PAGE_UP);
-      this.lastPageDown = key(minecraft, "schematics.pageDown", KEY_PAGE_DOWN);
+      this.lastLayerUp = key(minecraft, "schematics.layerUp", KEY_LAYER_UP);
+      this.lastLayerDown = key(minecraft, "schematics.layerDown", KEY_LAYER_DOWN);
    }
 
    private static boolean key(final Minecraft minecraft, final String action, final int fallback) {
-      return InputConstants.isKeyDown(minecraft.getWindow(), CastleClientBridge.getCastleKeybind(action, fallback));
-   }
-
-   private void chooseFile(final Minecraft minecraft) {
-      if (minecraft.level == null || minecraft.player == null) {
-         this.setStatus("Join a world before loading a schematic");
-         return;
-      }
-
-      EagRuntime.displayFileChooser(".litematic,.schem,.nbt", "litematic,schem,nbt");
-      this.waitingForFile = true;
-      this.setStatus("Choose a .litematic, .schem or .nbt file");
-   }
-
-   private void pollFileChooser(final Minecraft minecraft) {
-      if (!this.waitingForFile) {
-         return;
-      }
-
-      FileChooserResult result;
-      try {
-         result = EagRuntime.getFileChooserResult();
-      } catch (RuntimeException exception) {
-         this.waitingForFile = false;
-         return;
-      }
-
-      if (result == null) {
-         return;
-      }
-
-      this.waitingForFile = false;
-      try {
-         this.load(minecraft, result.fileName, result.fileData);
-      } catch (SchematicException exception) {
-         this.setStatus("Could not load: " + exception.getMessage());
-      } catch (RuntimeException exception) {
-         this.setStatus("Could not load: " + exception.getClass().getSimpleName());
-      } finally {
-         EagRuntime.clearFileChooserResult();
-      }
+      int code = CastleClientBridge.getCastleKeybind(action, fallback);
+      return code > 0 && InputConstants.isKeyDown(minecraft.getWindow(), code);
    }
 
    private void load(final Minecraft minecraft, final String fileName, final byte[] fileData) throws SchematicException {
@@ -549,16 +462,6 @@ public final class SchematicManager {
       this.resetVerifier();
       this.ghostBuiltAt = 0L;
       this.setStatus("Turned 90 degrees");
-   }
-
-   private void nudge(final Minecraft minecraft, final int dx, final int dy, final int dz) {
-      if (this.placement == null) {
-         return;
-      }
-
-      this.placement.nudge(dx, dy, dz);
-      this.resetVerifier();
-      this.ghostBuiltAt = 0L;
    }
 
    private void unload(final Minecraft minecraft) {
@@ -670,11 +573,6 @@ public final class SchematicManager {
 
    private void ghostTick(final Minecraft minecraft) {
       if (this.schematic == null || this.placement == null || minecraft.level == null || minecraft.player == null) {
-         this.ghostCount = 0;
-         return;
-      }
-
-      if (!this.ghosts) {
          this.ghostCount = 0;
          return;
       }
@@ -851,41 +749,38 @@ public final class SchematicManager {
       );
       Gizmos.cuboid(box, GizmoStyle.stroke(0xC055AAFF, 1.5F));
 
-      if (!this.ghosts) {
-         return;
-      }
-
       Vec3 camera = levelRenderState.cameraRenderState.pos;
-      int previews = 0;
-      int drawn = 0;
-      for (int i = 0; i < this.ghostCount && drawn < MAX_VISIBLE_GHOSTS; i++) {
+      for (int i = 0; i < this.ghostCount; i++) {
          BlockPos pos = BlockPos.of(this.ghostPositions[i]);
          int kind = this.ghostKinds[i];
          if (kind == 1) {
             BlockState wanted = this.schematic.palette().get(this.ghostPalette[i]);
-            if (wanted != null && !wanted.isAir() && wanted.getRenderShape() == RenderShape.MODEL
-               && previews < MAX_BLOCK_PREVIEWS) {
-               submitPreviewBlock(poseStack, submitNodeCollector, level, camera, pos, wanted);
-               previews++;
+            if (wanted != null && !wanted.isAir() && wanted.getRenderShape() == RenderShape.MODEL) {
+               submitPreviewBlock(poseStack, submitNodeCollector, level, camera, pos, wanted, this.schematic, this.placement);
             }
             Gizmos.cuboid(pos, 0.002F, GizmoStyle.stroke(0xC055AAFF, 1.0F));
          } else {
             Gizmos.cuboid(pos, 0.002F, styleFor(kind));
          }
-         drawn++;
       }
    }
 
-   /** Submits the wanted block's actual model at its world position. */
+   /**
+    * Submits the wanted block's real model at its world position. The state
+    * returns neighbouring wanted states too, so fences, panes and stairs connect
+    * exactly as they will after placement.
+    */
    private static void submitPreviewBlock(
       final PoseStack poseStack,
       final SubmitNodeCollector submitNodeCollector,
       final ClientLevel level,
       final Vec3 camera,
       final BlockPos pos,
-      final BlockState state
+      final BlockState state,
+      final Schematic schematic,
+      final SchematicPlacement placement
    ) {
-      MovingBlockRenderState moving = new MovingBlockRenderState();
+      GhostBlockRenderState moving = new GhostBlockRenderState(schematic, placement);
       moving.randomSeedPos = pos;
       moving.blockPos = pos;
       moving.blockState = state;
@@ -897,6 +792,36 @@ public final class SchematicManager {
       poseStack.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
       submitNodeCollector.submitMovingBlock(poseStack, moving, 0);
       poseStack.popPose();
+   }
+
+   /** A moving-block render state that answers with the schematic's wanted states. */
+   private static final class GhostBlockRenderState extends MovingBlockRenderState {
+      private final Schematic schematic;
+      private final SchematicPlacement placement;
+
+      private GhostBlockRenderState(final Schematic schematic, final SchematicPlacement placement) {
+         this.schematic = schematic;
+         this.placement = placement;
+      }
+
+      @Override
+      public BlockState getBlockState(final BlockPos pos) {
+         int localX = this.placement.localX(pos.getX(), pos.getZ());
+         int localZ = this.placement.localZ(pos.getX(), pos.getZ());
+         int localY = pos.getY() - this.placement.originY();
+         if (localX < 0 || localX >= this.schematic.sizeX()
+            || localY < 0 || localY >= this.schematic.sizeY()
+            || localZ < 0 || localZ >= this.schematic.sizeZ()) {
+            return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+         }
+
+         int paletteIndex = this.schematic.paletteIndexAt(localX, localY, localZ);
+         if (paletteIndex == 0) {
+            return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+         }
+         BlockState wanted = this.schematic.palette().get(paletteIndex);
+         return wanted == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : wanted;
+      }
    }
 
    private static GizmoStyle styleFor(final int kind) {

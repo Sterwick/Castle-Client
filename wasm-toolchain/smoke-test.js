@@ -492,13 +492,46 @@ async function main() {
     out.menuOpen = document.getElementById("castle-mod-menu").classList.contains("castle-open");
     return out;
   })()`);
-  check("Schematics settings list keys, load and status",
-    moreSettings.schematicKeys === 11 && moreSettings.schematicButtons === 3 && moreSettings.schematicInfo === true,
+  check("Schematics settings list keys, upload/layer buttons and status",
+    moreSettings.schematicKeys === 5 && moreSettings.schematicButtons === 5 && moreSettings.schematicInfo === true,
     JSON.stringify(moreSettings));
   check("Waypoints settings list keys, add and the waypoint list",
     moreSettings.waypointKeys === 2 && moreSettings.waypointAdd === 1 && moreSettings.waypointList === true,
     JSON.stringify(moreSettings));
   check("settings panels return to the open menu", moreSettings.menuOpen === true, JSON.stringify(moreSettings));
+
+  const settingsField = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="schematics"]');
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const input = document.querySelector('#castle-mod-settings [data-castle-setting="layerY"]');
+    if (!input) return { error: "missing layer Y input" };
+    input.focus();
+    input.value = "";
+    return { focused: document.activeElement === input, type: input.type };
+  })()`);
+  for (const digit of ["1", "2", "3"]) {
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyDown", text: digit, unmodifiedText: digit, key: digit, code: "Digit" + digit,
+      windowsVirtualKeyCode: 48 + Number(digit), nativeVirtualKeyCode: 48 + Number(digit)
+    });
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: digit, code: "Digit" + digit,
+      windowsVirtualKeyCode: 48 + Number(digit), nativeVirtualKeyCode: 48 + Number(digit)
+    });
+  }
+  const typedField = await evaluate(cdp, `(() => {
+    const input = document.querySelector('#castle-mod-settings [data-castle-setting="layerY"]');
+    const result = {
+      value: input ? input.value : null,
+      stored: JSON.parse(localStorage.getItem("castleclient.mods.v1") || "{}")["schematics.layerY"]
+    };
+    const back = document.getElementById("castle-mod-back");
+    if (back) back.click();
+    return result;
+  })()`);
+  check("settings number fields accept typing",
+    settingsField.focused === true && typedField.value === "123" && typedField.stored === "123",
+    JSON.stringify({ settingsField, typedField }));
 
   const menuShot = await screenshot(cdp, "mod-menu");
 

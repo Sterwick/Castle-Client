@@ -201,9 +201,9 @@ public class SingleplayerServerController26 {
 		}
 	}
 
-	/** Cancel the menu-time worker boot without treating it as a world crash. */
+	/** Cancel or reset the menu-time worker boot without treating it as a world crash. */
 	public static void cancelWorkerStartup() {
-		if(state == STATE_WORKER_BOOTING || state == STATE_WORKER_IDLE) {
+		if(state == STATE_WORKER_BOOTING || state == STATE_WORKER_IDLE || state == STATE_FAILED) {
 			try {
 				ClientPlatformSingleplayer.killWorker();
 			}catch(Throwable t) {

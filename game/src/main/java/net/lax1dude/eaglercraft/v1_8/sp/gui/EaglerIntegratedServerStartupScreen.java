@@ -50,6 +50,13 @@ public class EaglerIntegratedServerStartupScreen extends Screen {
 			this.minecraft.gui.setScreen(new SelectWorldScreen(parent));
 			return;
 		}
+		if(state == SingleplayerServerController26.STATE_FAILED) {
+			// Prewarming is optional. Retire a failed worker and let world creation retry
+			// startup instead of leaving the user on this screen forever.
+			SingleplayerServerController26.cancelWorkerStartup();
+			this.minecraft.gui.setScreen(new SelectWorldScreen(parent));
+			return;
+		}
 		if(state == SingleplayerServerController26.STATE_NONE && started) {
 			// A pre-world boot failure is already logged and reset by the controller.
 			// Let world launch retry normally instead of trapping the user in a loop.

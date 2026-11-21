@@ -2,6 +2,7 @@ package net.minecraft.client.castle.schematics;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.QuadInstance;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -13,12 +14,20 @@ import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockQuadOutput;
+import net.minecraft.client.renderer.block.BlockStateModelSet;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
@@ -58,14 +67,15 @@ public final class SchematicManager {
    private static final int KEY_LAYER_DOWN = 267;
 
    private static final int VERIFY_BUDGET = 8192;
-   private static final int MAX_GHOSTS = 2048;
-   private static final int GHOST_SCAN_BUDGET = 65536;
+   private static final int MAX_GHOSTS = 16384;
+   private static final int MAX_OUTLINED_GHOSTS = 1024;
+   private static final int GHOST_SCAN_BUDGET = 262144;
    private static final long GHOST_REBUILD_MS = 400L;
    private static final long MATERIAL_REBUILD_MS = 1000L;
 
    private @Nullable Schematic schematic;
    private @Nullable SchematicPlacement placement;
-   private int range = 48;
+   private int range = 96;
 
    private boolean lastPlace;
    private boolean lastTurn;
@@ -93,6 +103,11 @@ public final class SchematicManager {
    private final int[] ghostPalette = new int[MAX_GHOSTS];
    private int ghostCount;
    private long ghostBuiltAt;
+
+   private final List<GhostQuad> previewSolid = new ArrayList<>();
+   private final List<GhostQuad> previewCutout = new ArrayList<>();
+   private final List<GhostQuad> previewTranslucent = new ArrayList<>();
+   private long previewSignature;
 
    private List<MaterialLine> materialCache = Collections.emptyList();
    private long materialBuiltAt;
@@ -432,6 +447,7 @@ public final class SchematicManager {
       );
       this.resetVerifier();
       this.ghostCount = 0;
+      this.clearPreviewGeometry();
       this.ghostBuiltAt = 0L;
       this.materialBuiltAt = 0L;
       this.setStatus(
@@ -472,6 +488,7 @@ public final class SchematicManager {
       this.schematic = null;
       this.placement = null;
       this.ghostCount = 0;
+      this.clearPreviewGeometry();
       this.materialCache = Collections.emptyList();
       this.materialBuiltAt = 0L;
       this.resetVerifier();
@@ -574,6 +591,7 @@ public final class SchematicManager {
    private void ghostTick(final Minecraft minecraft) {
       if (this.schematic == null || this.placement == null || minecraft.level == null || minecraft.player == null) {
          this.ghostCount = 0;
+         this.clearPreviewGeometry();
          return;
       }
 
@@ -697,6 +715,131 @@ public final class SchematicManager {
             }
          }
       }
+
+      this.rebuildPreviewGeometryIfNeeded(minecraft);
+   }
+
+   private void clearPreviewGeometry() {
+      this.previewSolid.clear();
+      this.previewCutout.clear();
+      this.previewTranslucent.clear();
+      this.previewSignature = 0L;
+   }
+
+   /**
+    * Tessellates the wanted blocks only when the ghost set changes, not every
+    * frame. The cached quads are then emitted in one batch per render layer.
+    */
+   private void rebuildPreviewGeometryIfNeeded(final Minecraft minecraft) {
+      if (this.schematic == null || this.placement == null || !(minecraft.level instanceof ClientLevel level)) {
+         this.clearPreviewGeometry();
+         return;
+      }
+
+      long signature = 1469598103934665603L;
+      signature = (signature ^ this.ghostCount) * 1099511628211L;
+      for (int i = 0; i < this.ghostCount; i++) {
+         signature = (signature ^ this.ghostPositions[i]) * 1099511628211L;
+         signature = (signature ^ this.ghostKinds[i]) * 1099511628211L;
+         signature = (signature ^ this.ghostPalette[i]) * 1099511628211L;
+      }
+      signature = (signature ^ System.identityHashCode(this.schematic)) * 1099511628211L;
+      signature = (signature ^ this.placement.originX()) * 1099511628211L;
+      signature = (signature ^ this.placement.originY()) * 1099511628211L;
+      signature = (signature ^ this.placement.originZ()) * 1099511628211L;
+      signature = (signature ^ this.placement.turns()) * 1099511628211L;
+      signature = (signature ^ this.placement.mirror()) * 1099511628211L;
+
+      if (signature == this.previewSignature) {
+         return;
+      }
+      this.previewSignature = signature;
+      this.rebuildPreviewGeometry(level, minecraft);
+   }
+
+   private void rebuildPreviewGeometry(final ClientLevel level, final Minecraft minecraft) {
+      this.previewSolid.clear();
+      this.previewCutout.clear();
+      this.previewTranslucent.clear();
+      if (this.ghostCount == 0 || this.schematic == null || this.placement == null) {
+         return;
+      }
+
+      ModelBlockRenderer renderer = new ModelBlockRenderer(
+         minecraft.options.ambientOcclusion().get(), false, minecraft.getBlockColors()
+      );
+      GhostBlockRenderState state = new GhostBlockRenderState(this.schematic, this.placement);
+      state.cardinalLighting = level.cardinalLighting();
+      state.lightEngine = level.getLightEngine();
+      BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
+
+      for (int i = 0; i < this.ghostCount; i++) {
+         if (this.ghostKinds[i] != 1) {
+            continue;
+         }
+         BlockState wanted = this.schematic.palette().get(this.ghostPalette[i]);
+         if (wanted == null || wanted.isAir() || wanted.getRenderShape() != RenderShape.MODEL) {
+            continue;
+         }
+
+         BlockPos pos = BlockPos.of(this.ghostPositions[i]);
+         state.randomSeedPos = pos;
+         state.blockPos = pos;
+         state.blockState = wanted;
+         state.biome = level.getBiome(pos);
+         BlockStateModel model = models.get(wanted);
+
+         renderer.tesselateBlock(
+            (x, y, z, quad, instance) -> {
+               ChunkSectionLayer layer = quad.materialInfo().layer();
+               List<GhostQuad> target = layer == ChunkSectionLayer.SOLID
+                  ? this.previewSolid
+                  : (layer == ChunkSectionLayer.CUTOUT ? this.previewCutout : this.previewTranslucent);
+               target.add(new GhostQuad(quad, copyInstance(instance), pos.getX() + x, pos.getY() + y, pos.getZ() + z));
+            },
+            0.0F,
+            0.0F,
+            0.0F,
+            state,
+            pos,
+            wanted,
+            model,
+            wanted.getSeed(pos)
+         );
+      }
+   }
+
+   private static QuadInstance copyInstance(final QuadInstance source) {
+      QuadInstance copy = new QuadInstance();
+      for (int i = 0; i < 4; i++) {
+         copy.setColor(i, source.getColor(i));
+         copy.setLightCoords(i, source.getLightCoords(i));
+      }
+      copy.setOverlayCoords(source.overlayCoords());
+      return copy;
+   }
+
+   private static void submitCachedPreview(
+      final PoseStack poseStack,
+      final SubmitNodeCollector submitNodeCollector,
+      final List<GhostQuad> quads,
+      final RenderType renderType,
+      final Vec3 camera
+   ) {
+      if (quads.isEmpty()) {
+         return;
+      }
+
+      submitNodeCollector.submitCustomGeometry(poseStack, renderType, (pose, buffer) -> {
+         PoseStack local = new PoseStack();
+         local.last().set(pose);
+         for (GhostQuad quad : quads) {
+            local.pushPose();
+            local.translate(quad.x - camera.x, quad.y - camera.y, quad.z - camera.z);
+            buffer.putBakedQuad(local.last(), quad.quad, quad.instance);
+            local.popPose();
+         }
+      });
    }
 
    private static int sectionDistanceSq(
@@ -750,48 +893,21 @@ public final class SchematicManager {
       Gizmos.cuboid(box, GizmoStyle.stroke(0xC055AAFF, 1.5F));
 
       Vec3 camera = levelRenderState.cameraRenderState.pos;
-      for (int i = 0; i < this.ghostCount; i++) {
+      submitCachedPreview(poseStack, submitNodeCollector, this.previewSolid, RenderTypes.solidMovingBlock(), camera);
+      submitCachedPreview(poseStack, submitNodeCollector, this.previewCutout, RenderTypes.cutoutMovingBlock(), camera);
+      submitCachedPreview(poseStack, submitNodeCollector, this.previewTranslucent, RenderTypes.translucentMovingBlock(), camera);
+
+      int outlines = 0;
+      for (int i = 0; i < this.ghostCount && outlines < MAX_OUTLINED_GHOSTS; i++) {
          BlockPos pos = BlockPos.of(this.ghostPositions[i]);
          int kind = this.ghostKinds[i];
          if (kind == 1) {
-            BlockState wanted = this.schematic.palette().get(this.ghostPalette[i]);
-            if (wanted != null && !wanted.isAir() && wanted.getRenderShape() == RenderShape.MODEL) {
-               submitPreviewBlock(poseStack, submitNodeCollector, level, camera, pos, wanted, this.schematic, this.placement);
-            }
             Gizmos.cuboid(pos, 0.002F, GizmoStyle.stroke(0xC055AAFF, 1.0F));
          } else {
             Gizmos.cuboid(pos, 0.002F, styleFor(kind));
          }
+         outlines++;
       }
-   }
-
-   /**
-    * Submits the wanted block's real model at its world position. The state
-    * returns neighbouring wanted states too, so fences, panes and stairs connect
-    * exactly as they will after placement.
-    */
-   private static void submitPreviewBlock(
-      final PoseStack poseStack,
-      final SubmitNodeCollector submitNodeCollector,
-      final ClientLevel level,
-      final Vec3 camera,
-      final BlockPos pos,
-      final BlockState state,
-      final Schematic schematic,
-      final SchematicPlacement placement
-   ) {
-      GhostBlockRenderState moving = new GhostBlockRenderState(schematic, placement);
-      moving.randomSeedPos = pos;
-      moving.blockPos = pos;
-      moving.blockState = state;
-      moving.biome = level.getBiome(pos);
-      moving.cardinalLighting = level.cardinalLighting();
-      moving.lightEngine = level.getLightEngine();
-
-      poseStack.pushPose();
-      poseStack.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
-      submitNodeCollector.submitMovingBlock(poseStack, moving, 0);
-      poseStack.popPose();
    }
 
    /** A moving-block render state that answers with the schematic's wanted states. */
@@ -836,6 +952,9 @@ public final class SchematicManager {
          default:
             return GizmoStyle.stroke(0xC055AAFF, 1.0F);
       }
+   }
+
+   private record GhostQuad(BakedQuad quad, QuadInstance instance, float x, float y, float z) {
    }
 
    public record MaterialLine(String name, int needed, boolean enough) {

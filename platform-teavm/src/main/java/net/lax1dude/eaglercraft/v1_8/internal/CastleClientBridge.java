@@ -240,6 +240,17 @@ public class CastleClientBridge {
 			+ " if (!a) return null; window.CastleClient.schematicAction = null; return String(a);")
 	public static native String takeCastleSchematicAction();
 
+	/** True when the schematic overlay should show only one world Y layer. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.schematicSingleLayer);")
+	public static native boolean isCastleSchematicSingleLayer();
+
+	/** The world Y level used when single-layer mode is on. */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 64;"
+			+ " var v = window.CastleClient.schematicLayerY;"
+			+ " return (typeof v === \"number\") ? (v | 0) : 64;")
+	public static native int getCastleSchematicLayerY();
+
 	/**
 	 * Pops one queued waypoint action from the settings panel. Actions are
 	 * tab-separated: add, rename, color and delete.

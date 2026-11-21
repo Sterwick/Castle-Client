@@ -73,6 +73,7 @@ public final class SchematicManager {
 
    private static final int VERIFY_BUDGET = 8192;
    private static final int MAX_GHOSTS = 2048;
+   private static final int MAX_VISIBLE_GHOSTS = 512;
    private static final int MAX_BLOCK_PREVIEWS = 512;
    private static final int GHOST_SCAN_BUDGET = 65536;
    private static final long GHOST_REBUILD_MS = 400L;
@@ -685,6 +686,9 @@ public final class SchematicManager {
       this.ghostBuiltAt = now;
       this.ghostCount = 0;
 
+      boolean singleLayer = CastleClientBridge.isCastleSchematicSingleLayer();
+      int layerY = CastleClientBridge.getCastleSchematicLayerY();
+
       int localPlayerX = minecraft.player.getBlockX() - this.placement.originX();
       int localPlayerY = minecraft.player.getBlockY() - this.placement.originY();
       int localPlayerZ = minecraft.player.getBlockZ() - this.placement.originZ();
@@ -750,6 +754,9 @@ public final class SchematicManager {
                   int worldX = this.placement.worldX(x, z);
                   int worldY = this.placement.worldY(y);
                   int worldZ = this.placement.worldZ(x, z);
+                  if (singleLayer && worldY != layerY) {
+                     continue;
+                  }
                   int dx = worldX - minecraft.player.getBlockX();
                   int dy = worldY - minecraft.player.getBlockY();
                   int dz = worldZ - minecraft.player.getBlockZ();
@@ -842,7 +849,7 @@ public final class SchematicManager {
          this.placement.originY() + this.placement.sizeY(),
          this.placement.originZ() + this.placement.sizeZ()
       );
-      Gizmos.cuboid(box, GizmoStyle.stroke(0xC055AAFF, 1.5F)).setAlwaysOnTop();
+      Gizmos.cuboid(box, GizmoStyle.stroke(0xC055AAFF, 1.5F));
 
       if (!this.ghosts) {
          return;
@@ -850,7 +857,8 @@ public final class SchematicManager {
 
       Vec3 camera = levelRenderState.cameraRenderState.pos;
       int previews = 0;
-      for (int i = 0; i < this.ghostCount; i++) {
+      int drawn = 0;
+      for (int i = 0; i < this.ghostCount && drawn < MAX_VISIBLE_GHOSTS; i++) {
          BlockPos pos = BlockPos.of(this.ghostPositions[i]);
          int kind = this.ghostKinds[i];
          if (kind == 1) {
@@ -860,10 +868,11 @@ public final class SchematicManager {
                submitPreviewBlock(poseStack, submitNodeCollector, level, camera, pos, wanted);
                previews++;
             }
-            Gizmos.cuboid(pos, 0.002F, GizmoStyle.stroke(0xC055AAFF, 1.0F)).setAlwaysOnTop();
+            Gizmos.cuboid(pos, 0.002F, GizmoStyle.stroke(0xC055AAFF, 1.0F));
          } else {
-            Gizmos.cuboid(pos, 0.002F, styleFor(kind)).setAlwaysOnTop();
+            Gizmos.cuboid(pos, 0.002F, styleFor(kind));
          }
+         drawn++;
       }
    }
 
@@ -891,15 +900,14 @@ public final class SchematicManager {
    }
 
    private static GizmoStyle styleFor(final int kind) {
-      // Wrong blocks and extra blocks keep their normal model; a low-alpha fill
-      // shades them without hiding the block that is actually there.
+      // Normal block models stay visible; only a thin coloured outline is added.
       switch (kind) {
          case 2:
-            return GizmoStyle.strokeAndFill(0xC0FF3333, 1.0F, 0x30FF3333);
+            return GizmoStyle.stroke(0xC0FF3333, 1.0F);
          case 3:
-            return GizmoStyle.strokeAndFill(0xC0FFAA00, 1.0F, 0x30FFAA00);
+            return GizmoStyle.stroke(0xC0FFAA00, 1.0F);
          case 4:
-            return GizmoStyle.strokeAndFill(0xC0FF55FF, 1.0F, 0x30FF55FF);
+            return GizmoStyle.stroke(0xC0FF55FF, 1.0F);
          default:
             return GizmoStyle.stroke(0xC055AAFF, 1.0F);
       }

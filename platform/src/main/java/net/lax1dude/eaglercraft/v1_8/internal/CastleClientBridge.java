@@ -156,6 +156,15 @@ public class CastleClientBridge {
 		return null;
 	}
 
+	public static boolean isCastleSchematicSingleLayer() {
+		// Desktop always shows the full schematic.
+		return false;
+	}
+
+	public static int getCastleSchematicLayerY() {
+		return 64;
+	}
+
 	public static String takeCastleWaypointAction() {
 		// No settings panel outside the browser client.
 		return null;

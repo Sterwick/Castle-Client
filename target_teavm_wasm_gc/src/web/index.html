@@ -242,6 +242,7 @@
 		}
 
 		.castle-setting-input[type="text"],
+		.castle-setting-input[type="number"],
 		.castle-setting-select {
 			min-width: 120px;
 			padding: 6px 8px;
@@ -261,6 +262,13 @@
 		}
 		.castle-setting-button:hover { background: #525252; }
 		.castle-setting-button:active { border-color: #262626 #8a8a8a #8a8a8a #262626; }
+		.castle-setting-check {
+			width: 18px;
+			height: 18px;
+			margin: 0;
+			accent-color: #6f9f62;
+			cursor: pointer;
+		}
 		.castle-keybind {
 			min-width: 132px;
 			padding: 6px 10px;
@@ -782,10 +790,18 @@
 						{ key: "down", label: "Nudge back", type: "keybind", def: 264 },
 						{ key: "pageUp", label: "Nudge up", type: "keybind", def: 266 },
 						{ key: "pageDown", label: "Nudge down", type: "keybind", def: 267 },
+						{ key: "singleLayer", label: "Single layer only", type: "checkbox", def: false },
+						{ key: "layerY", label: "Layer Y", type: "number", def: 64 },
 						{ key: "loadFile", label: "Load a schematic file", type: "button", action: "load", buttonLabel: "Choose file..." },
 						{ key: "placeHere", label: "Move the schematic to you", type: "button", action: "place", buttonLabel: "Place here" },
 						{ key: "unloadNow", label: "Unload the current schematic", type: "button", action: "unload", buttonLabel: "Unload" }
 					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.schematicSingleLayer = !!values.singleLayer;
+						var y = parseInt(values.layerY, 10);
+						window.CastleClient.schematicLayerY = isFinite(y) ? y : 64;
+					},
 					onToggle: function (on) { setModFlag("schematics", on); } },
 				{ id: "waypoints", name: "Waypoints", flag: "waypoints",
 					description: "Named, coloured places in each world with distance, beams, edge arrows and minimap dots. N adds where you stand, U lists them. Right-click to rebind keys, rename, recolour or delete waypoints.",
@@ -914,10 +930,19 @@
 						select.addEventListener("change", function () { storeSetting(mod, setting, select.value); });
 						row.appendChild(label);
 						row.appendChild(select);
+					} else if (type === "checkbox") {
+						var check = document.createElement("input");
+						check.className = "castle-setting-check";
+						check.type = "checkbox";
+						check.checked = !!values[setting.key];
+						check.setAttribute("aria-label", setting.label || setting.key);
+						check.addEventListener("change", function () { storeSetting(mod, setting, check.checked); });
+						row.appendChild(label);
+						row.appendChild(check);
 					} else {
 						var input = document.createElement("input");
 						input.className = "castle-setting-input";
-						input.type = type === "color" ? "color" : "text";
+						input.type = type === "color" ? "color" : (type === "number" ? "number" : "text");
 						input.value = values[setting.key];
 						input.setAttribute("aria-label", setting.label || setting.key);
 						input.addEventListener("input", function () { storeSetting(mod, setting, input.value); });

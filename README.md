@@ -185,13 +185,15 @@ chooser, **K** moves it to you, **R** turns it 90°, **G** toggles outline
 ghosts, **X** unloads it, the arrow keys nudge on X/Z and **Page Up/Down** nudge
 on Y. Right-click the card to rebind every key, see the loaded file, size,
 origin and dimension, or run Load / Place here / Unload from the settings panel.
+The panel also has a **Single layer only** toggle and a **Layer Y** field; when
+enabled only that world Y level draws overlays. Overlays are depth-tested, so
+blocks hidden behind terrain are not drawn, and at most 512 are drawn at once.
 The verifier compares the world against the file in
 16-block sections over several ticks. Correct blocks and correct air draw no
 overlay at all. A missing block is drawn as the wanted block model with a blue
-outline. A block where the file explicitly wants air keeps its world model and
-gets a pink outline with a light shade; a wrong block keeps its world model and
-gets a red outline with a light shade; a same-block wrong state is amber. The HUD
-panel shows the file name,
+outline. A block where the file explicitly wants air keeps its normal world model
+and gets a pink outline; a wrong block keeps its normal world model and gets a red
+outline; a same-block wrong state is amber. The HUD panel shows the file name,
 origin, progress bar, counts and the six largest materials still needed, with a
 green tick when your inventory already carries enough.
 

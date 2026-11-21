@@ -33,6 +33,7 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -117,6 +118,9 @@ public final class SchematicManager {
    private StagedVertexBuffer.@Nullable ExecuteInfo ghostSolidInfo;
    private StagedVertexBuffer.@Nullable ExecuteInfo ghostCutoutInfo;
    private StagedVertexBuffer.@Nullable ExecuteInfo ghostTranslucentInfo;
+   private @Nullable PreparedRenderType preparedSolid;
+   private @Nullable PreparedRenderType preparedCutout;
+   private @Nullable PreparedRenderType preparedTranslucent;
 
    private List<MaterialLine> materialCache = Collections.emptyList();
    private long materialBuiltAt;
@@ -842,8 +846,11 @@ public final class SchematicManager {
    private static QuadInstance copyInstance(final QuadInstance source) {
       QuadInstance copy = new QuadInstance();
       for (int i = 0; i < 4; i++) {
-         copy.setColor(i, source.getColor(i));
-         copy.setLightCoords(i, source.getLightCoords(i));
+         int color = source.getColor(i);
+         copy.setColor(i, color == 0 ? -1 : color);
+         // Schematic previews are full-bright so they stay readable in caves
+         // and do not depend on stale light-engine state while a layer changes.
+         copy.setLightCoords(i, LightCoordsUtil.FULL_BRIGHT);
       }
       copy.setOverlayCoords(source.overlayCoords());
       return copy;
@@ -890,8 +897,8 @@ public final class SchematicManager {
       if (!this.isRenderable()) {
          return;
       }
-      drawBuffered(this.ghostSolidInfo, RenderTypes.solidMovingBlock(), camera);
-      drawBuffered(this.ghostCutoutInfo, RenderTypes.cutoutMovingBlock(), camera);
+      drawBuffered(this.ghostSolidInfo, this.preparedSolid);
+      drawBuffered(this.ghostCutoutInfo, this.preparedCutout);
    }
 
    /** Drawn from the main level pass after translucent terrain. */
@@ -899,28 +906,16 @@ public final class SchematicManager {
       if (!this.isRenderable()) {
          return;
       }
-      drawBuffered(this.ghostTranslucentInfo, RenderTypes.translucentMovingBlock(), camera);
+      drawBuffered(this.ghostTranslucentInfo, this.preparedTranslucent);
    }
 
    private static void drawBuffered(
       final StagedVertexBuffer.@Nullable ExecuteInfo info,
-      final RenderType renderType,
-      final Vec3 camera
+      final @Nullable PreparedRenderType prepared
    ) {
-      if (info == null) {
-         return;
+      if (info != null && prepared != null) {
+         prepared.drawFromBuffer(info);
       }
-
-      Matrix4fStack stack = RenderSystem.getModelViewStack();
-      stack.pushMatrix();
-      PreparedRenderType prepared;
-      try {
-         stack.translate((float)-camera.x, (float)-camera.y, (float)-camera.z);
-         prepared = renderType.prepare();
-      } finally {
-         stack.popMatrix();
-      }
-      prepared.drawFromBuffer(info);
    }
 
    private static int sectionDistanceSq(
@@ -951,9 +946,20 @@ public final class SchematicManager {
     * block models are drawn from a persistent GPU buffer in the main pass; this
     * method only adds the bounding box and the coloured outlines.
     */
-   public void render() {
+   public void render(final Vec3 camera) {
       if (!CastleClientBridge.isSchematicsEnabled() || this.schematic == null || this.placement == null) {
          return;
+      }
+
+      Matrix4fStack stack = RenderSystem.getModelViewStack();
+      stack.pushMatrix();
+      try {
+         stack.translate((float)-camera.x, (float)-camera.y, (float)-camera.z);
+         this.preparedSolid = RenderTypes.solidMovingBlock().prepare();
+         this.preparedCutout = RenderTypes.cutoutMovingBlock().prepare();
+         this.preparedTranslucent = RenderTypes.translucentMovingBlock().prepare();
+      } finally {
+         stack.popMatrix();
       }
 
       Minecraft minecraft = Minecraft.getInstance();

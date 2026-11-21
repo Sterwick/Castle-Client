@@ -382,6 +382,8 @@ public class LevelRenderer implements AutoCloseable {
       }
 
       this.submitCastleSmartHitboxes();
+      net.minecraft.client.castle.schematics.SchematicManager.INSTANCE.render();
+      net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.render();
       this.finalizeGizmoCollection();
       this.finalizedGizmos.standardPrimitives().submit(submitNodeCollector, levelRenderState.cameraRenderState, false);
       this.finalizedGizmos.alwaysOnTopPrimitives().submit(submitNodeCollector, levelRenderState.cameraRenderState, true);

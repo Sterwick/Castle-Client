@@ -170,12 +170,12 @@ public class ChatListener {
             MessageSignature signature = message.signature();
             FilterMask filterMask = message.filterMask();
             if (filterMask.isEmpty()) {
-               this.minecraft.gui.hud.getChat().addPlayerMessage(decoratedMessage, signature, tag, sender.getId());
+               this.minecraft.gui.hud.getChat().addPlayerMessage(decoratedMessage, signature, tag, sender.id());
                this.narrateChatMessage(boundChatType, message.decoratedContent());
             } else {
                Component filteredContent = filterMask.applyWithFormatting(message.signedContent());
                if (filteredContent != null) {
-                  this.minecraft.gui.hud.getChat().addPlayerMessage(boundChatType.decorate(filteredContent), signature, tag, sender.getId());
+                  this.minecraft.gui.hud.getChat().addPlayerMessage(boundChatType.decorate(filteredContent), signature, tag, sender.id());
                   this.narrateChatMessage(boundChatType, filteredContent);
                }
             }

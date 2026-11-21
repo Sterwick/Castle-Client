@@ -221,6 +221,30 @@ public class CastleClientBridge {
 	public static native boolean isMouseTweaksEnabled();
 
 	/**
+	 * True while the Schematics mod is enabled. Loads .litematic/.schem/.nbt files
+	 * and draws the blocks still missing as ghost outlines.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.schematics);")
+	public static native boolean isSchematicsEnabled();
+
+	/**
+	 * True while the Waypoints mod is enabled. N marks a waypoint, U lists them,
+	 * and they are drawn over the world and on the minimap.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.waypoints);")
+	public static native boolean isWaypointsEnabled();
+
+	/**
+	 * True while the Cinematic Shaders mod is enabled. Runs one depth-aware colour
+	 * grade over the world before the hand and GUI passes.
+	 */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.cinematicShaders);")
+	public static native boolean isCinematicShadersEnabled();
+
+	/**
 	 * Tells the web shell whether an in-game text field (chat, sign, book, search
 	 * box...) currently has focus. The shell reads it so the Right Shift mod-menu
 	 * shortcut never fires while the player is typing.

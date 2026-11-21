@@ -260,20 +260,32 @@ public class PlatformApplication {
 
 	private static class FileFilterExt extends FileFilter {
 
-		private final String extension;
+		private final String[] extensions;
 
 		private FileFilterExt(String ext) {
-			extension = ext;
+			extensions = ext.split(",");
+			for(int i = 0; i < extensions.length; ++i) {
+				extensions[i] = "." + extensions[i].trim();
+			}
 		}
 
 		@Override
 		public boolean accept(File f) {
-			return f.isDirectory() || f.getName().endsWith("." + extension);
+			if(f.isDirectory()) {
+				return true;
+			}
+			String name = f.getName();
+			for(String extension : extensions) {
+				if(name.endsWith(extension)) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		@Override
 		public String getDescription() {
-			return extension + " files";
+			return String.join(", ", extensions) + " files";
 		}
 
 	}

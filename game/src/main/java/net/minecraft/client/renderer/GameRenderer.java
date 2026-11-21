@@ -90,6 +90,7 @@ import org.slf4j.Logger;
 public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
    private static final Identifier BLUR_POST_CHAIN_ID = Identifier.withDefaultNamespace("blur");
    private static final Identifier EAGLER_OPTIMIZED_POST_CHAIN_ID = Identifier.fromNamespaceAndPath("eagler", "eagler_optimized");
+   private static final Identifier CINEMATIC_POST_CHAIN_ID = Identifier.fromNamespaceAndPath("castle", "cinematic");
    private static final SystemToast.SystemToastId EAGLER_SHADER_FAILURE_TOAST = new SystemToast.SystemToastId();
    public static final int MAX_BLUR_RADIUS = 10;
    private static final Logger LOGGER = LogUtils.getLogger();
@@ -132,6 +133,7 @@ public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
    private final ProjectionMatrixBuffer hud3dProjectionMatrixBuffer = new ProjectionMatrixBuffer("3d hud");
    private boolean eaglerOptimizedShaderFailed;
    private boolean eaglerOptimizedShaderRequestedLastFrame;
+   private boolean cinematicShaderFailed;
 
    public GameRenderer(final Minecraft minecraft, final ItemInHandRenderer itemInHandRenderer, final ModelManager modelManager) {
       this.minecraft = minecraft;
@@ -291,6 +293,37 @@ public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
          Component.translatable("options.eaglerOptimizedShader.failure.title"),
          Component.translatable("options.eaglerOptimizedShader.failure.description")
       );
+   }
+
+   private void processCastleCinematicShader() {
+      if (!CastleClientBridge.isCinematicShadersEnabled()) {
+         this.cinematicShaderFailed = false;
+         return;
+      }
+
+      if (this.cinematicShaderFailed) {
+         return;
+      }
+
+      if (!this.isEaglerOptimizedShaderSupported()) {
+         this.cinematicShaderFailed = true;
+         return;
+      }
+
+      try {
+         PostChain postChain = this.minecraft
+            .getShaderManager()
+            .getOptionalPostChain(CINEMATIC_POST_CHAIN_ID, LevelTargetBundle.MAIN_TARGETS);
+         if (postChain == null) {
+            this.cinematicShaderFailed = true;
+            LOGGER.error("Disabling Castle Cinematic Shaders: post chain did not compile or link");
+         } else {
+            postChain.process(this.mainRenderTarget, this.resourcePool);
+         }
+      } catch (RuntimeException exception) {
+         this.cinematicShaderFailed = true;
+         LOGGER.error("Disabling Castle Cinematic Shaders: post chain failed while rendering", exception);
+      }
    }
 
    public void preloadUiShader(final ResourceProvider resourceProvider) {
@@ -668,12 +701,17 @@ public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
       if (this.minecraft.options.eaglerOptimizedShader().get()) {
          profiler.popPush("eaglerOptimizedShader");
          this.processEaglerOptimizedShader();
-         profiler.popPush("hand");
       } else {
          this.eaglerOptimizedShaderFailed = false;
          this.eaglerOptimizedShaderRequestedLastFrame = false;
-         profiler.popPush("hand");
       }
+      if (CastleClientBridge.isCinematicShadersEnabled()) {
+         profiler.popPush("castleCinematicShader");
+         this.processCastleCinematicShader();
+      } else {
+         this.cinematicShaderFailed = false;
+      }
+      profiler.popPush("hand");
       boolean isSleeping = cameraState.entityRenderState.isSleeping;
       this.hudProjection
          .setupPerspective(0.05F, 100.0F, cameraState.hudFov, this.gameRenderState.windowRenderState.width, this.gameRenderState.windowRenderState.height);

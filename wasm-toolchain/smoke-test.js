@@ -203,6 +203,9 @@ function menuState(cdp) {
       blockOutline: !!document.querySelector('.castle-mod-row[data-mod-id="block-outline"]'),
       lowFire: !!document.querySelector('.castle-mod-row[data-mod-id="low-fire"]'),
       shulkerTooltips: !!document.querySelector('.castle-mod-row[data-mod-id="shulker-tooltips"]'),
+      schematics: !!document.querySelector('.castle-mod-row[data-mod-id="schematics"]'),
+      waypoints: !!document.querySelector('.castle-mod-row[data-mod-id="waypoints"]'),
+      cinematicShaders: !!document.querySelector('.castle-mod-row[data-mod-id="cinematic-shaders"]'),
       placeholders: document.querySelectorAll(".castle-mod-empty").length,
       empty: !!document.querySelector(".castle-empty"),
       width: r ? r.width : 0,
@@ -306,8 +309,8 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 22 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.chatHeads && menu.smallerTools && menu.noHurtCam && menu.freelook && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips,
-    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, chatHeads: menu.chatHeads, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, freelook: menu.freelook, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips }));
+    menu.rows === 25 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.chatHeads && menu.smallerTools && menu.noHurtCam && menu.freelook && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.cinematicShaders,
+    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, chatHeads: menu.chatHeads, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, freelook: menu.freelook, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips, schematics: menu.schematics, waypoints: menu.waypoints, cinematicShaders: menu.cinematicShaders }));
   check("empty placeholder boxes fill the grid", menu.placeholders >= 8,
     String(menu.placeholders));
   check(`panel is centered (dx=${menu.dx.toFixed(1)}, dy=${menu.dy.toFixed(1)})`,

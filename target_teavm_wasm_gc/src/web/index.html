@@ -417,7 +417,19 @@
 				{ id: "shulker-tooltips", name: "Shulker Tooltips", flag: "shulkerTooltips",
 					description: "Shows the full 9x3 contents grid when you hover a shulker box.",
 					enabled: false,
-					onToggle: function (on) { setModFlag("shulkerTooltips", on); } }
+					onToggle: function (on) { setModFlag("shulkerTooltips", on); } },
+				{ id: "schematics", name: "Schematics", flag: "schematics",
+					description: "Loads .litematic, .schem and .nbt builds as see-through ghosts. L load, K place, R turn, M mirror, arrows nudge, G ghosts, X unload.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("schematics", on); } },
+				{ id: "waypoints", name: "Waypoints", flag: "waypoints",
+					description: "Named, coloured places in each world with distance, beams, edge arrows and minimap dots. N adds where you stand, U lists them.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("waypoints", on); } },
+				{ id: "cinematic-shaders", name: "Cinematic Shaders", flag: "cinematicShaders",
+					description: "One depth-aware film-grade post pass: crispening, cool shadows, warm highlights and a soft vignette that leaves the sky alone.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("cinematicShaders", on); } }
 			];
 
 			function render() {
@@ -568,6 +580,9 @@
 			});
 			window.CastleClient.smartHitboxes = state["smart-hitboxes"] === undefined ? false : !!state["smart-hitboxes"];
 			window.CastleClient.mouseTweaks = state["mouse-tweaks"] === undefined ? false : !!state["mouse-tweaks"];
+			window.CastleClient.schematics = state.schematics === undefined ? false : !!state.schematics;
+			window.CastleClient.waypoints = state.waypoints === undefined ? false : !!state.waypoints;
+			window.CastleClient.cinematicShaders = state["cinematic-shaders"] === undefined ? false : !!state["cinematic-shaders"];
 			window.CastleClient.mods = {
 				register: function (mod) {
 					if (!mod || !mod.id) return null;

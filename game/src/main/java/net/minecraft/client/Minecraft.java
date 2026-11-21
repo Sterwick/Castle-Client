@@ -2024,6 +2024,10 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
             this.missTime--;
          }
       }
+      // Castle Client: these run even with a screen open so the file chooser
+      // and death waypoints still work; the managers ignore gameplay keys then.
+      net.minecraft.client.castle.schematics.SchematicManager.INSTANCE.tick(this);
+      net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.tick(this);
 
       if (eaglerPerfEnabled) {
          long now = Util.getNanos();

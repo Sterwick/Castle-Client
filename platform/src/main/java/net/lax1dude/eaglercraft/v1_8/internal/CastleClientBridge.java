@@ -146,6 +146,21 @@ public class CastleClientBridge {
 		return false;
 	}
 
+	public static boolean isSchematicsEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isWaypointsEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
+	public static boolean isCinematicShadersEnabled() {
+		// No mod menu outside the browser client.
+		return false;
+	}
+
 	public static void setCastleTyping(boolean typing) {
 		// No web shell outside the browser client.
 	}

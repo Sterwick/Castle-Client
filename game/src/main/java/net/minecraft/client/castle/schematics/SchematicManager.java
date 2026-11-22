@@ -125,6 +125,7 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
    private long ghostRevision = 1L;
    private boolean singleLayer;
    private int layerY = 64;
+   private final BlockPos.MutableBlockPos ghostPos = new BlockPos.MutableBlockPos();
 
    private List<MaterialLine> materialCache = Collections.emptyList();
    private long materialBuiltAt;
@@ -676,7 +677,7 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
    }
 
    @Override
-   public @Nullable BlockState ghostAt(final int x, final int y, final int z) {
+   public SchematicGhostRenderer.@Nullable GhostBlock ghostAt(final int x, final int y, final int z) {
       if (this.schematic == null || this.placement == null) {
          return null;
       }
@@ -697,7 +698,7 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
          return null;
       }
       BlockState wanted = this.schematic.palette().get(index);
-      if (wanted == null || wanted.isAir()) {
+      if (wanted == null) {
          return null;
       }
 
@@ -705,8 +706,17 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
       if (level == null) {
          return null;
       }
-      BlockState actual = level.getBlockState(new BlockPos(x, y, z));
-      return actual == wanted || !actual.isAir() ? null : wanted;
+      BlockState actual = level.getBlockState(this.ghostPos.set(x, y, z));
+      if (actual == wanted) {
+         return null;
+      }
+      if (wanted.isAir()) {
+         return actual.isAir() ? null : new SchematicGhostRenderer.GhostBlock(actual, 0xFF55FF);
+      }
+      if (actual.isAir()) {
+         return new SchematicGhostRenderer.GhostBlock(wanted, 0xFFFFFF);
+      }
+      return new SchematicGhostRenderer.GhostBlock(actual, 0xFF5555);
    }
 
    @Override

@@ -63,6 +63,9 @@ final class SchematicGhostRenderer {
    private static final int BOX_RGB = 0x88CCFF;
    private static final Direction[] DIRECTIONS = Direction.values();
 
+   record GhostBlock(BlockState state, int tint) {
+   }
+
    interface Source {
       int minX();
 
@@ -76,7 +79,7 @@ final class SchematicGhostRenderer {
 
       int maxZ();
 
-      @Nullable BlockState ghostAt(int x, int y, int z);
+      @Nullable GhostBlock ghostAt(int x, int y, int z);
 
       long revision();
    }
@@ -133,7 +136,6 @@ final class SchematicGhostRenderer {
             Math.max(Math.abs(cz - minSZ), Math.abs(maxSZ - cz))
          )
       );
-      GizmoStyle boxStyle = GizmoStyle.fill(ARGB.color(ALPHA / 2, BOX_RGB));
 
       for (int ring = 0; ring <= rings; ring++) {
          for (int sy = Math.max(minSY, cy - ring); sy <= Math.min(maxSY, cy + ring); sy++) {
@@ -170,7 +172,7 @@ final class SchematicGhostRenderer {
                   for (int i = 0; i < mesh.boxCount; i++) {
                      int at = mesh.boxes[i];
                      this.pos.set(ox + (at & 15), oy + (at >> 8), oz + ((at >> 4) & 15));
-                     Gizmos.cuboid(this.pos, boxStyle);
+                     Gizmos.cuboid(this.pos, GizmoStyle.fill(ARGB.color(ALPHA / 2, mesh.boxColors[i])));
                   }
                }
             }
@@ -215,9 +217,9 @@ final class SchematicGhostRenderer {
          int x = ox + (i & 15);
          int y = oy + (i >> 8);
          int z = oz + ((i >> 4) & 15);
-         BlockState state = source.ghostAt(x, y, z);
-         this.region.ghosts[i] = state;
-         any |= state != null;
+         GhostBlock ghost = source.ghostAt(x, y, z);
+         this.region.ghosts[i] = ghost;
+         any |= ghost != null;
       }
       if (!any) {
          this.region.end();
@@ -229,14 +231,20 @@ final class SchematicGhostRenderer {
       ModelBlockRenderer renderer = new ModelBlockRenderer(false, true, minecraft.getBlockColors());
       this.sink.mesh = mesh;
       for (int i = 0; i < 4096; i++) {
-         BlockState state = this.region.ghosts[i];
-         if (state == null) {
+         GhostBlock ghost = this.region.ghosts[i];
+         if (ghost == null) {
             continue;
          }
+         BlockState state = ghost.state();
          int lx = i & 15;
          int ly = i >> 8;
          int lz = (i >> 4) & 15;
          int before = mesh.count;
+         this.sink.tint = ghost.tint();
+         this.sink.inflate = ghost.tint() != 0xFFFFFF;
+         this.sink.centerX = lx + 0.5F;
+         this.sink.centerY = ly + 0.5F;
+         this.sink.centerZ = lz + 0.5F;
          if (state.getRenderShape() == RenderShape.MODEL) {
             this.pos.set(ox + lx, oy + ly, oz + lz);
             renderer.tesselateBlock(this.sink, lx, ly, lz, this.region, this.pos, state, models.get(state), state.getSeed(this.pos));
@@ -244,11 +252,16 @@ final class SchematicGhostRenderer {
          if (mesh.count == before && !this.fullyHidden(this.region, ox + lx, oy + ly, oz + lz)) {
             if (mesh.boxCount == mesh.boxes.length) {
                mesh.boxes = Arrays.copyOf(mesh.boxes, Math.max(16, mesh.boxes.length * 2));
+               mesh.boxColors = Arrays.copyOf(mesh.boxColors, mesh.boxes.length);
             }
-            mesh.boxes[mesh.boxCount++] = ly << 8 | lz << 4 | lx;
+            mesh.boxes[mesh.boxCount] = ly << 8 | lz << 4 | lx;
+            mesh.boxColors[mesh.boxCount] = ghost.tint();
+            mesh.boxCount++;
          }
       }
       this.sink.mesh = null;
+      this.sink.tint = 0xFFFFFF;
+      this.sink.inflate = false;
       this.region.end();
       this.quads += mesh.count;
       return mesh;
@@ -272,6 +285,7 @@ final class SchematicGhostRenderer {
       byte[] normals = new byte[0];
       int count;
       int[] boxes = new int[0];
+      int[] boxColors = new int[0];
       int boxCount;
 
       private final Vector3f scratch = new Vector3f();
@@ -304,8 +318,20 @@ final class SchematicGhostRenderer {
       }
    }
 
+   private static int multiplyRgb(final int a, final int b) {
+      int r = ((a >> 16) & 0xFF) * ((b >> 16) & 0xFF) / 255;
+      int g = ((a >> 8) & 0xFF) * ((b >> 8) & 0xFF) / 255;
+      int bl = (a & 0xFF) * (b & 0xFF) / 255;
+      return r << 16 | g << 8 | bl;
+   }
+
    private static final class QuadSink implements BlockQuadOutput {
       @Nullable Mesh mesh;
+      int tint = 0xFFFFFF;
+      boolean inflate;
+      float centerX;
+      float centerY;
+      float centerZ;
 
       @Override
       public void put(final float x, final float y, final float z, final BakedQuad quad, final QuadInstance instance) {
@@ -324,13 +350,21 @@ final class SchematicGhostRenderer {
          for (int v = 0; v < 4; v++) {
             Vector3fc corner = quad.position(v);
             int p = q * 12 + v * 3;
-            into.positions[p] = corner.x() + x;
-            into.positions[p + 1] = corner.y() + y;
-            into.positions[p + 2] = corner.z() + z;
+            float px = corner.x() + x;
+            float py = corner.y() + y;
+            float pz = corner.z() + z;
+            if (this.inflate) {
+               px = this.centerX + (px - this.centerX) * 1.002F;
+               py = this.centerY + (py - this.centerY) * 1.002F;
+               pz = this.centerZ + (pz - this.centerZ) * 1.002F;
+            }
+            into.positions[p] = px;
+            into.positions[p + 1] = py;
+            into.positions[p + 2] = pz;
             long uv = quad.packedUV(v);
             into.uvs[q * 8 + v * 2] = UVPair.unpackU(uv);
             into.uvs[q * 8 + v * 2 + 1] = UVPair.unpackV(uv);
-            into.colors[q * 4 + v] = instance.getColor(v);
+            into.colors[q * 4 + v] = multiplyRgb(instance.getColor(v), this.tint);
          }
          into.normals[q] = (byte)quad.direction().get3DDataValue();
          into.count = q + 1;
@@ -338,7 +372,7 @@ final class SchematicGhostRenderer {
    }
 
    private static final class Region implements BlockAndTintGetter {
-      final BlockState[] ghosts = new BlockState[4096];
+      final GhostBlock[] ghosts = new GhostBlock[4096];
       private @Nullable ClientLevel level;
       private @Nullable Source source;
       private int ox;
@@ -372,14 +406,14 @@ final class SchematicGhostRenderer {
          int lx = at.getX() - this.ox;
          int ly = at.getY() - this.oy;
          int lz = at.getZ() - this.oz;
-         BlockState ghost;
+         GhostBlock ghost;
          if ((lx | ly | lz) >= 0 && lx < 16 && ly < 16 && lz < 16) {
             ghost = this.ghosts[ly << 8 | lz << 4 | lx];
          } else {
             Source from = this.source;
             ghost = from == null ? null : from.ghostAt(at.getX(), at.getY(), at.getZ());
          }
-         return ghost != null ? ghost : this.level().getBlockState(at);
+         return ghost != null ? ghost.state() : this.level().getBlockState(at);
       }
 
       @Override

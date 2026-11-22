@@ -10,7 +10,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.builders.UVPair;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.StagedVertexBuffer;
@@ -37,6 +38,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.BlockPos;
@@ -46,6 +48,7 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -61,6 +64,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fStack;
+import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -842,7 +846,7 @@ public final class SchematicManager {
                List<GhostQuad> target = layer == ChunkSectionLayer.SOLID
                   ? this.previewSolid
                   : (layer == ChunkSectionLayer.CUTOUT ? this.previewCutout : this.previewTranslucent);
-               target.add(new GhostQuad(quad, copyInstance(instance), pos.getX() + x, pos.getY() + y, pos.getZ() + z));
+               target.add(new GhostQuad(quad, pos.getX() + x, pos.getY() + y, pos.getZ() + z));
             },
             0.0F,
             0.0F,
@@ -864,7 +868,7 @@ public final class SchematicManager {
          return;
       }
 
-      StagedVertexBuffer.Draw draw = this.outlineBuffer.appendDraw(RenderTypes.lines().format(), PrimitiveTopology.LINES);
+      StagedVertexBuffer.Draw draw = this.outlineBuffer.appendDraw(DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH, PrimitiveTopology.LINES);
       VertexConsumer buffer = this.outlineBuffer.getVertexBuilder(draw);
       PoseStack poseStack = new PoseStack();
       for (int i = 0; i < this.ghostCount; i++) {
@@ -927,15 +931,7 @@ public final class SchematicManager {
       buffer.addVertex(poseStack.last(), x1, y1, z1).setNormal(poseStack.last(), nx, ny, nz).setColor(color).setLineWidth(1.0F);
    }
 
-   private static QuadInstance copyInstance(final QuadInstance source) {
-      QuadInstance copy = new QuadInstance();
-      for (int i = 0; i < 4; i++) {
-         copy.setColor(i, source.getColor(i));
-         copy.setLightCoords(i, source.getLightCoords(i));
-      }
-      copy.setOverlayCoords(source.overlayCoords());
-      return copy;
-   }
+
 
    private void uploadPreviewBuffer() {
       this.ghostSolidInfo = null;
@@ -957,13 +953,20 @@ public final class SchematicManager {
          return null;
       }
 
-      StagedVertexBuffer.Draw draw = this.ghostBuffer.appendDraw(renderType.format(), PrimitiveTopology.QUADS);
+      StagedVertexBuffer.Draw draw = this.ghostBuffer.appendDraw(DefaultVertexFormat.BLOCK, PrimitiveTopology.QUADS);
       VertexConsumer buffer = this.ghostBuffer.getVertexBuilder(draw);
       PoseStack poseStack = new PoseStack();
-      for (GhostQuad quad : quads) {
+      for (GhostQuad ghost : quads) {
          poseStack.pushPose();
-         poseStack.translate(quad.x, quad.y, quad.z);
-         buffer.putBakedQuad(poseStack.last(), quad.quad, quad.instance);
+         poseStack.translate(ghost.x, ghost.y, ghost.z);
+         for (int vertex = 0; vertex < 4; vertex++) {
+            Vector3fc position = ghost.quad.position(vertex);
+            long packedUv = ghost.quad.packedUV(vertex);
+            buffer.addVertex(poseStack.last(), position.x(), position.y(), position.z())
+               .setColor(0xFFFFFFFF)
+               .setUv(UVPair.unpackU(packedUv), UVPair.unpackV(packedUv))
+               .setLight(LightCoordsUtil.FULL_BRIGHT);
+         }
          poseStack.popPose();
       }
       return draw;
@@ -1179,7 +1182,7 @@ public final class SchematicManager {
 
 
 
-   private record GhostQuad(BakedQuad quad, QuadInstance instance, float x, float y, float z) {
+   private record GhostQuad(BakedQuad quad, float x, float y, float z) {
    }
 
    public record MaterialLine(String name, int needed, boolean enough) {

@@ -93,9 +93,6 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
    private static final int KEY_LAYER_DOWN = 267;
 
    private static final int VERIFY_BUDGET = 8192;
-   private static final int MAX_GHOSTS = 65536;
-   private static final int GHOST_SCAN_BUDGET = 524288;
-   private static final long GHOST_REBUILD_MS = 600L;
    private static final long PREVIEW_REBUILD_MIN_MS = 1000L;
    private static final long MATERIAL_REBUILD_MS = 1000L;
 
@@ -124,16 +121,10 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
    private int wrongState;
    private int extra;
 
-   private final long[] ghostPositions = new long[MAX_GHOSTS];
-   private final byte[] ghostKinds = new byte[MAX_GHOSTS];
-   private final int[] ghostPalette = new int[MAX_GHOSTS];
-   private int ghostCount;
-   private long ghostBuiltAt;
-
    private final SchematicGhostRenderer ghostRenderer = new SchematicGhostRenderer();
-   private final Long2IntOpenHashMap ghostStates = new Long2IntOpenHashMap();
    private long ghostRevision = 1L;
-   private long ghostHash;
+   private boolean singleLayer;
+   private int layerY = 64;
 
    private List<MaterialLine> materialCache = Collections.emptyList();
    private long materialBuiltAt;
@@ -317,6 +308,14 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
       this.pollUpload(minecraft);
       this.publishStatus();
 
+      boolean singleLayer = CastleClientBridge.isCastleSchematicSingleLayer();
+      int layerY = CastleClientBridge.getCastleSchematicLayerY();
+      if (singleLayer != this.singleLayer || layerY != this.layerY) {
+         this.singleLayer = singleLayer;
+         this.layerY = layerY;
+         this.ghostRevision++;
+      }
+
       if (!CastleClientBridge.isSchematicsEnabled()) {
          this.captureKeys(minecraft);
          return;
@@ -358,7 +357,6 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
       if (this.schematic != null && this.placement != null && minecraft.level != null) {
          if (this.placement.dimension().equals(minecraft.level.dimension())) {
             this.verifyTick(minecraft);
-            this.ghostTick(minecraft);
          }
       }
    }
@@ -472,10 +470,7 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
          loaded, minecraft.level.dimension(), minecraft.player.getBlockX(), minecraft.player.getBlockY(), minecraft.player.getBlockZ()
       );
       this.resetVerifier();
-      this.ghostCount = 0;
-      this.ghostStates.clear();
       this.ghostRevision++;
-      this.ghostBuiltAt = 0L;
       this.materialBuiltAt = 0L;
       this.setStatus(
          "Loaded " + loaded.name() + " (" + loaded.sizeX() + "x" + loaded.sizeY() + "x" + loaded.sizeZ() + ", " + loaded.total() + " blocks)"
@@ -492,7 +487,6 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
          this.placement.setDimension(minecraft.level.dimension());
       }
       this.resetVerifier();
-      this.ghostBuiltAt = 0L;
       this.setStatus("Moved the schematic to you");
    }
 
@@ -503,7 +497,6 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
 
       this.placement.turn(1);
       this.resetVerifier();
-      this.ghostBuiltAt = 0L;
       this.setStatus("Turned 90 degrees");
    }
 
@@ -514,8 +507,6 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
 
       this.schematic = null;
       this.placement = null;
-      this.ghostCount = 0;
-      this.ghostStates.clear();
       this.ghostRevision++;
       this.materialCache = Collections.emptyList();
       this.materialBuiltAt = 0L;
@@ -548,6 +539,7 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
       int paletteSize = this.schematic == null ? 0 : this.schematic.paletteSize();
       this.passCorrectByPalette = new int[paletteSize];
       this.correctByPalette = new int[paletteSize];
+      this.ghostRevision++;
    }
 
    private void verifyTick(final Minecraft minecraft) {
@@ -599,11 +591,19 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
 
       if (this.verifyCursor >= volume) {
          this.verifyCursor = 0;
+         boolean changed = this.correct != this.passCorrect
+            || this.missing != this.passMissing
+            || this.wrongBlock != this.passWrongBlock
+            || this.wrongState != this.passWrongState
+            || this.extra != this.passExtra;
          this.correct = this.passCorrect;
          this.missing = this.passMissing;
          this.wrongBlock = this.passWrongBlock;
          this.wrongState = this.passWrongState;
          this.extra = this.passExtra;
+         if (changed) {
+            this.ghostRevision++;
+         }
          System.arraycopy(this.passCorrectByPalette, 0, this.correctByPalette, 0, this.passCorrectByPalette.length);
          Arrays.fill(this.passCorrectByPalette, 0);
          this.passCorrect = 0;
@@ -613,175 +613,6 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
          this.passExtra = 0;
          this.passComplete = true;
          this.materialBuiltAt = 0L;
-      }
-   }
-
-   private void ghostTick(final Minecraft minecraft) {
-      if (this.schematic == null || this.placement == null || minecraft.level == null || minecraft.player == null) {
-         this.ghostCount = 0;
-         this.ghostStates.clear();
-         this.ghostRevision++;
-         return;
-      }
-
-      long now = Util.getMillis();
-      if (now - this.ghostBuiltAt < GHOST_REBUILD_MS) {
-         return;
-      }
-      this.ghostBuiltAt = now;
-      this.ghostCount = 0;
-      this.ghostStates.clear();
-
-      boolean singleLayer = CastleClientBridge.isCastleSchematicSingleLayer();
-      int layerY = CastleClientBridge.getCastleSchematicLayerY();
-
-      int localPlayerX = minecraft.player.getBlockX() - this.placement.originX();
-      int localPlayerY = minecraft.player.getBlockY() - this.placement.originY();
-      int localPlayerZ = minecraft.player.getBlockZ() - this.placement.originZ();
-      int sectionRadius = (this.range >> 4) + 1;
-      int playerSectionX = localPlayerX >> 4;
-      int playerSectionY = localPlayerY >> 4;
-      int playerSectionZ = localPlayerZ >> 4;
-      int sectionsX = this.schematic.sectionsX();
-      int sectionsY = this.schematic.sectionsY();
-      int sectionsZ = this.schematic.sectionsZ();
-
-      List<Integer> sections = new ArrayList<>();
-      for (int sy = Math.max(0, playerSectionY - sectionRadius); sy <= Math.min(sectionsY - 1, playerSectionY + sectionRadius); sy++) {
-         for (int sz = Math.max(0, playerSectionZ - sectionRadius); sz <= Math.min(sectionsZ - 1, playerSectionZ + sectionRadius); sz++) {
-            for (int sx = Math.max(0, playerSectionX - sectionRadius); sx <= Math.min(sectionsX - 1, playerSectionX + sectionRadius); sx++) {
-               int sectionIndex = (sy * sectionsZ + sz) * sectionsX + sx;
-               if (this.schematic.sectionCount(sectionIndex) > 0) {
-                  sections.add(sectionIndex);
-               }
-            }
-         }
-      }
-
-      sections.sort((a, b) -> Integer.compare(sectionDistanceSq(a, sectionsX, sectionsZ, localPlayerX, localPlayerY, localPlayerZ),
-         sectionDistanceSq(b, sectionsX, sectionsZ, localPlayerX, localPlayerY, localPlayerZ)));
-
-      int sizeX = this.schematic.sizeX();
-      int sizeY = this.schematic.sizeY();
-      int sizeZ = this.schematic.sizeZ();
-      int rangeSq = this.range * this.range;
-      int scanned = 0;
-
-      for (int sectionIndex : sections) {
-         if (this.ghostCount >= MAX_GHOSTS || scanned >= GHOST_SCAN_BUDGET) {
-            break;
-         }
-
-         int sy = sectionIndex / (sectionsX * sectionsZ);
-         int remainder = sectionIndex % (sectionsX * sectionsZ);
-         int sz = remainder / sectionsX;
-         int sx = remainder % sectionsX;
-
-         for (int ly = 0; ly < 16; ly++) {
-            int y = (sy << 4) + ly;
-            if (y >= sizeY) {
-               break;
-            }
-            for (int lz = 0; lz < 16; lz++) {
-               int z = (sz << 4) + lz;
-               if (z >= sizeZ) {
-                  break;
-               }
-               for (int lx = 0; lx < 16; lx++) {
-                  int x = (sx << 4) + lx;
-                  if (x >= sizeX) {
-                     break;
-                  }
-                  int paletteIndex = this.schematic.paletteIndexAt(x, y, z);
-                  if (paletteIndex == 0) {
-                     continue;
-                  }
-
-                  int worldX = this.placement.worldX(x, z);
-                  int worldY = this.placement.worldY(y);
-                  int worldZ = this.placement.worldZ(x, z);
-                  if (singleLayer && worldY != layerY) {
-                     continue;
-                  }
-                  int dx = worldX - minecraft.player.getBlockX();
-                  int dy = worldY - minecraft.player.getBlockY();
-                  int dz = worldZ - minecraft.player.getBlockZ();
-                  if (dx * dx + dy * dy + dz * dz > rangeSq) {
-                     continue;
-                  }
-
-                  scanned++;
-                  BlockPos pos = new BlockPos(worldX, worldY, worldZ);
-                  if (!minecraft.level.isLoaded(pos)) {
-                     continue;
-                  }
-
-                  BlockState expected = this.schematic.palette().get(paletteIndex);
-                  BlockState actual = minecraft.level.getBlockState(pos);
-                  if (expected.isAir()) {
-                     if (!actual.isAir()) {
-                        this.addGhost(pos, 4, 0);
-                     }
-                  } else if (actual == expected) {
-                     // Correct: nothing to draw.
-                  } else if (actual.isAir()) {
-                     this.addGhost(pos, 1, paletteIndex);
-                  } else if (actual.getBlock() != expected.getBlock()) {
-                     this.addGhost(pos, 2, 0);
-                  } else {
-                     this.addGhost(pos, 3, 0);
-                  }
-
-                  if (this.ghostCount >= MAX_GHOSTS || scanned >= GHOST_SCAN_BUDGET) {
-                     break;
-                  }
-               }
-               if (this.ghostCount >= MAX_GHOSTS || scanned >= GHOST_SCAN_BUDGET) {
-                  break;
-               }
-            }
-            if (this.ghostCount >= MAX_GHOSTS || scanned >= GHOST_SCAN_BUDGET) {
-               break;
-            }
-         }
-      }
-
-      long hash = 1469598103934665603L;
-      hash = (hash ^ this.ghostCount) * 1099511628211L;
-      for (int i = 0; i < this.ghostCount; i++) {
-         hash = (hash ^ this.ghostPositions[i]) * 1099511628211L;
-         hash = (hash ^ this.ghostKinds[i]) * 1099511628211L;
-         hash = (hash ^ this.ghostPalette[i]) * 1099511628211L;
-      }
-      if (hash != this.ghostHash) {
-         this.ghostHash = hash;
-         this.ghostRevision++;
-      }
-   }
-
-   private static int sectionDistanceSq(
-      final int sectionIndex, final int sectionsX, final int sectionsZ, final int x, final int y, final int z
-   ) {
-      int sy = sectionIndex / (sectionsX * sectionsZ);
-      int remainder = sectionIndex % (sectionsX * sectionsZ);
-      int sz = remainder / sectionsX;
-      int sx = remainder % sectionsX;
-      int dx = (sx << 4) + 8 - x;
-      int dy = (sy << 4) + 8 - y;
-      int dz = (sz << 4) + 8 - z;
-      return dx * dx + dy * dy + dz * dz;
-   }
-
-   private void addGhost(final BlockPos pos, final int kind, final int paletteIndex) {
-      if (this.ghostCount >= MAX_GHOSTS) {
-         return;
-      }
-      this.ghostPositions[this.ghostCount] = pos.asLong();
-      this.ghostKinds[this.ghostCount] = (byte)kind;
-      this.ghostPalette[this.ghostCount] = paletteIndex;
-      this.ghostCount++;
-      if (kind == 1) {
-         this.ghostStates.put(pos.asLong(), paletteIndex);
       }
    }
 
@@ -846,11 +677,36 @@ public final class SchematicManager implements SchematicGhostRenderer.Source {
 
    @Override
    public @Nullable BlockState ghostAt(final int x, final int y, final int z) {
-      int index = this.ghostStates.get(BlockPos.asLong(x, y, z));
-      if (index == 0 || this.schematic == null) {
+      if (this.schematic == null || this.placement == null) {
          return null;
       }
-      return this.schematic.palette().get(index);
+      int localX = this.placement.localX(x, z);
+      int localZ = this.placement.localZ(x, z);
+      int localY = y - this.placement.originY();
+      if (localX < 0 || localX >= this.schematic.sizeX()
+         || localY < 0 || localY >= this.schematic.sizeY()
+         || localZ < 0 || localZ >= this.schematic.sizeZ()) {
+         return null;
+      }
+      if (this.singleLayer && y != this.layerY) {
+         return null;
+      }
+
+      int index = this.schematic.paletteIndexAt(localX, localY, localZ);
+      if (index == 0) {
+         return null;
+      }
+      BlockState wanted = this.schematic.palette().get(index);
+      if (wanted == null || wanted.isAir()) {
+         return null;
+      }
+
+      ClientLevel level = Minecraft.getInstance().level;
+      if (level == null) {
+         return null;
+      }
+      BlockState actual = level.getBlockState(new BlockPos(x, y, z));
+      return actual == wanted || !actual.isAir() ? null : wanted;
    }
 
    @Override

@@ -7,6 +7,8 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -34,6 +36,9 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -121,6 +126,11 @@ public final class SchematicManager {
    private final List<GhostQuad> previewTranslucent = new ArrayList<>();
    private long previewSignature;
    private long lastPreviewRebuildAt;
+   private boolean previewNeedsRebuild;
+   private final StagedVertexBuffer ghostBuffer = new StagedVertexBuffer(() -> "Castle Schematic Ghosts", 4194304);
+   private StagedVertexBuffer.@Nullable ExecuteInfo ghostSolidInfo;
+   private StagedVertexBuffer.@Nullable ExecuteInfo ghostCutoutInfo;
+   private StagedVertexBuffer.@Nullable ExecuteInfo ghostTranslucentInfo;
    private final StagedVertexBuffer outlineBuffer = new StagedVertexBuffer(() -> "Castle Schematic Outlines", 1048576);
    private StagedVertexBuffer.@Nullable ExecuteInfo outlineInfo;
 
@@ -740,6 +750,8 @@ public final class SchematicManager {
       this.previewTranslucent.clear();
       this.previewSignature = 0L;
       this.lastPreviewRebuildAt = 0L;
+      this.previewNeedsRebuild = false;
+      this.clearBlockBuffer();
       this.clearOutlineBuffer();
    }
 
@@ -789,7 +801,7 @@ public final class SchematicManager {
       }
       this.previewSignature = signature;
       this.lastPreviewRebuildAt = now;
-      this.rebuildPreviewGeometry(level, minecraft);
+      this.previewNeedsRebuild = true;
    }
 
    private void rebuildPreviewGeometry(final ClientLevel level, final Minecraft minecraft) {
@@ -925,27 +937,43 @@ public final class SchematicManager {
       return copy;
    }
 
-   private static void submitCachedPreview(
-      final PoseStack poseStack,
-      final SubmitNodeCollector submitNodeCollector,
-      final List<GhostQuad> quads,
-      final RenderType renderType,
-      final Vec3 camera
-   ) {
+   private void uploadPreviewBuffer() {
+      this.ghostSolidInfo = null;
+      this.ghostCutoutInfo = null;
+      this.ghostTranslucentInfo = null;
+      this.ghostBuffer.endFrame();
+
+      StagedVertexBuffer.Draw solid = this.appendPreviewDraw(RenderTypes.solidMovingBlock(), this.previewSolid);
+      StagedVertexBuffer.Draw cutout = this.appendPreviewDraw(RenderTypes.cutoutMovingBlock(), this.previewCutout);
+      StagedVertexBuffer.Draw translucent = this.appendPreviewDraw(RenderTypes.translucentMovingBlock(), this.previewTranslucent);
+      this.ghostBuffer.upload();
+      this.ghostSolidInfo = solid == null ? null : this.ghostBuffer.getExecuteInfo(solid);
+      this.ghostCutoutInfo = cutout == null ? null : this.ghostBuffer.getExecuteInfo(cutout);
+      this.ghostTranslucentInfo = translucent == null ? null : this.ghostBuffer.getExecuteInfo(translucent);
+   }
+
+   private StagedVertexBuffer.@Nullable Draw appendPreviewDraw(final RenderType renderType, final List<GhostQuad> quads) {
       if (quads.isEmpty()) {
-         return;
+         return null;
       }
 
-      submitNodeCollector.submitCustomGeometry(poseStack, renderType, (pose, buffer) -> {
-         PoseStack local = new PoseStack();
-         local.last().set(pose);
-         for (GhostQuad quad : quads) {
-            local.pushPose();
-            local.translate(quad.x - camera.x, quad.y - camera.y, quad.z - camera.z);
-            buffer.putBakedQuad(local.last(), quad.quad, quad.instance);
-            local.popPose();
-         }
-      });
+      StagedVertexBuffer.Draw draw = this.ghostBuffer.appendDraw(renderType.format(), PrimitiveTopology.QUADS);
+      VertexConsumer buffer = this.ghostBuffer.getVertexBuilder(draw);
+      PoseStack poseStack = new PoseStack();
+      for (GhostQuad quad : quads) {
+         poseStack.pushPose();
+         poseStack.translate(quad.x, quad.y, quad.z);
+         buffer.putBakedQuad(poseStack.last(), quad.quad, quad.instance);
+         poseStack.popPose();
+      }
+      return draw;
+   }
+
+   private void clearBlockBuffer() {
+      this.ghostSolidInfo = null;
+      this.ghostCutoutInfo = null;
+      this.ghostTranslucentInfo = null;
+      this.ghostBuffer.endFrame();
    }
 
    private static int sectionDistanceSq(
@@ -988,6 +1016,12 @@ public final class SchematicManager {
          return;
       }
 
+      if (this.previewNeedsRebuild) {
+         this.previewNeedsRebuild = false;
+         this.rebuildPreviewGeometry(level, minecraft);
+         this.uploadPreviewBuffer();
+      }
+
       AABB box = new AABB(
          this.placement.originX(),
          this.placement.originY(),
@@ -997,11 +1031,6 @@ public final class SchematicManager {
          this.placement.originZ() + this.placement.sizeZ()
       );
       Gizmos.cuboid(box, GizmoStyle.stroke(0xC055AAFF, 1.5F));
-
-      Vec3 camera = levelRenderState.cameraRenderState.pos;
-      submitCachedPreview(poseStack, submitNodeCollector, this.previewSolid, RenderTypes.solidMovingBlock(), camera);
-      submitCachedPreview(poseStack, submitNodeCollector, this.previewCutout, RenderTypes.cutoutMovingBlock(), camera);
-      submitCachedPreview(poseStack, submitNodeCollector, this.previewTranslucent, RenderTypes.translucentMovingBlock(), camera);
    }
 
    private boolean isRenderable() {
@@ -1011,6 +1040,75 @@ public final class SchematicManager {
          && this.placement != null
          && minecraft.level != null
          && this.placement.dimension().equals(minecraft.level.dimension());
+   }
+
+   /** Drawn after opaque terrain. */
+   public void renderBufferedSolid(final Vec3 camera) {
+      if (!this.isRenderable()) {
+         return;
+      }
+      drawBuffered(this.ghostSolidInfo, RenderPipelines.SOLID_BLOCK, camera);
+      drawBuffered(this.ghostCutoutInfo, RenderPipelines.CUTOUT_BLOCK, camera);
+   }
+
+   /** Drawn after translucent terrain. */
+   public void renderBufferedTranslucent(final Vec3 camera) {
+      if (!this.isRenderable()) {
+         return;
+      }
+      drawBuffered(this.ghostTranslucentInfo, RenderPipelines.TRANSLUCENT_BLOCK, camera);
+   }
+
+   private static void drawBuffered(
+      final StagedVertexBuffer.@Nullable ExecuteInfo info,
+      final RenderPipeline pipeline,
+      final Vec3 camera
+   ) {
+      if (info == null) {
+         return;
+      }
+
+      Minecraft minecraft = Minecraft.getInstance();
+      RenderTarget target = minecraft.gameRenderer.mainRenderTarget();
+      Matrix4fStack stack = RenderSystem.getModelViewStack();
+      stack.pushMatrix();
+      GpuBufferSlice transforms;
+      try {
+         stack.translate((float)-camera.x, (float)-camera.y, (float)-camera.z);
+         transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
+      } finally {
+         stack.popMatrix();
+      }
+
+      TextureManager textureManager = minecraft.getTextureManager();
+      AbstractTexture blocks = textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS);
+      try (RenderPass pass = RenderSystem.getDevice()
+            .createCommandEncoder()
+            .createRenderPass(
+               () -> "Castle schematic ghosts",
+               target.getColorTextureView(),
+               Optional.empty(),
+               target.getDepthTextureView(),
+               OptionalDouble.empty()
+            )) {
+         pass.setPipeline(pipeline);
+         RenderSystem.bindDefaultUniforms(pass);
+         pass.setUniform("DynamicTransforms", transforms);
+         pass.setVertexBuffer(0, info.vertexBuffer().slice());
+         pass.setIndexBuffer(info.indexBuffer(), info.indexType());
+         pass.bindTexture(
+            "Sampler0",
+            blocks.getTextureView(),
+            RenderSystem.getSamplerCache()
+               .getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, true)
+         );
+         pass.bindTexture(
+            "Sampler2",
+            minecraft.gameRenderer.lightmap(),
+            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+         );
+         pass.drawIndexed(info.indexCount(), 1, info.firstIndex(), info.baseVertex(), 0);
+      }
    }
 
    /** Drawn after opaque terrain from one cached line buffer, with no per-ghost cap. */

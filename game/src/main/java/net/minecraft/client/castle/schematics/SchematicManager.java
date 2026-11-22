@@ -79,9 +79,8 @@ public final class SchematicManager {
    private static final int KEY_LAYER_DOWN = 267;
 
    private static final int VERIFY_BUDGET = 8192;
-   private static final int MAX_GHOSTS = 16384;
-   private static final int MAX_PREVIEW_BLOCKS = 1024;
-   private static final int GHOST_SCAN_BUDGET = 262144;
+   private static final int MAX_GHOSTS = 65536;
+   private static final int GHOST_SCAN_BUDGET = 524288;
    private static final long GHOST_REBUILD_MS = 600L;
    private static final long PREVIEW_REBUILD_MIN_MS = 1000L;
    private static final long MATERIAL_REBUILD_MS = 1000L;
@@ -809,7 +808,6 @@ public final class SchematicManager {
       state.cardinalLighting = level.cardinalLighting();
       state.lightEngine = level.getLightEngine();
       BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
-      int previews = 0;
 
       for (int i = 0; i < this.ghostCount; i++) {
          if (this.ghostKinds[i] != 1) {
@@ -819,11 +817,6 @@ public final class SchematicManager {
          if (wanted == null || wanted.isAir() || wanted.getRenderShape() != RenderShape.MODEL) {
             continue;
          }
-         if (previews >= MAX_PREVIEW_BLOCKS) {
-            break;
-         }
-         previews++;
-
          BlockPos pos = BlockPos.of(this.ghostPositions[i]);
          state.randomSeedPos = pos;
          state.blockPos = pos;

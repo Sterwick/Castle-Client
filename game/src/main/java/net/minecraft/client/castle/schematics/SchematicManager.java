@@ -1,8 +1,14 @@
 package net.minecraft.client.castle.schematics;
 
 import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -13,9 +19,12 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
@@ -23,9 +32,11 @@ import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
-import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -118,9 +129,7 @@ public final class SchematicManager {
    private StagedVertexBuffer.@Nullable ExecuteInfo ghostSolidInfo;
    private StagedVertexBuffer.@Nullable ExecuteInfo ghostCutoutInfo;
    private StagedVertexBuffer.@Nullable ExecuteInfo ghostTranslucentInfo;
-   private @Nullable PreparedRenderType preparedSolid;
-   private @Nullable PreparedRenderType preparedCutout;
-   private @Nullable PreparedRenderType preparedTranslucent;
+
 
    private List<MaterialLine> materialCache = Collections.emptyList();
    private long materialBuiltAt;
@@ -846,10 +855,9 @@ public final class SchematicManager {
    private static QuadInstance copyInstance(final QuadInstance source) {
       QuadInstance copy = new QuadInstance();
       for (int i = 0; i < 4; i++) {
-         int color = source.getColor(i);
-         copy.setColor(i, color == 0 ? -1 : color);
-         // Schematic previews are full-bright so they stay readable in caves
-         // and do not depend on stale light-engine state while a layer changes.
+         // Ghost previews are untextured-black if the model's tint/shade colour
+         // is carried over, so force white and full-bright.
+         copy.setColor(i, 0xFFFFFFFF);
          copy.setLightCoords(i, LightCoordsUtil.FULL_BRIGHT);
       }
       copy.setOverlayCoords(source.overlayCoords());
@@ -897,8 +905,8 @@ public final class SchematicManager {
       if (!this.isRenderable()) {
          return;
       }
-      drawBuffered(this.ghostSolidInfo, this.preparedSolid);
-      drawBuffered(this.ghostCutoutInfo, this.preparedCutout);
+      drawBuffered(this.ghostSolidInfo, RenderPipelines.SOLID_BLOCK, camera);
+      drawBuffered(this.ghostCutoutInfo, RenderPipelines.CUTOUT_BLOCK, camera);
    }
 
    /** Drawn from the main level pass after translucent terrain. */
@@ -906,15 +914,58 @@ public final class SchematicManager {
       if (!this.isRenderable()) {
          return;
       }
-      drawBuffered(this.ghostTranslucentInfo, this.preparedTranslucent);
+      drawBuffered(this.ghostTranslucentInfo, RenderPipelines.TRANSLUCENT_BLOCK, camera);
    }
 
    private static void drawBuffered(
       final StagedVertexBuffer.@Nullable ExecuteInfo info,
-      final @Nullable PreparedRenderType prepared
+      final RenderPipeline pipeline,
+      final Vec3 camera
    ) {
-      if (info != null && prepared != null) {
-         prepared.drawFromBuffer(info);
+      if (info == null) {
+         return;
+      }
+
+      Minecraft minecraft = Minecraft.getInstance();
+      RenderTarget target = minecraft.gameRenderer.mainRenderTarget();
+      Matrix4fStack stack = RenderSystem.getModelViewStack();
+      stack.pushMatrix();
+      GpuBufferSlice transforms;
+      try {
+         stack.translate((float)-camera.x, (float)-camera.y, (float)-camera.z);
+         transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
+      } finally {
+         stack.popMatrix();
+      }
+
+      TextureManager textureManager = minecraft.getTextureManager();
+      AbstractTexture blocks = textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS);
+      try (RenderPass pass = RenderSystem.getDevice()
+            .createCommandEncoder()
+            .createRenderPass(
+               () -> "Castle schematic ghosts",
+               target.getColorTextureView(),
+               Optional.empty(),
+               target.getDepthTextureView(),
+               OptionalDouble.empty()
+            )) {
+         pass.setPipeline(pipeline);
+         RenderSystem.bindDefaultUniforms(pass);
+         pass.setUniform("DynamicTransforms", transforms);
+         pass.setVertexBuffer(0, info.vertexBuffer().slice());
+         pass.setIndexBuffer(info.indexBuffer(), info.indexType());
+         pass.bindTexture(
+            "Sampler0",
+            blocks.getTextureView(),
+            RenderSystem.getSamplerCache()
+               .getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, true)
+         );
+         pass.bindTexture(
+            "Sampler2",
+            minecraft.gameRenderer.lightmap(),
+            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+         );
+         pass.drawIndexed(info.indexCount(), 1, info.firstIndex(), info.baseVertex(), 0);
       }
    }
 
@@ -946,20 +997,9 @@ public final class SchematicManager {
     * block models are drawn from a persistent GPU buffer in the main pass; this
     * method only adds the bounding box and the coloured outlines.
     */
-   public void render(final Vec3 camera) {
+   public void render() {
       if (!CastleClientBridge.isSchematicsEnabled() || this.schematic == null || this.placement == null) {
          return;
-      }
-
-      Matrix4fStack stack = RenderSystem.getModelViewStack();
-      stack.pushMatrix();
-      try {
-         stack.translate((float)-camera.x, (float)-camera.y, (float)-camera.z);
-         this.preparedSolid = RenderTypes.solidMovingBlock().prepare();
-         this.preparedCutout = RenderTypes.cutoutMovingBlock().prepare();
-         this.preparedTranslucent = RenderTypes.translucentMovingBlock().prepare();
-      } finally {
-         stack.popMatrix();
       }
 
       Minecraft minecraft = Minecraft.getInstance();

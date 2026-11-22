@@ -515,6 +515,8 @@ public class LevelRenderer implements AutoCloseable {
 
             profiler.popPush("renderSolidFeatures");
             featureFrame.executeSolid();
+            net.minecraft.client.castle.schematics.SchematicManager.INSTANCE
+               .renderBufferedSolid(levelRenderState.cameraRenderState.pos);
             profiler.pop();
             if (translucentTarget != null) {
                translucentTarget.get().copyDepthFrom(mainTarget.get());
@@ -536,6 +538,8 @@ public class LevelRenderer implements AutoCloseable {
             chunkSectionsToRender.renderGroup(ChunkSectionLayerGroup.TRANSLUCENT, this.chunkLayerSampler);
             profiler.pop();
             featureFrame.executeTranslucentAfterTerrain();
+            net.minecraft.client.castle.schematics.SchematicManager.INSTANCE
+               .renderBufferedTranslucent(levelRenderState.cameraRenderState.pos);
          }
       );
    }

@@ -515,6 +515,8 @@ public class LevelRenderer implements AutoCloseable {
 
             profiler.popPush("renderSolidFeatures");
             featureFrame.executeSolid();
+            net.minecraft.client.castle.schematics.SchematicManager.INSTANCE
+               .renderBufferedOutlines(levelRenderState.cameraRenderState.pos);
             profiler.pop();
             if (translucentTarget != null) {
                translucentTarget.get().copyDepthFrom(mainTarget.get());

@@ -1,8 +1,15 @@
 package net.minecraft.client.castle.schematics;
 
+import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -10,9 +17,13 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
@@ -44,6 +55,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4fStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -68,10 +80,10 @@ public final class SchematicManager {
 
    private static final int VERIFY_BUDGET = 8192;
    private static final int MAX_GHOSTS = 16384;
-   private static final int MAX_OUTLINED_GHOSTS = 1024;
-   private static final int DEFAULT_PREVIEW_BLOCKS = 1024;
+   private static final int MAX_PREVIEW_BLOCKS = 1024;
    private static final int GHOST_SCAN_BUDGET = 262144;
-   private static final long GHOST_REBUILD_MS = 400L;
+   private static final long GHOST_REBUILD_MS = 600L;
+   private static final long PREVIEW_REBUILD_MIN_MS = 1000L;
    private static final long MATERIAL_REBUILD_MS = 1000L;
 
    private @Nullable Schematic schematic;
@@ -109,6 +121,9 @@ public final class SchematicManager {
    private final List<GhostQuad> previewCutout = new ArrayList<>();
    private final List<GhostQuad> previewTranslucent = new ArrayList<>();
    private long previewSignature;
+   private long lastPreviewRebuildAt;
+   private final StagedVertexBuffer outlineBuffer = new StagedVertexBuffer(() -> "Castle Schematic Outlines", 1048576);
+   private StagedVertexBuffer.@Nullable ExecuteInfo outlineInfo;
 
    private List<MaterialLine> materialCache = Collections.emptyList();
    private long materialBuiltAt;
@@ -725,6 +740,15 @@ public final class SchematicManager {
       this.previewCutout.clear();
       this.previewTranslucent.clear();
       this.previewSignature = 0L;
+      this.lastPreviewRebuildAt = 0L;
+      this.clearOutlineBuffer();
+   }
+
+   private void clearOutlineBuffer() {
+      if (this.outlineInfo != null) {
+         this.outlineInfo = null;
+         this.outlineBuffer.endFrame();
+      }
    }
 
    /**
@@ -737,13 +761,19 @@ public final class SchematicManager {
          return;
       }
 
+      long sum = 0L;
+      long xor = 0L;
+      for (int i = 0; i < this.ghostCount; i++) {
+         long h = this.ghostPositions[i];
+         h = (h ^ this.ghostKinds[i]) * 1099511628211L;
+         h = (h ^ this.ghostPalette[i]) * 1099511628211L;
+         sum += h;
+         xor ^= h;
+      }
       long signature = 1469598103934665603L;
       signature = (signature ^ this.ghostCount) * 1099511628211L;
-      for (int i = 0; i < this.ghostCount; i++) {
-         signature = (signature ^ this.ghostPositions[i]) * 1099511628211L;
-         signature = (signature ^ this.ghostKinds[i]) * 1099511628211L;
-         signature = (signature ^ this.ghostPalette[i]) * 1099511628211L;
-      }
+      signature = (signature ^ sum) * 1099511628211L;
+      signature = (signature ^ xor) * 1099511628211L;
       signature = (signature ^ System.identityHashCode(this.schematic)) * 1099511628211L;
       signature = (signature ^ this.placement.originX()) * 1099511628211L;
       signature = (signature ^ this.placement.originY()) * 1099511628211L;
@@ -754,7 +784,12 @@ public final class SchematicManager {
       if (signature == this.previewSignature) {
          return;
       }
+      long now = Util.getMillis();
+      if (now - this.lastPreviewRebuildAt < PREVIEW_REBUILD_MIN_MS) {
+         return;
+      }
       this.previewSignature = signature;
+      this.lastPreviewRebuildAt = now;
       this.rebuildPreviewGeometry(level, minecraft);
    }
 
@@ -763,6 +798,7 @@ public final class SchematicManager {
       this.previewCutout.clear();
       this.previewTranslucent.clear();
       if (this.ghostCount == 0 || this.schematic == null || this.placement == null) {
+         this.clearOutlineBuffer();
          return;
       }
 
@@ -773,7 +809,6 @@ public final class SchematicManager {
       state.cardinalLighting = level.cardinalLighting();
       state.lightEngine = level.getLightEngine();
       BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
-      int previewLimit = Math.max(1, Math.min(MAX_GHOSTS, CastleClientBridge.getCastleSchematicPreviewLimit()));
       int previews = 0;
 
       for (int i = 0; i < this.ghostCount; i++) {
@@ -784,7 +819,7 @@ public final class SchematicManager {
          if (wanted == null || wanted.isAir() || wanted.getRenderShape() != RenderShape.MODEL) {
             continue;
          }
-         if (previews >= previewLimit) {
+         if (previews >= MAX_PREVIEW_BLOCKS) {
             break;
          }
          previews++;
@@ -814,6 +849,77 @@ public final class SchematicManager {
             wanted.getSeed(pos)
          );
       }
+
+      this.rebuildOutlineBuffer();
+   }
+
+   private void rebuildOutlineBuffer() {
+      this.clearOutlineBuffer();
+      if (this.ghostCount == 0) {
+         return;
+      }
+
+      StagedVertexBuffer.Draw draw = this.outlineBuffer.appendDraw(RenderTypes.lines().format(), PrimitiveTopology.LINES);
+      VertexConsumer buffer = this.outlineBuffer.getVertexBuilder(draw);
+      PoseStack poseStack = new PoseStack();
+      for (int i = 0; i < this.ghostCount; i++) {
+         BlockPos pos = BlockPos.of(this.ghostPositions[i]);
+         emitCubeOutline(buffer, poseStack, pos, outlineColor(this.ghostKinds[i]));
+      }
+      this.outlineBuffer.upload();
+      this.outlineInfo = this.outlineBuffer.getExecuteInfo(draw);
+   }
+
+   private static int outlineColor(final int kind) {
+      switch (kind) {
+         case 2:
+            return 0xC0FF3333;
+         case 3:
+            return 0xC0FFAA00;
+         case 4:
+            return 0xC0FF55FF;
+         default:
+            return 0xC055AAFF;
+      }
+   }
+
+   private static void emitCubeOutline(final VertexConsumer buffer, final PoseStack poseStack, final BlockPos pos, final int color) {
+      float minX = pos.getX() - 0.002F;
+      float minY = pos.getY() - 0.002F;
+      float minZ = pos.getZ() - 0.002F;
+      float maxX = pos.getX() + 1.002F;
+      float maxY = pos.getY() + 1.002F;
+      float maxZ = pos.getZ() + 1.002F;
+      line(buffer, poseStack, minX, minY, minZ, maxX, minY, minZ, color);
+      line(buffer, poseStack, minX, minY, minZ, minX, minY, maxZ, color);
+      line(buffer, poseStack, maxX, minY, minZ, maxX, minY, maxZ, color);
+      line(buffer, poseStack, minX, minY, maxZ, maxX, minY, maxZ, color);
+      line(buffer, poseStack, minX, maxY, minZ, maxX, maxY, minZ, color);
+      line(buffer, poseStack, minX, maxY, minZ, minX, maxY, maxZ, color);
+      line(buffer, poseStack, maxX, maxY, minZ, maxX, maxY, maxZ, color);
+      line(buffer, poseStack, minX, maxY, maxZ, maxX, maxY, maxZ, color);
+      line(buffer, poseStack, minX, minY, minZ, minX, maxY, minZ, color);
+      line(buffer, poseStack, maxX, minY, minZ, maxX, maxY, minZ, color);
+      line(buffer, poseStack, minX, minY, maxZ, minX, maxY, maxZ, color);
+      line(buffer, poseStack, maxX, minY, maxZ, maxX, maxY, maxZ, color);
+   }
+
+   private static void line(
+      final VertexConsumer buffer,
+      final PoseStack poseStack,
+      final float x0,
+      final float y0,
+      final float z0,
+      final float x1,
+      final float y1,
+      final float z1,
+      final int color
+   ) {
+      float nx = x1 - x0;
+      float ny = y1 - y0;
+      float nz = z1 - z0;
+      buffer.addVertex(poseStack.last(), x0, y0, z0).setNormal(poseStack.last(), nx, ny, nz).setColor(color).setLineWidth(1.0F);
+      buffer.addVertex(poseStack.last(), x1, y1, z1).setNormal(poseStack.last(), nx, ny, nz).setColor(color).setLineWidth(1.0F);
    }
 
    private static QuadInstance copyInstance(final QuadInstance source) {
@@ -903,17 +1009,50 @@ public final class SchematicManager {
       submitCachedPreview(poseStack, submitNodeCollector, this.previewSolid, RenderTypes.solidMovingBlock(), camera);
       submitCachedPreview(poseStack, submitNodeCollector, this.previewCutout, RenderTypes.cutoutMovingBlock(), camera);
       submitCachedPreview(poseStack, submitNodeCollector, this.previewTranslucent, RenderTypes.translucentMovingBlock(), camera);
+   }
 
-      int outlines = 0;
-      for (int i = 0; i < this.ghostCount && outlines < MAX_OUTLINED_GHOSTS; i++) {
-         BlockPos pos = BlockPos.of(this.ghostPositions[i]);
-         int kind = this.ghostKinds[i];
-         if (kind == 1) {
-            Gizmos.cuboid(pos, 0.002F, GizmoStyle.stroke(0xC055AAFF, 1.0F));
-         } else {
-            Gizmos.cuboid(pos, 0.002F, styleFor(kind));
-         }
-         outlines++;
+   private boolean isRenderable() {
+      Minecraft minecraft = Minecraft.getInstance();
+      return CastleClientBridge.isSchematicsEnabled()
+         && this.schematic != null
+         && this.placement != null
+         && minecraft.level != null
+         && this.placement.dimension().equals(minecraft.level.dimension());
+   }
+
+   /** Drawn after opaque terrain from one cached line buffer, with no per-ghost cap. */
+   public void renderBufferedOutlines(final Vec3 camera) {
+      if (!this.isRenderable() || this.outlineInfo == null) {
+         return;
+      }
+
+      Minecraft minecraft = Minecraft.getInstance();
+      RenderTarget target = minecraft.gameRenderer.mainRenderTarget();
+      Matrix4fStack stack = RenderSystem.getModelViewStack();
+      stack.pushMatrix();
+      GpuBufferSlice transforms;
+      try {
+         stack.translate((float)-camera.x, (float)-camera.y, (float)-camera.z);
+         transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
+      } finally {
+         stack.popMatrix();
+      }
+
+      try (RenderPass pass = RenderSystem.getDevice()
+            .createCommandEncoder()
+            .createRenderPass(
+               () -> "Castle schematic outlines",
+               target.getColorTextureView(),
+               Optional.empty(),
+               target.getDepthTextureView(),
+               OptionalDouble.empty()
+            )) {
+         pass.setPipeline(RenderPipelines.LINES);
+         RenderSystem.bindDefaultUniforms(pass);
+         pass.setUniform("DynamicTransforms", transforms);
+         pass.setVertexBuffer(0, this.outlineInfo.vertexBuffer().slice());
+         pass.setIndexBuffer(this.outlineInfo.indexBuffer(), this.outlineInfo.indexType());
+         pass.drawIndexed(this.outlineInfo.indexCount(), 1, this.outlineInfo.firstIndex(), this.outlineInfo.baseVertex(), 0);
       }
    }
 
@@ -947,19 +1086,7 @@ public final class SchematicManager {
       }
    }
 
-   private static GizmoStyle styleFor(final int kind) {
-      // Normal block models stay visible; only a thin coloured outline is added.
-      switch (kind) {
-         case 2:
-            return GizmoStyle.stroke(0xC0FF3333, 1.0F);
-         case 3:
-            return GizmoStyle.stroke(0xC0FFAA00, 1.0F);
-         case 4:
-            return GizmoStyle.stroke(0xC0FF55FF, 1.0F);
-         default:
-            return GizmoStyle.stroke(0xC055AAFF, 1.0F);
-      }
-   }
+
 
    private record GhostQuad(BakedQuad quad, QuadInstance instance, float x, float y, float z) {
    }

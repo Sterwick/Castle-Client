@@ -265,12 +265,6 @@ public class CastleClientBridge {
 			+ " return (typeof v === \"number\") ? (v | 0) : 64;")
 	public static native int getCastleSchematicLayerY();
 
-	/** How many nearby wanted-block models to tessellate for the preview. */
-	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 1024;"
-			+ " var v = window.CastleClient.schematicPreviewLimit;"
-			+ " return (typeof v === \"number\") ? (v | 0) : 1024;")
-	public static native int getCastleSchematicPreviewLimit();
-
 	/**
 	 * Pops one queued waypoint action from the settings panel. Actions are
 	 * tab-separated: add, rename, color and delete.

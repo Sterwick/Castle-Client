@@ -775,7 +775,6 @@
 						{ key: "layerDown", label: "Layer down", type: "keybind", def: 267 },
 						{ key: "singleLayer", label: "Single layer only", type: "checkbox", def: false },
 						{ key: "layerY", label: "Layer Y", type: "number", def: 64 },
-						{ key: "previewLimit", label: "Preview block limit", type: "number", def: 1024 },
 						{ key: "uploadFile", label: "Upload a schematic file", type: "button", action: "upload", buttonLabel: "Upload..." },
 						{ key: "placeHere", label: "Move the schematic to you", type: "button", action: "place", buttonLabel: "Place here" },
 						{ key: "unloadNow", label: "Unload the current schematic", type: "button", action: "unload", buttonLabel: "Unload" },
@@ -787,8 +786,6 @@
 						window.CastleClient.schematicSingleLayer = !!values.singleLayer;
 						var y = parseInt(values.layerY, 10);
 						window.CastleClient.schematicLayerY = isFinite(y) ? y : 64;
-						var limit = parseInt(values.previewLimit, 10);
-						window.CastleClient.schematicPreviewLimit = isFinite(limit) ? limit : 1024;
 					},
 					onToggle: function (on) { setModFlag("schematics", on); } },
 				{ id: "waypoints", name: "Waypoints", flag: "waypoints",

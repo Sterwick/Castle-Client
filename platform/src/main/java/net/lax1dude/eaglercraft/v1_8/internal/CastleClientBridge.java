@@ -174,10 +174,6 @@ public class CastleClientBridge {
 		return 64;
 	}
 
-	public static int getCastleSchematicPreviewLimit() {
-		return 1024;
-	}
-
 	public static String takeCastleWaypointAction() {
 		// No settings panel outside the browser client.
 		return null;

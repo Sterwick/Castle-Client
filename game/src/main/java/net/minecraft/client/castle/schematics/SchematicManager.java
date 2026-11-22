@@ -34,6 +34,7 @@ import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -1050,8 +1051,8 @@ public final class SchematicManager {
       if (!this.isRenderable()) {
          return;
       }
-      drawBuffered(this.ghostSolidInfo, RenderPipelines.SOLID_BLOCK, camera);
-      drawBuffered(this.ghostCutoutInfo, RenderPipelines.CUTOUT_BLOCK, camera);
+      drawBuffered(this.ghostSolidInfo, RenderTypes.solidMovingBlock(), camera);
+      drawBuffered(this.ghostCutoutInfo, RenderTypes.cutoutMovingBlock(), camera);
    }
 
    /** Drawn after translucent terrain. */
@@ -1059,59 +1060,28 @@ public final class SchematicManager {
       if (!this.isRenderable()) {
          return;
       }
-      drawBuffered(this.ghostTranslucentInfo, RenderPipelines.TRANSLUCENT_BLOCK, camera);
+      drawBuffered(this.ghostTranslucentInfo, RenderTypes.translucentMovingBlock(), camera);
    }
 
    private static void drawBuffered(
       final StagedVertexBuffer.@Nullable ExecuteInfo info,
-      final RenderPipeline pipeline,
+      final RenderType renderType,
       final Vec3 camera
    ) {
       if (info == null) {
          return;
       }
 
-      Minecraft minecraft = Minecraft.getInstance();
-      RenderTarget target = minecraft.gameRenderer.mainRenderTarget();
       Matrix4fStack stack = RenderSystem.getModelViewStack();
       stack.pushMatrix();
-      GpuBufferSlice transforms;
+      PreparedRenderType prepared;
       try {
          stack.translate((float)-camera.x, (float)-camera.y, (float)-camera.z);
-         transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
+         prepared = renderType.prepare();
       } finally {
          stack.popMatrix();
       }
-
-      TextureManager textureManager = minecraft.getTextureManager();
-      AbstractTexture blocks = textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS);
-      try (RenderPass pass = RenderSystem.getDevice()
-            .createCommandEncoder()
-            .createRenderPass(
-               () -> "Castle schematic ghosts",
-               target.getColorTextureView(),
-               Optional.empty(),
-               target.getDepthTextureView(),
-               OptionalDouble.empty()
-            )) {
-         pass.setPipeline(pipeline);
-         RenderSystem.bindDefaultUniforms(pass);
-         pass.setUniform("DynamicTransforms", transforms);
-         pass.setVertexBuffer(0, info.vertexBuffer().slice());
-         pass.setIndexBuffer(info.indexBuffer(), info.indexType());
-         pass.bindTexture(
-            "Sampler0",
-            blocks.getTextureView(),
-            RenderSystem.getSamplerCache()
-               .getSampler(AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.NEAREST, true)
-         );
-         pass.bindTexture(
-            "Sampler2",
-            minecraft.gameRenderer.lightmap(),
-            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
-         );
-         pass.drawIndexed(info.indexCount(), 1, info.firstIndex(), info.baseVertex(), 0);
-      }
+      prepared.drawFromBuffer(info);
    }
 
    /** Drawn after opaque terrain from one cached line buffer, with no per-ghost cap. */

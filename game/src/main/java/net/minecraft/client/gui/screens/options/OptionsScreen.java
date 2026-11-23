@@ -2,6 +2,7 @@ package net.minecraft.client.gui.screens.options;
 
 import java.util.Objects;
 import java.util.function.Supplier;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.Options;
@@ -35,6 +36,7 @@ public class OptionsScreen extends Screen implements HasGamemasterPermissionReac
    private static final Component RESOURCEPACK = Component.translatable("options.resourcepack");
    private static final Component ACCESSIBILITY = Component.translatable("options.accessibility");
    private static final Component PERFORMANCE_MODE = Component.translatable("options.performanceMode");
+   private static final Component SCREENSHOTS = Component.translatable("options.screenshots");
    private static final Component CREDITS_AND_ATTRIBUTION = Component.translatable("options.credits_and_attribution");
    private static final int COLUMNS = 2;
    private final HeaderAndFooterLayout layout = new HeaderAndFooterLayout(this, 61, 33);
@@ -93,9 +95,8 @@ public class OptionsScreen extends Screen implements HasGamemasterPermissionReac
       );
       helper.addChild(this.openScreenButton(ACCESSIBILITY, () -> new AccessibilityOptionsScreen(this, this.options)));
       helper.addChild(this.openScreenButton(CREDITS_AND_ATTRIBUTION, () -> new CreditsAndAttributionScreen(this)));
-      // Castle Client: sits in column 2 of the row above, directly under Accessibility Settings.
-      this.performanceButton = Button.builder(performanceModeLabel(this.options.castlePerformanceMode().get()), button -> this.togglePerformanceMode()).build();
-      helper.addChild(this.performanceButton);
+      // Castle Client: screenshot gallery replaces the old Performance Mode button.
+      helper.addChild(Button.builder(SCREENSHOTS, button -> CastleClientBridge.openScreenshotManager()).build());
       this.layout.addToContents(gridLayout);
       this.layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).width(200).build());
       this.layout.visitWidgets(x$0 -> this.addRenderableWidget(x$0));

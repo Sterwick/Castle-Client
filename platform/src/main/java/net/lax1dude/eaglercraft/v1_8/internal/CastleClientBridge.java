@@ -223,14 +223,6 @@ public class CastleClientBridge {
 		return false;
 	}
 
-	public static boolean isShadersEnabled() {
-		return false;
-	}
-
-	public static int getCastleShaderPreset() {
-		return 1;
-	}
-
 	public static boolean isCustomScoreboardEnabled() {
 		return false;
 	}
@@ -245,6 +237,18 @@ public class CastleClientBridge {
 
 	public static float getCastleScoreboardScale() {
 		return 1.0F;
+	}
+
+	public static boolean isClearChatEnabled() {
+		return false;
+	}
+
+	public static void storeCastleScreenshot(int width, int height, String rgba) {
+		// No browser gallery outside the browser client.
+	}
+
+	public static void openScreenshotManager() {
+		// No browser gallery outside the browser client.
 	}
 
 	public static void setCastleTyping(boolean typing) {

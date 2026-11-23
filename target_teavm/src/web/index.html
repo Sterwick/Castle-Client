@@ -341,6 +341,115 @@
 			text-align: center;
 		}
 
+		#castle-screenshots {
+			position: fixed;
+			inset: 0;
+			z-index: 2147483646;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background: rgba(0, 0, 0, .55);
+			font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+		}
+		#castle-screenshots[hidden] { display: none; }
+		#castle-screenshots-panel {
+			width: min(720px, calc(100vw - 24px));
+			height: min(82vh, 620px);
+			display: flex;
+			flex-direction: column;
+			background: #c6c6c6;
+			border: 2px solid #000;
+			box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555, 0 8px 32px rgba(0, 0, 0, .5);
+			color: #3f3f3f;
+		}
+		#castle-screenshots-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 10px 12px;
+			background: #8b8b8b;
+			border-bottom: 2px solid #373737;
+			color: #fff;
+			font-size: 18px;
+			font-weight: bold;
+			text-shadow: 2px 2px 0 #3f3f3f;
+		}
+		#castle-screenshots-close {
+			width: 30px;
+			height: 30px;
+			border: 2px solid;
+			border-color: #fff #555 #555 #fff;
+			background: #c6c6c6;
+			color: #3f3f3f;
+			font: bold 18px/1 "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		#castle-screenshots-body {
+			flex: 1 1 auto;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			padding: 12px;
+			overflow-y: auto;
+		}
+		.castle-shot-row {
+			display: flex;
+			gap: 12px;
+			align-items: center;
+			padding: 10px;
+			background: #b0b0b0;
+			border: 2px solid;
+			border-color: #8b8b8b #fff #fff #8b8b8b;
+		}
+		.castle-shot-thumb {
+			flex: 0 0 auto;
+			width: 160px;
+			height: 90px;
+			object-fit: cover;
+			image-rendering: pixelated;
+			border: 2px solid #555;
+			background: #000;
+		}
+		.castle-shot-info {
+			flex: 1 1 auto;
+			min-width: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.castle-shot-name {
+			width: 100%;
+			box-sizing: border-box;
+			padding: 6px 8px;
+			border: 2px solid #555;
+			background: #e8e8e8;
+			color: #222;
+			font: 13px "Trebuchet MS", "Segoe UI", sans-serif;
+		}
+		.castle-shot-meta { font-size: 11px; color: #555; }
+		.castle-shot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+		.castle-shot-button {
+			padding: 7px 10px;
+			border: 2px solid;
+			border-color: #fff #555 #555 #fff;
+			background: #c6c6c6;
+			color: #3f3f3f;
+			font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		.castle-shot-button:hover { background: #d4d4d4; }
+		.castle-shot-button:active { border-color: #555 #fff #fff #555; }
+		.castle-shot-delete {
+			background: #c66;
+			border-color: #faa #733 #733 #faa;
+			color: #300;
+		}
+		.castle-shot-empty {
+			padding: 48px 18px;
+			text-align: center;
+			color: #555;
+			font-size: 14px;
+		}
 		.castle-mod-empty {
 			min-height: 104px;
 			border: 2px dashed #3b3b3b;
@@ -369,6 +478,7 @@
 			var settingsView = null, settingsTitle = null, settingsBody = null, settingsMod = null;
 			var sidebar = null;
 			var category = "all";
+			var screenshotsRoot = null, screenshotsBody = null, screenshotsOpen = false, screenshotDbPromise = null;
 			var query = "";
 			var swallowRightShift = false;
 			var capturingKey = null;
@@ -753,7 +863,7 @@
 			var EMPTY_SLOTS = 10;
 
 			var BUILTIN_MODS = [
-				{ id: "fullbright", name: "Fullbright", flag: "fullbright", category: "fps",
+				{ id: "fullbright", name: "Fullbright", flag: "fullbright", category: "gui",
 					description: "Maxes out the lightmap past the vanilla gamma limit.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("fullbright", on); } },
@@ -777,11 +887,11 @@
 					description: "Shows your armor and durability next to the hotbar, like uku's Armor HUD.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("armorHud", on); } },
-				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools", category: "gui",
+				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools", category: "combat",
 					description: "Shrinks the item in your first-person hand so it covers less of the screen.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("smallerTools", on); } },
-				{ id: "no-hurt-cam", name: "No Hurt Cam", flag: "noHurtCam", category: "movement",
+				{ id: "no-hurt-cam", name: "No Hurt Cam", flag: "noHurtCam", category: "combat",
 					description: "Stops the camera shake when you take damage.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("noHurtCam", on); } },
@@ -827,7 +937,7 @@
 					settings: [{ key: "color", label: "Outline colour", type: "color", def: "#ffffff" }],
 					onSettings: function (values) { setModColor("blockOutlineColor", values.color); },
 					onToggle: function (on) { setModFlag("blockOutline", on); } },
-				{ id: "low-fire", name: "Low Fire", flag: "lowFire", category: "gui",
+				{ id: "low-fire", name: "Low Fire", flag: "lowFire", category: "combat",
 					description: "Lowers the first-person fire overlay so it covers less of the screen while you burn.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("lowFire", on); } },
@@ -888,7 +998,7 @@
 					description: "Starts sprinting automatically whenever you move forward.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("autoSprint", on); } },
-				{ id: "freelook", name: "Freelook", flag: "freelook", category: "movement",
+				{ id: "freelook", name: "Freelook", flag: "freelook", category: "misc",
 					description: "Hold or toggle a key to look around without turning. Right-click for the key, mode, camera and invert settings.",
 					enabled: true,
 					settings: [
@@ -906,16 +1016,10 @@
 						window.CastleClient.freelookInvert = !!values.invert;
 					},
 					onToggle: function (on) { setModFlag("freelook", on); } },
-				{ id: "shaders", name: "Shaders", flag: "shaders", category: "world",
-					description: "A configurable post-process colour grade. Right-click to pick Subtle, Standard or Strong.",
+				{ id: "clear-chat", name: "Clear Chat", flag: "clearChat", category: "gui",
+					description: "Removes the dark box behind chat, like Incari's Clear Chat.",
 					enabled: false,
-					settings: [{ key: "look", label: "Look", type: "select", def: "standard",
-						options: [["subtle", "Subtle"], ["standard", "Standard"], ["strong", "Strong"]] }],
-					onSettings: function (values) {
-						if (!window.CastleClient) window.CastleClient = {};
-						window.CastleClient.shaderPreset = values.look === "subtle" ? 0 : (values.look === "strong" ? 2 : 1);
-					},
-					onToggle: function (on) { setModFlag("shaders", on); } },
+					onToggle: function (on) { setModFlag("clearChat", on); } },
 				{ id: "custom-scoreboard", name: "Custom Scoreboard", flag: "customScoreboard", category: "gui",
 					description: "Moves and scales the server scoreboard. Right-click for horizontal and vertical offsets and scale.",
 					enabled: false,
@@ -987,6 +1091,179 @@
 						list.appendChild(empty);
 					}
 				}
+			}
+
+			function screenshotDb() {
+				if (screenshotDbPromise) return screenshotDbPromise;
+				screenshotDbPromise = new Promise(function (resolve, reject) {
+					if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB unavailable")); return; }
+					var request = indexedDB.open("castle-client-screenshots", 1);
+					request.onupgradeneeded = function () {
+						var db = request.result;
+						if (!db.objectStoreNames.contains("shots")) {
+							db.createObjectStore("shots", { keyPath: "id", autoIncrement: true });
+						}
+					};
+					request.onsuccess = function () { resolve(request.result); };
+					request.onerror = function () { reject(request.error); };
+				});
+				return screenshotDbPromise;
+			}
+
+			function loadShotRecords() {
+				return screenshotDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("shots", "readonly");
+						var request = tx.objectStore("shots").getAll();
+						request.onsuccess = function () { resolve(request.result || []); };
+						request.onerror = function () { reject(request.error); };
+					});
+				});
+			}
+
+			function saveShot(record) {
+				return screenshotDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("shots", "readwrite");
+						tx.objectStore("shots").put(record);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+
+			function deleteShot(id) {
+				return screenshotDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("shots", "readwrite");
+						tx.objectStore("shots").delete(id);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+
+			function storeScreenshot(width, height, rgbaBase64) {
+				try {
+					var binary = atob(rgbaBase64);
+					var bytes = new Uint8Array(binary.length);
+					for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+					var canvas = document.createElement("canvas");
+					canvas.width = width;
+					canvas.height = height;
+					var context = canvas.getContext("2d");
+					var imageData = context.createImageData(width, height);
+					imageData.data.set(bytes);
+					context.putImageData(imageData, 0, 0);
+					var record = {
+						name: "Screenshot " + new Date().toLocaleString(),
+						png: canvas.toDataURL("image/png"),
+						created: Date.now()
+					};
+					saveShot(record).then(function () {
+						if (screenshotsOpen) renderScreenshots();
+					}).catch(function (error) {
+						console.error("[CastleClient] could not store screenshot", error);
+					});
+				} catch (error) {
+					console.error("[CastleClient] could not encode screenshot", error);
+				}
+			}
+
+			function openScreenshots() {
+				if (!screenshotsRoot) return;
+				if (isOpen()) close();
+				screenshotsOpen = true;
+				screenshotsRoot.hidden = false;
+				screenshotsRoot.setAttribute("aria-hidden", "false");
+				try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+				renderScreenshots();
+			}
+
+			function closeScreenshots() {
+				if (!screenshotsRoot) return;
+				screenshotsOpen = false;
+				screenshotsRoot.hidden = true;
+				screenshotsRoot.setAttribute("aria-hidden", "true");
+			}
+
+			function renderScreenshots() {
+				if (!screenshotsBody) return;
+				screenshotsBody.innerHTML = '<div class="castle-shot-empty">Loading screenshots...</div>';
+				loadShotRecords().then(function (records) {
+					records.sort(function (a, b) { return (b.created || 0) - (a.created || 0); });
+					screenshotsBody.innerHTML = "";
+					if (!records.length) {
+						screenshotsBody.innerHTML = '<div class="castle-shot-empty">No screenshots yet.<br>Press F2 in game to take one.</div>';
+						return;
+					}
+					records.forEach(function (record) {
+						var row = document.createElement("div");
+						row.className = "castle-shot-row";
+
+						var image = document.createElement("img");
+						image.className = "castle-shot-thumb";
+						image.src = record.png;
+						image.alt = record.name || "Screenshot";
+
+						var info = document.createElement("div");
+						info.className = "castle-shot-info";
+
+						var name = document.createElement("input");
+						name.className = "castle-shot-name";
+						name.type = "text";
+						name.value = record.name || "Screenshot";
+						name.setAttribute("aria-label", "Screenshot name");
+						name.addEventListener("change", function () {
+							record.name = name.value.trim() || "Screenshot";
+							saveShot(record).catch(function (error) {
+								console.error("[CastleClient] could not rename screenshot", error);
+							});
+						});
+
+						var meta = document.createElement("div");
+						meta.className = "castle-shot-meta";
+						meta.textContent = record.created ? new Date(record.created).toLocaleString() : "";
+
+						var actions = document.createElement("div");
+						actions.className = "castle-shot-actions";
+
+						var download = document.createElement("button");
+						download.type = "button";
+						download.className = "castle-shot-button";
+						download.textContent = "Download";
+						download.addEventListener("click", function () {
+							var link = document.createElement("a");
+							link.href = record.png;
+							link.download = (record.name || "screenshot").replace(/[\\/:*?"<>|]+/g, "_") + ".png";
+							document.body.appendChild(link);
+							link.click();
+							link.remove();
+						});
+
+						var remove = document.createElement("button");
+						remove.type = "button";
+						remove.className = "castle-shot-button castle-shot-delete";
+						remove.textContent = "Delete";
+						remove.addEventListener("click", function () {
+							deleteShot(record.id).then(renderScreenshots).catch(function (error) {
+								console.error("[CastleClient] could not delete screenshot", error);
+							});
+						});
+
+						actions.appendChild(download);
+						actions.appendChild(remove);
+						info.appendChild(name);
+						info.appendChild(meta);
+						info.appendChild(actions);
+						row.appendChild(image);
+						row.appendChild(info);
+						screenshotsBody.appendChild(row);
+					});
+				}).catch(function (error) {
+					screenshotsBody.innerHTML = '<div class="castle-shot-empty">Screenshots are unavailable in this browser.</div>';
+					console.error("[CastleClient] could not load screenshots", error);
+				});
 			}
 
 			function renderSidebar() {
@@ -1176,8 +1453,8 @@
 			window.CastleClient.clearWeather = state["clear-weather"] === undefined ? false : !!state["clear-weather"];
 			window.CastleClient.autoSprint = state["auto-sprint"] === undefined ? false : !!state["auto-sprint"];
 			window.CastleClient.freelook = state.freelook === undefined ? true : !!state.freelook;
-			window.CastleClient.shaders = state.shaders === undefined ? false : !!state.shaders;
 			window.CastleClient.customScoreboard = state["custom-scoreboard"] === undefined ? false : !!state["custom-scoreboard"];
+			window.CastleClient.clearChat = state["clear-chat"] === undefined ? false : !!state["clear-chat"];
 			// Per-mod settings (currently the block outline colour) must be
 			// pushed before the game boots, not only when their panel is opened.
 			BUILTIN_MODS.forEach(function (mod) {
@@ -1188,6 +1465,8 @@
 			window.CastleClient.schematics = state.schematics === undefined ? false : !!state.schematics;
 			window.CastleClient.waypoints = state.waypoints === undefined ? true : !!state.waypoints;
 			window.CastleClient.adjustSchematicLayerY = adjustSchematicLayerY;
+			window.CastleClient.storeScreenshot = storeScreenshot;
+			window.CastleClient.openScreenshots = openScreenshots;
 			window.CastleClient.mods = {
 				register: function (mod) {
 					if (!mod || !mod.id) return null;
@@ -1231,6 +1510,13 @@
 				settingsView = document.getElementById("castle-mod-settings");
 				settingsTitle = document.getElementById("castle-mod-settings-title");
 				settingsBody = document.getElementById("castle-mod-settings-body");
+				screenshotsRoot = document.getElementById("castle-screenshots");
+				screenshotsBody = document.getElementById("castle-screenshots-body");
+				var screenshotsClose = document.getElementById("castle-screenshots-close");
+				if (screenshotsClose) screenshotsClose.addEventListener("click", function (ev) { ev.preventDefault(); closeScreenshots(); });
+				if (screenshotsRoot) screenshotsRoot.addEventListener("pointerdown", function (ev) {
+					if (ev.target === screenshotsRoot) closeScreenshots();
+				});
 				var back = document.getElementById("castle-mod-back");
 				if (back) back.addEventListener("click", function (ev) { ev.preventDefault(); closeSettings(); });
 				// Built-in mods come first; anything registered through
@@ -1265,6 +1551,16 @@
 
 			// Capture phase: the game must never see the menu key.
 			window.addEventListener("keydown", function (ev) {
+				if (screenshotsOpen) {
+					if (ev.key === "Escape" || ev.code === "Escape" || ev.keyCode === 27) {
+						ev.preventDefault();
+						ev.stopImmediatePropagation();
+						closeScreenshots();
+						return;
+					}
+					ev.stopImmediatePropagation();
+					return;
+				}
 				if (capturingKey) {
 					ev.preventDefault();
 					ev.stopImmediatePropagation();
@@ -1328,6 +1624,10 @@
 				}
 			}, true);
 			window.addEventListener("keyup", function (ev) {
+				if (screenshotsOpen) {
+					ev.stopImmediatePropagation();
+					return;
+				}
 				if (isOpen() && panel && ev.target && panel.contains(ev.target)
 					&& (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA" || ev.target.tagName === "SELECT")) {
 					ev.stopImmediatePropagation();
@@ -1582,5 +1882,14 @@
 				</div>
 			</div>
 		</div>
-	</body>
+		<div id="castle-screenshots" role="dialog" aria-modal="true" aria-label="Screenshots" aria-hidden="true" hidden>
+		<div id="castle-screenshots-panel">
+			<div id="castle-screenshots-head">
+				<span>Screenshots</span>
+				<button id="castle-screenshots-close" type="button" aria-label="Close screenshots">&times;</button>
+			</div>
+			<div id="castle-screenshots-body"></div>
+		</div>
+	</div>
+</body>
 </html>

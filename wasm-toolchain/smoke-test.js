@@ -209,7 +209,7 @@ function menuState(cdp) {
       clearWeather: !!document.querySelector('.castle-mod-row[data-mod-id="clear-weather"]'),
       autoSprint: !!document.querySelector('.castle-mod-row[data-mod-id="auto-sprint"]'),
       freelook: !!document.querySelector('.castle-mod-row[data-mod-id="freelook"]'),
-      shaders: !!document.querySelector('.castle-mod-row[data-mod-id="shaders"]'),
+      clearChat: !!document.querySelector('.castle-mod-row[data-mod-id="clear-chat"]'),
       customScoreboard: !!document.querySelector('.castle-mod-row[data-mod-id="custom-scoreboard"]'),
       navItems: document.querySelectorAll(".castle-nav-item").length,
       navSelected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
@@ -316,8 +316,8 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 30 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.shaders && menu.customScoreboard,
-    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips, schematics: menu.schematics, waypoints: menu.waypoints }));
+    menu.rows === 30 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.clearChat && menu.customScoreboard,
+    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, freelook: menu.freelook, clearChat: menu.clearChat, customScoreboard: menu.customScoreboard }));
   check("category sidebar has seven sections with All selected",
     menu.navItems === 7 && menu.navSelected === "All", JSON.stringify({ navItems: menu.navItems, navSelected: menu.navSelected }));
   check("empty placeholder boxes fill the grid", menu.placeholders >= 8,
@@ -351,28 +351,47 @@ async function main() {
 
   const categoryFilter = await evaluate(cdp, `(() => {
     const buttons = Array.from(document.querySelectorAll(".castle-nav-item"));
-    const combat = buttons.find(function (b) { return b.textContent === "Combat"; });
-    if (!combat) return { error: "missing combat" };
-    combat.click();
-    const ids = Array.from(document.querySelectorAll(".castle-mod-row")).map(function (r) { return r.getAttribute("data-mod-id"); });
-    const selected = (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "";
-    const all = Array.from(document.querySelectorAll(".castle-nav-item")).find(function (b) { return b.textContent === "All"; });
+    const pick = function (name) {
+      const button = buttons.find(function (b) { return b.textContent === name; });
+      if (!button) return null;
+      button.click();
+      return {
+        selected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
+        ids: Array.from(document.querySelectorAll(".castle-mod-row")).map(function (r) { return r.getAttribute("data-mod-id"); })
+      };
+    };
+    const combat = pick("Combat");
+    const misc = pick("Misc");
+    const gui = pick("Gui");
+    const all = buttons.find(function (b) { return b.textContent === "All"; });
     if (all) all.click();
     return {
-      ids: ids,
-      selected: selected,
+      combat: combat, misc: misc, gui: gui,
       restored: document.querySelectorAll(".castle-mod-row").length,
       selectedAfterAll: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || ""
     };
   })()`);
+  const inCategory = (category, id) => !!category && category.ids.indexOf(id) !== -1;
   check("Combat category filters the mod list",
-    categoryFilter.selected === "Combat"
-      && categoryFilter.ids.indexOf("fast-crystals") !== -1
-      && categoryFilter.ids.indexOf("hitbox") !== -1
-      && categoryFilter.ids.indexOf("fullbright") === -1
+    categoryFilter.combat && categoryFilter.combat.selected === "Combat"
+      && inCategory(categoryFilter.combat, "fast-crystals")
+      && inCategory(categoryFilter.combat, "hitbox")
+      && inCategory(categoryFilter.combat, "no-hurt-cam")
+      && inCategory(categoryFilter.combat, "smaller-tools")
+      && inCategory(categoryFilter.combat, "low-fire")
+      && !inCategory(categoryFilter.combat, "fullbright")
+      && !inCategory(categoryFilter.combat, "freelook")
       && categoryFilter.restored === 30
       && categoryFilter.selectedAfterAll === "All",
     JSON.stringify(categoryFilter));
+  check("Freelook is in Misc, Fullbright and Clear Chat are in Gui",
+    inCategory(categoryFilter.misc, "freelook")
+      && !inCategory(categoryFilter.misc, "no-hurt-cam")
+      && inCategory(categoryFilter.gui, "fullbright")
+      && inCategory(categoryFilter.gui, "clear-chat")
+      && !inCategory(categoryFilter.gui, "smaller-tools")
+      && !inCategory(categoryFilter.gui, "low-fire"),
+    JSON.stringify({ misc: categoryFilter.misc, gui: categoryFilter.gui }));
 
   const fullbright = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="fullbright"]');
@@ -455,7 +474,7 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
 
   const newModToggles = await evaluate(cdp, `(() => {
-    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", shaders: "shaders", "custom-scoreboard": "customScoreboard" };
+    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", "clear-chat": "clearChat", "custom-scoreboard": "customScoreboard" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -470,7 +489,7 @@ async function main() {
     });
     return out;
   })()`);
-  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "shaders", "custom-scoreboard"].forEach(function (id) {
+  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "clear-chat", "custom-scoreboard"].forEach(function (id) {
     check(id + " flips its flag", newModToggles[id].on === true && newModToggles[id].off === true,
       JSON.stringify(newModToggles[id]));
     check(id + " state persists", newModToggles[id].stored === false, JSON.stringify(newModToggles[id]));
@@ -638,58 +657,89 @@ async function main() {
   // reopen anything.
   await key(cdp, "keyUp", "Shift", "ShiftRight", 16, 2);
 
-  // ---- Options screen: Performance Mode button ----
-  const storageSnapshot = () => evaluate(cdp, "JSON.stringify(localStorage)");
-
+  // ---- Options screen: screenshot gallery (replaces Performance Mode) ----
   await guiClick(layout.titleOptions.x, layout.titleOptions.y);
   await new Promise((r) => setTimeout(r, 700));
   const optionsShot = await screenshot(cdp, "options");
-  const storageBefore = await storageSnapshot();
 
-  // Row 5, column 2 of the options grid (directly under Accessibility).
+  // Row 5, column 2 of the options grid (directly under Accessibility); this is
+  // the same slot the old Performance Mode button used.
   const contentY = Math.min(91, layout.h - 33 - 5 * 24);
-  const perf = { x: layout.w / 2 + 79, y: contentY + 4 * 24 + 10 };
-  await guiClick(perf.x, perf.y);
-  await new Promise((r) => setTimeout(r, 2600));
-  const perfShot = await screenshot(cdp, "performance-mode");
-  const storageAfter = await storageSnapshot();
-  check("Performance Mode saves options", storageAfter !== storageBefore);
+  const shotsButton = { x: layout.w / 2 + 79, y: contentY + 4 * 24 + 10 };
+  await guiClick(shotsButton.x, shotsButton.y);
+  await new Promise((r) => setTimeout(r, 900));
 
-  // The browser persists options as base64(gzip(options.txt)) in localStorage.
-  const readOptions = () => evaluate(cdp, `(async () => {
-    for (const key of Object.keys(localStorage)) {
-      if (!/\\.g$/.test(key)) continue;
-      try {
-        const bytes = Uint8Array.from(atob(localStorage.getItem(key)), (c) => c.charCodeAt(0));
-        const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-        if (text.includes("renderDistance:")) return text;
-      } catch (error) { /* not the options blob */ }
-    }
-    return null;
+  const galleryOpen = await evaluate(cdp, `(() => {
+    const root = document.getElementById("castle-screenshots");
+    return {
+      present: !!root,
+      visible: !!root && !root.hidden,
+      aria: root && root.getAttribute("aria-hidden"),
+      panel: !!document.getElementById("castle-screenshots-panel"),
+      api: !!(window.CastleClient && window.CastleClient.storeScreenshot
+        && window.CastleClient.openScreenshots)
+    };
   })()`);
+  check("Screenshots button opens the gallery",
+    galleryOpen.present && galleryOpen.visible && galleryOpen.aria === "false" && galleryOpen.panel,
+    JSON.stringify(galleryOpen));
+  check("screenshot gallery API is exposed", galleryOpen.api, JSON.stringify(galleryOpen));
+  const galleryShot = await screenshot(cdp, "screenshots");
 
-  const optionsText = await readOptions();
-  const perfValues = (optionsText || "").split("\n")
-    .filter((line) => /^(renderDistance|simulationDistance|maxFps|mipmapLevels|particles|renderClouds|maxAnisotropyBit|textureFiltering|entityShadows|ao|biomeBlendRadius|cutoutLeaves|entityDistanceScaling|castlePerformanceMode):/.test(line))
-    .join(", ");
-  check("Performance Mode applies low settings",
-    !!optionsText && /renderDistance:2/.test(perfValues) && /simulationDistance:2/.test(perfValues)
-      && /maxFps:60/.test(perfValues) && /renderClouds:"false"/.test(perfValues)
-      && /mipmapLevels:0/.test(perfValues) && /castlePerformanceMode:true/.test(perfValues),
-    perfValues || "options blob not found");
+  const galleryRoundTrip = await evaluate(cdp, `(async () => {
+    const body = document.getElementById("castle-screenshots-body");
+    const rgba = btoa(String.fromCharCode.apply(null, new Uint8Array(4 * 4 * 4).fill(255)));
+    window.CastleClient.storeScreenshot(4, 4, rgba);
+    for (let i = 0; i < 60 && body.querySelectorAll(".castle-shot-row").length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const row = body.querySelector(".castle-shot-row");
+    const input = row && row.querySelector(".castle-shot-name");
+    const buttons = row ? row.querySelectorAll(".castle-shot-button") : [];
+    const before = body.querySelectorAll(".castle-shot-row").length;
+    if (input) {
+      input.value = "Smoke shot";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    const renamePersisted = await new Promise((resolve) => {
+      const request = indexedDB.open("castle-client-screenshots", 1);
+      request.onsuccess = function () {
+        const db = request.result;
+        const all = db.transaction("shots", "readonly").objectStore("shots").getAll();
+        all.onsuccess = function () {
+          resolve((all.result || []).some(function (record) { return record.name === "Smoke shot"; }));
+        };
+        all.onerror = function () { resolve(false); };
+      };
+      request.onerror = function () { resolve(false); };
+    });
+    const remove = row && row.querySelector(".castle-shot-delete");
+    if (remove) remove.click();
+    await new Promise((r) => setTimeout(r, 400));
+    return {
+      rows: before,
+      input: !!input,
+      buttons: buttons.length,
+      renamePersisted: renamePersisted,
+      rowsAfterDelete: body.querySelectorAll(".castle-shot-row").length
+    };
+  })()`);
+  check("gallery stores, renames and deletes a screenshot",
+    galleryRoundTrip.rows >= 1 && galleryRoundTrip.input && galleryRoundTrip.buttons >= 2
+      && galleryRoundTrip.renamePersisted === true
+      && galleryRoundTrip.rowsAfterDelete === galleryRoundTrip.rows - 1,
+    JSON.stringify(galleryRoundTrip));
 
-  // Clicking again must put the previous settings back (captured when it was
-  // switched on) and clear the persisted toggle flag.
-  await guiClick(perf.x, perf.y);
-  await new Promise((r) => setTimeout(r, 1200));
-  const restoredText = await readOptions();
-  const restoredValues = (restoredText || "").split("\n")
-    .filter((line) => /^(renderDistance|simulationDistance|maxFps|mipmapLevels|castlePerformanceMode):/.test(line))
-    .join(", ");
-  check("Performance Mode toggles back off",
-    !!restoredText && /renderDistance:4/.test(restoredValues) && /maxFps:120/.test(restoredValues)
-      && /mipmapLevels:2/.test(restoredValues) && /castlePerformanceMode:false/.test(restoredValues),
-    restoredValues || "options blob not found");
+  await key(cdp, "keyDown", "Escape", "Escape", 27);
+  await key(cdp, "keyUp", "Escape", "Escape", 27);
+  await new Promise((r) => setTimeout(r, 400));
+  const galleryClosed = await evaluate(cdp, `(() => {
+    const root = document.getElementById("castle-screenshots");
+    return { visible: !!root && !root.hidden };
+  })()`);
+  check("Escape closes the screenshot gallery", galleryClosed.visible === false,
+    JSON.stringify(galleryClosed));
 
   // ---- Multiplayer list: CastleSMP must already be there ----
   // Click Done rather than Escape: synthetic Escape is not always delivered to
@@ -715,7 +765,7 @@ async function main() {
 
   fs.writeFileSync(`${OUT}/report.json`, JSON.stringify({ state, checks: CHECKS, toggle, errors }, null, 2));
   const failed = CHECKS.filter((c) => !c.ok);
-  console.log(`[smoke] screenshots: ${titleShot} , ${menuShot} , ${optionsShot} , ${perfShot} , ${multiplayerShot}`);
+  console.log(`[smoke] screenshots: ${titleShot} , ${menuShot} , ${optionsShot} , ${galleryShot} , ${multiplayerShot}`);
   console.log(`[smoke] RESULT: ${CHECKS.length - failed.length}/${CHECKS.length} passed`);
   ws.close();
   chrome.kill("SIGKILL");

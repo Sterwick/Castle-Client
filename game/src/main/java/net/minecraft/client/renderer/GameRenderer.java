@@ -90,9 +90,6 @@ import org.slf4j.Logger;
 public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
    private static final Identifier BLUR_POST_CHAIN_ID = Identifier.withDefaultNamespace("blur");
    private static final Identifier EAGLER_OPTIMIZED_POST_CHAIN_ID = Identifier.fromNamespaceAndPath("eagler", "eagler_optimized");
-   private static final Identifier CASTLE_SHADERS_ID = Identifier.fromNamespaceAndPath("castle", "shaders");
-   private static final Identifier CASTLE_SHADERS_SOFT_ID = Identifier.fromNamespaceAndPath("castle", "shaders_soft");
-   private static final Identifier CASTLE_SHADERS_STRONG_ID = Identifier.fromNamespaceAndPath("castle", "shaders_strong");
    private static final SystemToast.SystemToastId EAGLER_SHADER_FAILURE_TOAST = new SystemToast.SystemToastId();
    public static final int MAX_BLUR_RADIUS = 10;
    private static final Logger LOGGER = LogUtils.getLogger();
@@ -135,8 +132,6 @@ public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
    private final ProjectionMatrixBuffer hud3dProjectionMatrixBuffer = new ProjectionMatrixBuffer("3d hud");
    private boolean eaglerOptimizedShaderFailed;
    private boolean eaglerOptimizedShaderRequestedLastFrame;
-   private boolean castleShaderFailed;
-   private int castleShaderPreset = -1;
 
    public GameRenderer(final Minecraft minecraft, final ItemInHandRenderer itemInHandRenderer, final ModelManager modelManager) {
       this.minecraft = minecraft;
@@ -247,32 +242,6 @@ public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
    public boolean isEaglerOptimizedShaderSupported() {
       String backendName = RenderSystem.getDevice().getDeviceInfo().backendName();
       return ("WebGL2".equals(backendName) || "OpenGL".equals(backendName)) && this.mainRenderTarget.getDepthTextureView() != null;
-   }
-
-   private void processCastleShaders() {
-      if (this.castleShaderFailed) {
-         return;
-      }
-      int preset = CastleClientBridge.getCastleShaderPreset();
-      if (preset != this.castleShaderPreset) {
-         this.castleShaderPreset = preset;
-         this.castleShaderFailed = false;
-      }
-      Identifier chainId = preset <= 0
-         ? CASTLE_SHADERS_SOFT_ID
-         : (preset >= 2 ? CASTLE_SHADERS_STRONG_ID : CASTLE_SHADERS_ID);
-      try {
-         PostChain chain = this.minecraft.getShaderManager().getOptionalPostChain(chainId, LevelTargetBundle.MAIN_TARGETS);
-         if (chain == null) {
-            this.castleShaderFailed = true;
-            LOGGER.error("Disabling Castle Shaders: post chain did not compile or link");
-         } else {
-            chain.process(this.mainRenderTarget, this.resourcePool);
-         }
-      } catch (RuntimeException exception) {
-         this.castleShaderFailed = true;
-         LOGGER.error("Disabling Castle Shaders: post chain failed while rendering", exception);
-      }
    }
 
    private void processEaglerOptimizedShader() {
@@ -702,13 +671,6 @@ public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
       } else {
          this.eaglerOptimizedShaderFailed = false;
          this.eaglerOptimizedShaderRequestedLastFrame = false;
-      }
-      if (CastleClientBridge.isShadersEnabled()) {
-         profiler.popPush("castleShaders");
-         this.processCastleShaders();
-      } else {
-         this.castleShaderFailed = false;
-         this.castleShaderPreset = -1;
       }
       profiler.popPush("hand");
       boolean isSleeping = cameraState.entityRenderState.isSleeping;

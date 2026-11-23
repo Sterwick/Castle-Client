@@ -339,16 +339,6 @@ public class CastleClientBridge {
 			+ " && window.CastleClient.freelookInvert);")
 	public static native boolean isCastleFreelookInvert();
 
-	/** True while the Shaders mod is enabled. */
-	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
-			+ " && window.CastleClient.shaders);")
-	public static native boolean isShadersEnabled();
-
-	/** 0 = subtle, 1 = standard, 2 = strong. */
-	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 1;"
-			+ " var v = window.CastleClient.shaderPreset; return (typeof v === \"number\") ? (v | 0) : 1;")
-	public static native int getCastleShaderPreset();
-
 	/** True while the Custom Scoreboard mod is enabled. */
 	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
 			+ " && window.CastleClient.customScoreboard);")
@@ -365,6 +355,23 @@ public class CastleClientBridge {
 	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 1.0;"
 			+ " var v = window.CastleClient.scoreboardScale; return (typeof v === \"number\" && v > 0) ? v : 1.0;")
 	public static native float getCastleScoreboardScale();
+
+	/** True while the Clear Chat mod is enabled. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.clearChat);")
+	public static native boolean isClearChatEnabled();
+
+	/** Stores one captured screenshot in the browser gallery. */
+	@JSBody(params = { "width", "height", "rgba" }, script = "if (typeof window !== \"undefined\""
+			+ " && window.CastleClient && window.CastleClient.storeScreenshot) {"
+			+ " window.CastleClient.storeScreenshot(width | 0, height | 0, String(rgba)); }")
+	public static native void storeCastleScreenshot(int width, int height, String rgba);
+
+	/** Opens the browser's Castle screenshot gallery. */
+	@JSBody(params = {}, script = "if (typeof window !== \"undefined\""
+			+ " && window.CastleClient && window.CastleClient.openScreenshots) {"
+			+ " window.CastleClient.openScreenshots(); }")
+	public static native void openScreenshotManager();
 
 	/**
 	 * Tells the web shell whether an in-game text field (chat, sign, book, search

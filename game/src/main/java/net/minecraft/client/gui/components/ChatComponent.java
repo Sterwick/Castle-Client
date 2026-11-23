@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Optionull;
 import net.minecraft.client.CommandHistory;
@@ -148,7 +149,9 @@ public class ChatComponent {
          int maxWidth = Mth.ceil(this.getWidth() / scale);
          final int chatBottom = Mth.floor((screenHeight - 40) / scale);
          final float textOpacity = this.minecraft.options.chatOpacity().get().floatValue() * 0.9F + 0.1F;
-         float backgroundOpacity = this.minecraft.options.textBackgroundOpacity().get().floatValue();
+         float backgroundOpacity = CastleClientBridge.isClearChatEnabled()
+            ? 0.0F
+            : this.minecraft.options.textBackgroundOpacity().get().floatValue();
          final int messageHeight = 9;
          int messageBottomToMessageTop = 8;
          double chatLineSpacing = this.minecraft.options.chatLineSpacing().get();

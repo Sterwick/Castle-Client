@@ -147,16 +147,15 @@ overlay (Right Shift, Escape, outside click, centering, search bar, two-column
 grid, Fullbright + Totem Counter + Keystrokes + AppleSkin + Minimap +
 Armor HUD + Smaller Tools with empty placeholders, each
 mod flag including Crystal Optimizer, Anchor Optimizer, Block Outline, Low Fire,
-Shulker Tooltips, Schematics and Waypoints, No Fog, Hitbox, Password Hider, Clear Weather and Auto Sprint, the category sidebar, the Block Outline
+Shulker Tooltips, Schematics and Waypoints, No Fog, Hitbox, Password Hider, Clear Weather and Auto Sprint, the category sidebar (including the moved Combat/Misc/Gui mods), the Block Outline
 right-click colour panel, the Schematics upload/layer panel and the
 Waypoints key/rename/colour/delete panel, the On/Off toggle,
 and that Right Shift stays inert while the game reports a focused text field), then
-opens Options,
-toggles Performance Mode on and off and asserts both the low settings and the
-restored ones in storage. It ends on the multiplayer screen so the
-top-of-list CastleSMP row is visible. Screenshots plus `report.json` land in
-`/tmp/castle-smoke` (`title`, `mod-menu`, `options`, `performance-mode`,
-`multiplayer`). It takes a couple of minutes because it waits for the Wasm
+opens Options and the **Screenshots...** gallery, stores a test capture, checks
+that it can be renamed and deleted, and closes the gallery with Escape. It ends on
+the multiplayer screen so the top-of-list CastleSMP row is visible. Screenshots
+plus `report.json` land in `/tmp/castle-smoke` (`title`, `mod-menu`, `options`,
+`screenshots`, `multiplayer`). It takes a couple of minutes because it waits for the Wasm
 client to paint.
 
 ## B. Single HTML

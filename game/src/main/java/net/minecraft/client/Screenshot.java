@@ -8,7 +8,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.logging.LogUtils;
 import java.io.File;
+import java.util.Base64;
 import java.util.function.Consumer;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.ClickEvent;
@@ -32,6 +34,10 @@ public class Screenshot {
       } else if (net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isActive()) {
          takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), image -> {
             try (image) {
+               CastleClientBridge.storeCastleScreenshot(
+                  image.getWidth(), image.getHeight(),
+                  Base64.getEncoder().encodeToString(image.getPixelsRGBABytes())
+               );
                String name = net.lax1dude.eaglercraft.v1_8.internal.PlatformApplication.saveScreenshot(
                   image.getWidth(), image.getHeight(), image.getPixelsRGBABytes()
                );

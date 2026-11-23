@@ -1390,6 +1390,16 @@ public class Hud {
    }
 
    private void displayScoreboardSidebar(final GuiGraphicsExtractor graphics, final Objective objective) {
+      boolean castleCustom = CastleClientBridge.isCustomScoreboardEnabled();
+      if (castleCustom) {
+         float scale = CastleClientBridge.getCastleScoreboardScale();
+         graphics.pose().pushMatrix();
+         graphics.pose().translate(CastleClientBridge.getCastleScoreboardX(), CastleClientBridge.getCastleScoreboardY());
+         graphics.pose().translate(graphics.guiWidth(), 0.0F);
+         graphics.pose().scale(scale, scale);
+         graphics.pose().translate(-graphics.guiWidth(), 0.0F);
+      }
+      try {
       Scoreboard scoreboard = objective.getScoreboard();
       NumberFormat objectiveScoreFormat = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
 
@@ -1438,6 +1448,11 @@ public class Hud {
          int y = bottom - (entriesCount - i) * 9;
          graphics.text(this.getFont(), e.name, left, y, -1, false);
          graphics.text(this.getFont(), e.score, right - e.scoreWidth, y, -1, false);
+      }
+      } finally {
+         if (castleCustom) {
+            graphics.pose().popMatrix();
+         }
       }
    }
 

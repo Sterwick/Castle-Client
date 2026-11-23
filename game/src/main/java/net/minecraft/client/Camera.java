@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.Arrays;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
+import net.minecraft.client.castle.freelook.FreelookManager;
 import net.minecraft.client.entity.ClientAvatarState;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -284,9 +285,11 @@ public class Camera implements TrackedWaypoint.Camera {
             .subtract(this.entity.getVehicleAttachmentPoint(minecart))
             .add(new Vec3(0.0, Mth.lerp(partialTicks, this.eyeHeightOld, this.eyeHeight), 0.0));
          this.setRotation(this.entity.getViewYRot(partialTicks), this.entity.getViewXRot(partialTicks));
+         FreelookManager.INSTANCE.apply(this);
          this.setPosition(behavior.getCartLerpPosition(partialTicks).add(positionOffset));
       } else {
          this.setRotation(this.entity.getViewYRot(partialTicks), this.entity.getViewXRot(partialTicks));
+         FreelookManager.INSTANCE.apply(this);
          this.setPosition(
             Mth.lerp(partialTicks, this.entity.xo, this.entity.getX()),
             Mth.lerp(partialTicks, this.entity.yo, this.entity.getY()) + Mth.lerp(partialTicks, this.eyeHeightOld, this.eyeHeight),
@@ -362,6 +365,11 @@ public class Camera implements TrackedWaypoint.Camera {
    protected void move(final float forwards, final float up, final float right) {
       Vector3f offset = new Vector3f(right, up, -forwards).rotate(this.rotation);
       this.setPosition(new Vec3(this.position.x + offset.x, this.position.y + offset.y, this.position.z + offset.z));
+   }
+
+   /** Castle Client: Freelook needs to set the camera rotation from its own state. */
+   public void setCastleRotation(final float yRot, final float xRot) {
+      this.setRotation(yRot, xRot);
    }
 
    protected void setRotation(final float yRot, final float xRot) {

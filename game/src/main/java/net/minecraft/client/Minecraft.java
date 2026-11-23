@@ -2042,6 +2042,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
       // and death waypoints still work; the managers ignore gameplay keys then.
       net.minecraft.client.castle.schematics.SchematicManager.INSTANCE.tick(this);
       net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.tick(this);
+      net.minecraft.client.castle.freelook.FreelookManager.INSTANCE.tick(this);
 
       if (eaglerPerfEnabled) {
          long now = Util.getNanos();

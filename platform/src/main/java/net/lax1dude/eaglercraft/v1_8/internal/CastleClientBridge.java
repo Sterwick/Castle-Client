@@ -207,6 +207,46 @@ public class CastleClientBridge {
 		return false;
 	}
 
+	public static boolean isFreelookEnabled() {
+		return false;
+	}
+
+	public static int getCastleFreelookMode() {
+		return 0;
+	}
+
+	public static int getCastleFreelookView() {
+		return 0;
+	}
+
+	public static boolean isCastleFreelookInvert() {
+		return false;
+	}
+
+	public static boolean isShadersEnabled() {
+		return false;
+	}
+
+	public static int getCastleShaderPreset() {
+		return 1;
+	}
+
+	public static boolean isCustomScoreboardEnabled() {
+		return false;
+	}
+
+	public static int getCastleScoreboardX() {
+		return 0;
+	}
+
+	public static int getCastleScoreboardY() {
+		return 0;
+	}
+
+	public static float getCastleScoreboardScale() {
+		return 1.0F;
+	}
+
 	public static void setCastleTyping(boolean typing) {
 		// No web shell outside the browser client.
 	}

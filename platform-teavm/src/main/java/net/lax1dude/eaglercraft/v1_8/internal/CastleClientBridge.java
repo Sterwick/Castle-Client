@@ -319,6 +319,53 @@ public class CastleClientBridge {
 			+ " && window.CastleClient.autoSprint);")
 	public static native boolean isAutoSprintEnabled();
 
+
+	/** True while the Freelook mod is enabled. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.freelook);")
+	public static native boolean isFreelookEnabled();
+
+	/** 0 = hold, 1 = toggle. */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 0;"
+			+ " var v = window.CastleClient.freelookMode; return (typeof v === \"number\") ? (v | 0) : 0;")
+	public static native int getCastleFreelookMode();
+
+	/** 0 = behind, 1 = in front, 2 = first person. */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 0;"
+			+ " var v = window.CastleClient.freelookView; return (typeof v === \"number\") ? (v | 0) : 0;")
+	public static native int getCastleFreelookView();
+
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.freelookInvert);")
+	public static native boolean isCastleFreelookInvert();
+
+	/** True while the Shaders mod is enabled. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.shaders);")
+	public static native boolean isShadersEnabled();
+
+	/** 0 = subtle, 1 = standard, 2 = strong. */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 1;"
+			+ " var v = window.CastleClient.shaderPreset; return (typeof v === \"number\") ? (v | 0) : 1;")
+	public static native int getCastleShaderPreset();
+
+	/** True while the Custom Scoreboard mod is enabled. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.customScoreboard);")
+	public static native boolean isCustomScoreboardEnabled();
+
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 0;"
+			+ " var v = window.CastleClient.scoreboardX; return (typeof v === \"number\") ? (v | 0) : 0;")
+	public static native int getCastleScoreboardX();
+
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 0;"
+			+ " var v = window.CastleClient.scoreboardY; return (typeof v === \"number\") ? (v | 0) : 0;")
+	public static native int getCastleScoreboardY();
+
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return 1.0;"
+			+ " var v = window.CastleClient.scoreboardScale; return (typeof v === \"number\" && v > 0) ? v : 1.0;")
+	public static native float getCastleScoreboardScale();
+
 	/**
 	 * Tells the web shell whether an in-game text field (chat, sign, book, search
 	 * box...) currently has focus. The shell reads it so the Right Shift mod-menu

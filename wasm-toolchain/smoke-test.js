@@ -208,6 +208,9 @@ function menuState(cdp) {
       passwordHider: !!document.querySelector('.castle-mod-row[data-mod-id="password-hider"]'),
       clearWeather: !!document.querySelector('.castle-mod-row[data-mod-id="clear-weather"]'),
       autoSprint: !!document.querySelector('.castle-mod-row[data-mod-id="auto-sprint"]'),
+      freelook: !!document.querySelector('.castle-mod-row[data-mod-id="freelook"]'),
+      shaders: !!document.querySelector('.castle-mod-row[data-mod-id="shaders"]'),
+      customScoreboard: !!document.querySelector('.castle-mod-row[data-mod-id="custom-scoreboard"]'),
       navItems: document.querySelectorAll(".castle-nav-item").length,
       navSelected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
       placeholders: document.querySelectorAll(".castle-mod-empty").length,
@@ -313,7 +316,7 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 27 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint,
+    menu.rows === 30 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.shaders && menu.customScoreboard,
     JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips, schematics: menu.schematics, waypoints: menu.waypoints }));
   check("category sidebar has seven sections with All selected",
     menu.navItems === 7 && menu.navSelected === "All", JSON.stringify({ navItems: menu.navItems, navSelected: menu.navSelected }));
@@ -343,7 +346,7 @@ async function main() {
   })()`);
   check("search filters the mod list",
     searchFilter.filtered && searchFilter.filtered.length === 1 && searchFilter.filtered[0] === "fullbright"
-      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 27 && searchFilter.placeholders >= 8,
+      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 30 && searchFilter.placeholders >= 8,
     JSON.stringify(searchFilter));
 
   const categoryFilter = await evaluate(cdp, `(() => {
@@ -367,7 +370,7 @@ async function main() {
       && categoryFilter.ids.indexOf("fast-crystals") !== -1
       && categoryFilter.ids.indexOf("hitbox") !== -1
       && categoryFilter.ids.indexOf("fullbright") === -1
-      && categoryFilter.restored === 27
+      && categoryFilter.restored === 30
       && categoryFilter.selectedAfterAll === "All",
     JSON.stringify(categoryFilter));
 
@@ -452,7 +455,7 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
 
   const newModToggles = await evaluate(cdp, `(() => {
-    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint" };
+    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", shaders: "shaders", "custom-scoreboard": "customScoreboard" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -467,7 +470,7 @@ async function main() {
     });
     return out;
   })()`);
-  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint"].forEach(function (id) {
+  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "shaders", "custom-scoreboard"].forEach(function (id) {
     check(id + " flips its flag", newModToggles[id].on === true && newModToggles[id].off === true,
       JSON.stringify(newModToggles[id]));
     check(id + " state persists", newModToggles[id].stored === false, JSON.stringify(newModToggles[id]));
@@ -479,6 +482,26 @@ async function main() {
   }))()`);
   check("Password Hider is enabled by default", passwordDefault.flag === true && passwordDefault.rowOn === true,
     JSON.stringify(passwordDefault));
+
+  const freelookSettings = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="freelook"]');
+    if (!row) return { error: "missing freelook row" };
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const panel = document.getElementById("castle-mod-settings");
+    const result = {
+      enabledByDefault: row.classList.contains("castle-on"),
+      keybinds: panel ? panel.querySelectorAll(".castle-keybind").length : -1,
+      selects: panel ? panel.querySelectorAll(".castle-setting-select").length : -1,
+      checks: panel ? panel.querySelectorAll(".castle-setting-check").length : -1
+    };
+    const back = document.getElementById("castle-mod-back");
+    if (back) back.click();
+    return result;
+  })()`);
+  check("Freelook is on and has its key/mode/camera settings",
+    freelookSettings.enabledByDefault === true && freelookSettings.keybinds === 1
+      && freelookSettings.selects === 2 && freelookSettings.checks === 1,
+    JSON.stringify(freelookSettings));
 
   const outlineSettings = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="block-outline"]');

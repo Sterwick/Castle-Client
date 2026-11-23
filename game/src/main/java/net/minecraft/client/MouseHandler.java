@@ -13,6 +13,7 @@ import java.util.Locale;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
+import net.minecraft.client.castle.freelook.FreelookManager;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -464,6 +465,9 @@ public class MouseHandler {
       if (this.minecraft.player != null) {
          double turnX = this.minecraft.options.invertMouseX().get() ? -xo : xo;
          double turnY = this.minecraft.options.invertMouseY().get() ? -yo : yo;
+         if (FreelookManager.INSTANCE.turn(turnX, turnY)) {
+            return;
+         }
          this.minecraft.player.turn(turnX, turnY);
       }
    }

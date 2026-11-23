@@ -95,7 +95,7 @@
 			background: #31402c;
 			border-color: rgba(77, 255, 122, .38);
 			color: #eaffea;
-			box-shadow: inset 0 0 0 1px rgba(77, 255, 122, .22), 0 0 14px rgba(77, 255, 122, .16);
+			box-shadow: inset 0 0 0 1px rgba(77, 255, 122, .22), 0 0 6px rgba(77, 255, 122, .08);
 		}
 		.castle-nav-item.castle-nav-selected::before {
 			content: "";
@@ -106,7 +106,7 @@
 			width: 3px;
 			border-radius: 2px;
 			background: #4DFF7A;
-			box-shadow: 0 0 8px #4DFF7A;
+			box-shadow: 0 0 4px #4DFF7A;
 		}
 		#castle-mod-content {
 			flex: 1 1 auto;
@@ -146,7 +146,7 @@
 		.castle-mod-row.castle-on {
 			background: #35402f;
 			border-color: #4DFF7A;
-			box-shadow: inset 0 0 0 1px rgba(77, 255, 122, .42), 0 0 12px rgba(77, 255, 122, .16);
+			box-shadow: inset 0 0 0 1px rgba(77, 255, 122, .42), 0 0 5px rgba(77, 255, 122, .08);
 		}
 		.castle-mod-text { flex: 1 1 auto; min-width: 0; }
 		.castle-mod-name { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #ededed; }
@@ -887,7 +887,53 @@
 				{ id: "auto-sprint", name: "Auto Sprint", flag: "autoSprint", category: "movement",
 					description: "Starts sprinting automatically whenever you move forward.",
 					enabled: false,
-					onToggle: function (on) { setModFlag("autoSprint", on); } }
+					onToggle: function (on) { setModFlag("autoSprint", on); } },
+				{ id: "freelook", name: "Freelook", flag: "freelook", category: "movement",
+					description: "Hold or toggle a key to look around without turning. Right-click for the key, mode, camera and invert settings.",
+					enabled: true,
+					settings: [
+						{ key: "key", action: "freelook", label: "Freelook key", type: "keybind", def: 342 },
+						{ key: "mode", label: "Key", type: "select", def: "hold",
+							options: [["hold", "Hold"], ["toggle", "Toggle"]] },
+						{ key: "view", label: "Camera", type: "select", def: "back",
+							options: [["back", "Behind"], ["front", "In front"], ["first", "First person"]] },
+						{ key: "invert", label: "Invert up and down", type: "checkbox", def: false }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.freelookMode = values.mode === "toggle" ? 1 : 0;
+						window.CastleClient.freelookView = values.view === "front" ? 1 : (values.view === "first" ? 2 : 0);
+						window.CastleClient.freelookInvert = !!values.invert;
+					},
+					onToggle: function (on) { setModFlag("freelook", on); } },
+				{ id: "shaders", name: "Shaders", flag: "shaders", category: "world",
+					description: "A configurable post-process colour grade. Right-click to pick Subtle, Standard or Strong.",
+					enabled: false,
+					settings: [{ key: "look", label: "Look", type: "select", def: "standard",
+						options: [["subtle", "Subtle"], ["standard", "Standard"], ["strong", "Strong"]] }],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.shaderPreset = values.look === "subtle" ? 0 : (values.look === "strong" ? 2 : 1);
+					},
+					onToggle: function (on) { setModFlag("shaders", on); } },
+				{ id: "custom-scoreboard", name: "Custom Scoreboard", flag: "customScoreboard", category: "gui",
+					description: "Moves and scales the server scoreboard. Right-click for horizontal and vertical offsets and scale.",
+					enabled: false,
+					settings: [
+						{ key: "x", label: "Horizontal offset", type: "number", def: 0 },
+						{ key: "y", label: "Vertical offset", type: "number", def: 0 },
+						{ key: "scale", label: "Scale", type: "number", def: 1.0 }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var x = parseInt(values.x, 10);
+						var y = parseInt(values.y, 10);
+						var scale = parseFloat(values.scale);
+						window.CastleClient.scoreboardX = isFinite(x) ? x : 0;
+						window.CastleClient.scoreboardY = isFinite(y) ? y : 0;
+						window.CastleClient.scoreboardScale = isFinite(scale) && scale > 0 ? scale : 1.0;
+					},
+					onToggle: function (on) { setModFlag("customScoreboard", on); } }
 			];
 
 			function render() {
@@ -1129,6 +1175,9 @@
 			window.CastleClient.passwordHider = state["password-hider"] === undefined ? true : !!state["password-hider"];
 			window.CastleClient.clearWeather = state["clear-weather"] === undefined ? false : !!state["clear-weather"];
 			window.CastleClient.autoSprint = state["auto-sprint"] === undefined ? false : !!state["auto-sprint"];
+			window.CastleClient.freelook = state.freelook === undefined ? true : !!state.freelook;
+			window.CastleClient.shaders = state.shaders === undefined ? false : !!state.shaders;
+			window.CastleClient.customScoreboard = state["custom-scoreboard"] === undefined ? false : !!state["custom-scoreboard"];
 			// Per-mod settings (currently the block outline colour) must be
 			// pushed before the game boots, not only when their panel is opened.
 			BUILTIN_MODS.forEach(function (mod) {

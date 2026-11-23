@@ -83,6 +83,7 @@ import net.minecraft.client.gui.components.AbstractTextAreaWidget;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryList;
 import net.minecraft.client.gui.components.debugchart.ProfilerPieChart;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -285,6 +286,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
    public final Gui gui;
    public final Options options;
    public final DebugScreenEntryList debugEntries;
+   private boolean castleHitboxesEnabledLast;
    private final HotbarManager hotbarManager;
    public final MouseHandler mouseHandler;
    public final KeyboardHandler keyboardHandler;
@@ -2024,6 +2026,18 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
             this.missTime--;
          }
       }
+      // Castle Client: Hitbox mod. The normal F3+B entry is reused so the
+      // debug renderer and reduced-debug rules stay exactly vanilla.
+      boolean castleHitboxes = CastleClientBridge.isHitboxesEnabled();
+      if (castleHitboxes || this.castleHitboxesEnabledLast) {
+         if (castleHitboxes && !this.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)) {
+            this.debugEntries.setStatus(DebugScreenEntries.ENTITY_HITBOXES, DebugScreenEntryStatus.ALWAYS_ON);
+         } else if (!castleHitboxes && this.debugEntries.getStatus(DebugScreenEntries.ENTITY_HITBOXES) == DebugScreenEntryStatus.ALWAYS_ON) {
+            this.debugEntries.setStatus(DebugScreenEntries.ENTITY_HITBOXES, DebugScreenEntryStatus.NEVER);
+         }
+      }
+      this.castleHitboxesEnabledLast = castleHitboxes;
+
       // Castle Client: these run even with a screen open so the file chooser
       // and death waypoints still work; the managers ignore gameplay keys then.
       net.minecraft.client.castle.schematics.SchematicManager.INSTANCE.tick(this);

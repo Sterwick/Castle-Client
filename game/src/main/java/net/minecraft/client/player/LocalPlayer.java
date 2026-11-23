@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.stream.StreamSupport;
 import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.KeyMapping;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -827,6 +828,10 @@ public class LocalPlayer extends AbstractClientPlayer {
          if (this.input.keyPresses.sprint()) {
             this.setSprinting(true);
          }
+      }
+
+      if (CastleClientBridge.isAutoSprintEnabled() && this.input.keyPresses.forward() && this.canStartSprinting()) {
+         this.setSprinting(true);
       }
 
       if (this.isSprinting()) {

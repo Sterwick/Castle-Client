@@ -293,6 +293,32 @@ public class CastleClientBridge {
 			+ " window.CastleClient.waypointData = String(data); }")
 	public static native void setCastleWaypointData(String data);
 
+
+	/** True while the No Fog mod is enabled. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.noFog);")
+	public static native boolean isNoFogEnabled();
+
+	/** True while the Hitbox mod is enabled; it forces vanilla entity hitboxes on. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.hitboxes);")
+	public static native boolean isHitboxesEnabled();
+
+	/** True while the Password Hider mod is enabled (auto-enabled by default). */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.passwordHider);")
+	public static native boolean isPasswordHiderEnabled();
+
+	/** True while the Clear Weather mod is enabled. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.clearWeather);")
+	public static native boolean isClearWeatherEnabled();
+
+	/** True while the Auto Sprint mod is enabled. */
+	@JSBody(params = {}, script = "return !!(typeof window !== \"undefined\" && window.CastleClient"
+			+ " && window.CastleClient.autoSprint);")
+	public static native boolean isAutoSprintEnabled();
+
 	/**
 	 * Tells the web shell whether an in-game text field (chat, sign, book, search
 	 * box...) currently has focus. The shell reads it so the Right Shift mod-menu

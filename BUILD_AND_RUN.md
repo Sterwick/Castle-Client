@@ -147,7 +147,7 @@ overlay (Right Shift, Escape, outside click, centering, search bar, two-column
 grid, Fullbright + Totem Counter + Keystrokes + AppleSkin + Minimap +
 Armor HUD + Smaller Tools with empty placeholders, each
 mod flag including Crystal Optimizer, Anchor Optimizer, Block Outline, Low Fire,
-Shulker Tooltips, Schematics and Waypoints, the Block Outline
+Shulker Tooltips, Schematics and Waypoints, No Fog, Hitbox, Password Hider, Clear Weather and Auto Sprint, the category sidebar, the Block Outline
 right-click colour panel, the Schematics upload/layer panel and the
 Waypoints key/rename/colour/delete panel, the On/Off toggle,
 and that Right Shift stays inert while the game reports a focused text field), then

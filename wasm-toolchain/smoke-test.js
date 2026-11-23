@@ -203,6 +203,13 @@ function menuState(cdp) {
       shulkerTooltips: !!document.querySelector('.castle-mod-row[data-mod-id="shulker-tooltips"]'),
       schematics: !!document.querySelector('.castle-mod-row[data-mod-id="schematics"]'),
       waypoints: !!document.querySelector('.castle-mod-row[data-mod-id="waypoints"]'),
+      noFog: !!document.querySelector('.castle-mod-row[data-mod-id="no-fog"]'),
+      hitbox: !!document.querySelector('.castle-mod-row[data-mod-id="hitbox"]'),
+      passwordHider: !!document.querySelector('.castle-mod-row[data-mod-id="password-hider"]'),
+      clearWeather: !!document.querySelector('.castle-mod-row[data-mod-id="clear-weather"]'),
+      autoSprint: !!document.querySelector('.castle-mod-row[data-mod-id="auto-sprint"]'),
+      navItems: document.querySelectorAll(".castle-nav-item").length,
+      navSelected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
       placeholders: document.querySelectorAll(".castle-mod-empty").length,
       empty: !!document.querySelector(".castle-empty"),
       width: r ? r.width : 0,
@@ -306,8 +313,10 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 22 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints,
+    menu.rows === 27 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint,
     JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips, schematics: menu.schematics, waypoints: menu.waypoints }));
+  check("category sidebar has seven sections with All selected",
+    menu.navItems === 7 && menu.navSelected === "All", JSON.stringify({ navItems: menu.navItems, navSelected: menu.navSelected }));
   check("empty placeholder boxes fill the grid", menu.placeholders >= 8,
     String(menu.placeholders));
   check(`panel is centered (dx=${menu.dx.toFixed(1)}, dy=${menu.dy.toFixed(1)})`,
@@ -334,8 +343,33 @@ async function main() {
   })()`);
   check("search filters the mod list",
     searchFilter.filtered && searchFilter.filtered.length === 1 && searchFilter.filtered[0] === "fullbright"
-      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 22 && searchFilter.placeholders >= 8,
+      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 27 && searchFilter.placeholders >= 8,
     JSON.stringify(searchFilter));
+
+  const categoryFilter = await evaluate(cdp, `(() => {
+    const buttons = Array.from(document.querySelectorAll(".castle-nav-item"));
+    const combat = buttons.find(function (b) { return b.textContent === "Combat"; });
+    if (!combat) return { error: "missing combat" };
+    combat.click();
+    const ids = Array.from(document.querySelectorAll(".castle-mod-row")).map(function (r) { return r.getAttribute("data-mod-id"); });
+    const selected = (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "";
+    const all = Array.from(document.querySelectorAll(".castle-nav-item")).find(function (b) { return b.textContent === "All"; });
+    if (all) all.click();
+    return {
+      ids: ids,
+      selected: selected,
+      restored: document.querySelectorAll(".castle-mod-row").length,
+      selectedAfterAll: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || ""
+    };
+  })()`);
+  check("Combat category filters the mod list",
+    categoryFilter.selected === "Combat"
+      && categoryFilter.ids.indexOf("fast-crystals") !== -1
+      && categoryFilter.ids.indexOf("hitbox") !== -1
+      && categoryFilter.ids.indexOf("fullbright") === -1
+      && categoryFilter.restored === 27
+      && categoryFilter.selectedAfterAll === "All",
+    JSON.stringify(categoryFilter));
 
   const fullbright = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="fullbright"]');
@@ -418,7 +452,7 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
 
   const newModToggles = await evaluate(cdp, `(() => {
-    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips" };
+    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -433,11 +467,18 @@ async function main() {
     });
     return out;
   })()`);
-  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips"].forEach(function (id) {
+  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint"].forEach(function (id) {
     check(id + " flips its flag", newModToggles[id].on === true && newModToggles[id].off === true,
       JSON.stringify(newModToggles[id]));
     check(id + " state persists", newModToggles[id].stored === false, JSON.stringify(newModToggles[id]));
   });
+
+  const passwordDefault = await evaluate(cdp, `(() => ({
+    flag: window.CastleClient.passwordHider === true,
+    rowOn: !!document.querySelector('.castle-mod-row[data-mod-id="password-hider"].castle-on')
+  }))()`);
+  check("Password Hider is enabled by default", passwordDefault.flag === true && passwordDefault.rowOn === true,
+    JSON.stringify(passwordDefault));
 
   const outlineSettings = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="block-outline"]');

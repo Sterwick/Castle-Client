@@ -187,6 +187,26 @@ public class CastleClientBridge {
 		// No settings panel outside the browser client.
 	}
 
+	public static boolean isNoFogEnabled() {
+		return false;
+	}
+
+	public static boolean isHitboxesEnabled() {
+		return false;
+	}
+
+	public static boolean isPasswordHiderEnabled() {
+		return false;
+	}
+
+	public static boolean isClearWeatherEnabled() {
+		return false;
+	}
+
+	public static boolean isAutoSprintEnabled() {
+		return false;
+	}
+
 	public static void setCastleTyping(boolean typing) {
 		// No web shell outside the browser client.
 	}

@@ -126,6 +126,59 @@
 		}
 		#castle-mod-search::placeholder { color: #7c7c7c; }
 		#castle-mod-search:focus { border-color: #6f9f62; box-shadow: 0 0 0 1px #3f6a34; }
+		#castle-mod-body {
+			flex: 1 1 auto;
+			display: flex;
+			min-height: 0;
+			min-width: 0;
+		}
+		#castle-mod-sidebar {
+			flex: 0 0 128px;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			padding: 12px 8px;
+			background: #2b2b2b;
+			border-right: 1px solid #1c1c1c;
+			overflow-y: auto;
+		}
+		.castle-nav-item {
+			position: relative;
+			padding: 9px 10px 9px 15px;
+			border: 1px solid transparent;
+			border-radius: 3px;
+			background: transparent;
+			color: #bdbdbd;
+			font: 13px "Trebuchet MS", "Segoe UI", sans-serif;
+			text-align: left;
+			cursor: pointer;
+			transition: background .18s ease, color .18s ease, box-shadow .18s ease, border-color .18s ease;
+		}
+		.castle-nav-item:hover { background: #353535; color: #ededed; }
+		.castle-nav-item.castle-nav-selected {
+			background: #31402c;
+			border-color: rgba(77, 255, 122, .38);
+			color: #eaffea;
+			box-shadow: inset 0 0 0 1px rgba(77, 255, 122, .22), 0 0 14px rgba(77, 255, 122, .16);
+		}
+		.castle-nav-item.castle-nav-selected::before {
+			content: "";
+			position: absolute;
+			left: 2px;
+			top: 5px;
+			bottom: 5px;
+			width: 3px;
+			border-radius: 2px;
+			background: #4DFF7A;
+			box-shadow: 0 0 8px #4DFF7A;
+		}
+		#castle-mod-content {
+			flex: 1 1 auto;
+			display: flex;
+			flex-direction: column;
+			min-width: 0;
+			min-height: 0;
+		}
 		#castle-mod-list {
 			flex: 1 1 auto;
 			display: grid;
@@ -152,8 +205,13 @@
 			border: 2px solid #1c1c1c;
 			background: #343434;
 			box-shadow: inset 1px 1px 0 #4d4d4d, inset -1px -1px 0 #242424;
+			transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
 		}
-		.castle-mod-row.castle-on { background: #35402f; border-color: #2d3a26; }
+		.castle-mod-row.castle-on {
+			background: #35402f;
+			border-color: #4DFF7A;
+			box-shadow: inset 0 0 0 1px rgba(77, 255, 122, .42), 0 0 12px rgba(77, 255, 122, .16);
+		}
 		.castle-mod-text { flex: 1 1 auto; min-width: 0; }
 		.castle-mod-name { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #ededed; }
 		.castle-mod-desc { margin-top: 4px; font-size: 12px; line-height: 1.35; color: #9a9a9a; }
@@ -372,6 +430,8 @@
 			var mods = [];
 			var root = null, list = null, panel = null, search = null, count = null;
 			var settingsView = null, settingsTitle = null, settingsBody = null, settingsMod = null;
+			var sidebar = null;
+			var category = "all";
 			var query = "";
 			var swallowRightShift = false;
 			var capturingKey = null;
@@ -394,6 +454,7 @@
 			}
 
 			function matches(mod) {
+				if (category !== "all" && mod.category !== category) return false;
 				if (!query) return true;
 				var haystack = ((mod.name || "") + " " + (mod.description || "") + " " + (mod.id || "")).toLowerCase();
 				return haystack.indexOf(query) !== -1;
@@ -742,92 +803,102 @@
 
 			// Real mods first; the rest of the two-column grid is filled with
 			// empty placeholder boxes so the layout still scrolls.
+			var CATEGORIES = [
+				["all", "All"],
+				["combat", "Combat"],
+				["movement", "Movement"],
+				["gui", "Gui"],
+				["fps", "FPS"],
+				["world", "World"],
+				["misc", "Misc"]
+			];
+
 			var EMPTY_SLOTS = 10;
 
 			var BUILTIN_MODS = [
-				{ id: "fullbright", name: "Fullbright", flag: "fullbright",
+				{ id: "fullbright", name: "Fullbright", flag: "fullbright", category: "fps",
 					description: "Maxes out the lightmap past the vanilla gamma limit.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("fullbright", on); } },
-				{ id: "totem-counter", name: "Totem Counter", flag: "totemCounter",
+				{ id: "totem-counter", name: "Totem Counter", flag: "totemCounter", category: "gui",
 					description: "Shows how many totems you carry, in the top-left corner.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("totemCounter", on); } },
-				{ id: "keystrokes", name: "Keystrokes", flag: "keystrokes",
+				{ id: "keystrokes", name: "Keystrokes", flag: "keystrokes", category: "gui",
 					description: "Animated WASD, space bar, LMB/RMB CPS and FPS.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("keystrokes", on); } },
-				{ id: "appleskin", name: "AppleSkin", flag: "appleSkin",
+				{ id: "appleskin", name: "AppleSkin", flag: "appleSkin", category: "gui",
 					description: "Shows saturation on the hunger bar and in food tooltips.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("appleSkin", on); } },
-				{ id: "minimap", name: "Minimap", flag: "minimap",
+				{ id: "minimap", name: "Minimap", flag: "minimap", category: "gui",
 					description: "Xaero-style circular minimap with coordinates in the top-right corner.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("minimap", on); } },
-				{ id: "armor-hud", name: "Armor HUD", flag: "armorHud",
+				{ id: "armor-hud", name: "Armor HUD", flag: "armorHud", category: "gui",
 					description: "Shows your armor and durability next to the hotbar, like uku's Armor HUD.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("armorHud", on); } },
-				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools",
+				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools", category: "gui",
 					description: "Shrinks the item in your first-person hand so it covers less of the screen.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("smallerTools", on); } },
-				{ id: "no-hurt-cam", name: "No Hurt Cam", flag: "noHurtCam",
+				{ id: "no-hurt-cam", name: "No Hurt Cam", flag: "noHurtCam", category: "movement",
 					description: "Stops the camera shake when you take damage.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("noHurtCam", on); } },
-				{ id: "dynamic-fov", name: "Dynamic FOV", flag: "dynamicFov",
+				{ id: "dynamic-fov", name: "Dynamic FOV", flag: "dynamicFov", category: "movement",
 					description: "Lets sprinting and speed effects widen the field of view. Off locks the FOV.",
 					enabled: true,
 					onToggle: function (on) { setModFlag("dynamicFov", on); } },
-				{ id: "entity-culling", name: "Entity Culling", flag: "entityCulling",
+				{ id: "entity-culling", name: "Entity Culling", flag: "entityCulling", category: "fps",
 					description: "Skips distant and block-hidden entities before they are rendered.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("entityCulling", on); } },
-				{ id: "no-glint", name: "No Glint", flag: "noGlint",
+				{ id: "no-glint", name: "No Glint", flag: "noGlint", category: "fps",
 					description: "Removes the enchantment glint overlay from items and armor.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("noGlint", on); } },
-				{ id: "health-bars", name: "Health Bars", flag: "healthBars",
+				{ id: "health-bars", name: "Health Bars", flag: "healthBars", category: "combat",
 					description: "Shows mob and player health above entities in view. Some servers consider health bars cheating; check their rules before using.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("healthBars", on); } },
-				{ id: "visual-fps-boosts", name: "Visual FPS Boosts", flag: "visualFpsBoosts",
+				{ id: "visual-fps-boosts", name: "Visual FPS Boosts", flag: "visualFpsBoosts", category: "fps",
 					description: "Renders the world at 70% internal resolution and caps distant entities, particles and block entities. Biggest FPS gain; slightly softer image.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("visualFpsBoosts", on); } },
-				{ id: "smart-hitboxes", name: "Smart Hitboxes", flag: "smartHitboxes",
+				{ id: "smart-hitboxes", name: "Smart Hitboxes", flag: "smartHitboxes", category: "combat",
 					description: "Outlines only the entity under your crosshair, inside vanilla reach, instead of every entity. Some servers consider hitbox overlays cheating; check their rules before using.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("smartHitboxes", on); } },
-				{ id: "mouse-tweaks", name: "Mouse Tweaks", flag: "mouseTweaks",
+				{ id: "mouse-tweaks", name: "Mouse Tweaks", flag: "mouseTweaks", category: "misc",
 					description: "Scroll over an inventory slot to quick-move that stack, exactly like shift-clicking it.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("mouseTweaks", on); } },
-				{ id: "fast-crystals", name: "Crystal Optimizer", flag: "fastCrystals",
+				{ id: "fast-crystals", name: "Crystal Optimizer", flag: "fastCrystals", category: "combat",
 					description: "Removes a crystal you just hit from your screen immediately instead of waiting for the server, so the next one can be placed right away. Client-side only; the server still owns the explosion.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("fastCrystals", on); } },
-				{ id: "anchor-optimizer", name: "Anchor Optimizer", flag: "anchorOptimizer",
+				{ id: "anchor-optimizer", name: "Anchor Optimizer", flag: "anchorOptimizer", category: "combat",
 					description: "Removes a respawn anchor you just detonated from your screen immediately, so you can place a new one right away. Client-side only; the server still owns the explosion.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("anchorOptimizer", on); } },
-				{ id: "block-outline", name: "Block Outline", flag: "blockOutline",
+				{ id: "block-outline", name: "Block Outline", flag: "blockOutline", category: "gui",
 					description: "Draws the block under your crosshair with your own colour instead of vanilla black. Right-click this card to pick the colour.",
 					enabled: false,
 					settings: [{ key: "color", label: "Outline colour", type: "color", def: "#ffffff" }],
 					onSettings: function (values) { setModColor("blockOutlineColor", values.color); },
 					onToggle: function (on) { setModFlag("blockOutline", on); } },
-				{ id: "low-fire", name: "Low Fire", flag: "lowFire",
+				{ id: "low-fire", name: "Low Fire", flag: "lowFire", category: "gui",
 					description: "Lowers the first-person fire overlay so it covers less of the screen while you burn.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("lowFire", on); } },
-				{ id: "shulker-tooltips", name: "Shulker Tooltips", flag: "shulkerTooltips",
+				{ id: "shulker-tooltips", name: "Shulker Tooltips", flag: "shulkerTooltips", category: "gui",
 					description: "Shows the full 9x3 contents grid when you hover a shulker box.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("shulkerTooltips", on); } },
-				{ id: "schematics", name: "Schematics", flag: "schematics",
+				{ id: "schematics", name: "Schematics", flag: "schematics", category: "world",
 					description: "Uploads .litematic, .schem and .nbt builds as normal block previews with a blue outline. Loading is in the settings panel; place and turn start unbound. X unloads.",
 					enabled: false,
 					settings: [
@@ -851,7 +922,7 @@
 						window.CastleClient.schematicLayerY = isFinite(y) ? y : 64;
 					},
 					onToggle: function (on) { setModFlag("schematics", on); } },
-				{ id: "waypoints", name: "Waypoints", flag: "waypoints",
+				{ id: "waypoints", name: "Waypoints", flag: "waypoints", category: "world",
 					description: "Named, coloured places in each world with distance, beams, edge arrows and minimap dots. N adds where you stand, U lists them. Right-click to rebind keys, rename, recolour or delete waypoints.",
 					enabled: true,
 					settings: [
@@ -859,7 +930,27 @@
 						{ key: "list", label: "Open waypoint list", type: "keybind", def: 85 },
 						{ key: "addHere", label: "Add a waypoint here", type: "button", action: "add", buttonLabel: "Add here" }
 					],
-					onToggle: function (on) { setModFlag("waypoints", on); } }
+					onToggle: function (on) { setModFlag("waypoints", on); } },
+				{ id: "no-fog", name: "No Fog", flag: "noFog", category: "world",
+					description: "Removes distance and fluid fog so the world stays clear.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("noFog", on); } },
+				{ id: "hitbox", name: "Hitbox", flag: "hitboxes", category: "combat",
+					description: "Forces vanilla entity hitboxes on, exactly like F3+B, without any extra rendering.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("hitboxes", on); } },
+				{ id: "password-hider", name: "Password Hider", flag: "passwordHider", category: "misc",
+					description: "Masks everything after /login or /register as * in the chat box. Spaces stay visible. On by default.",
+					enabled: true,
+					onToggle: function (on) { setModFlag("passwordHider", on); } },
+				{ id: "clear-weather", name: "Clear Weather", flag: "clearWeather", category: "world",
+					description: "Hides rain and snow client-side while leaving the server weather alone.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("clearWeather", on); } },
+				{ id: "auto-sprint", name: "Auto Sprint", flag: "autoSprint", category: "movement",
+					description: "Starts sprinting automatically whenever you move forward.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("autoSprint", on); } }
 			];
 
 			function render() {
@@ -905,7 +996,7 @@
 					});
 					list.appendChild(row);
 				});
-				if (!query) {
+				if (!query && category === "all") {
 					for (var i = 0; i < EMPTY_SLOTS; i++) {
 						var empty = document.createElement("div");
 						empty.className = "castle-mod-empty";
@@ -913,6 +1004,23 @@
 						list.appendChild(empty);
 					}
 				}
+			}
+
+			function renderSidebar() {
+				if (!sidebar) return;
+				sidebar.innerHTML = "";
+				CATEGORIES.forEach(function (entry) {
+					var button = document.createElement("button");
+					button.type = "button";
+					button.className = "castle-nav-item" + (category === entry[0] ? " castle-nav-selected" : "");
+					button.textContent = entry[1];
+					button.addEventListener("click", function () {
+						category = entry[0];
+						renderSidebar();
+						render();
+					});
+					sidebar.appendChild(button);
+				});
 			}
 
 			// Right-clicking a mod card opens its settings view, which replaces
@@ -1079,6 +1187,11 @@
 			window.CastleClient.blockOutline = state["block-outline"] === undefined ? false : !!state["block-outline"];
 			window.CastleClient.lowFire = state["low-fire"] === undefined ? false : !!state["low-fire"];
 			window.CastleClient.shulkerTooltips = state["shulker-tooltips"] === undefined ? false : !!state["shulker-tooltips"];
+			window.CastleClient.noFog = state["no-fog"] === undefined ? false : !!state["no-fog"];
+			window.CastleClient.hitboxes = state.hitbox === undefined ? false : !!state.hitbox;
+			window.CastleClient.passwordHider = state["password-hider"] === undefined ? true : !!state["password-hider"];
+			window.CastleClient.clearWeather = state["clear-weather"] === undefined ? false : !!state["clear-weather"];
+			window.CastleClient.autoSprint = state["auto-sprint"] === undefined ? false : !!state["auto-sprint"];
 			// Per-mod settings (currently the block outline colour) must be
 			// pushed before the game boots, not only when their panel is opened.
 			BUILTIN_MODS.forEach(function (mod) {
@@ -1125,6 +1238,7 @@
 			function boot() {
 				root = document.getElementById("castle-mod-menu");
 				list = document.getElementById("castle-mod-list");
+				sidebar = document.getElementById("castle-mod-sidebar");
 				panel = document.getElementById("castle-mod-panel");
 				count = document.getElementById("castle-mod-count");
 				search = document.getElementById("castle-mod-search");
@@ -1155,6 +1269,7 @@
 					if (mod.flag) setModFlag(mod.flag, isEnabled(mod));
 				});
 				applyKeybinds();
+				renderSidebar();
 				render();
 			}
 
@@ -1806,16 +1921,21 @@
 		<div id="castle-mod-menu" role="dialog" aria-modal="true" aria-label="Mods" aria-hidden="true">
 			<div id="castle-mod-panel">
 				<div id="castle-mod-header"><span>Mods</span><span id="castle-mod-count"></span></div>
-				<div id="castle-mod-search-wrap">
-					<input id="castle-mod-search" type="search" placeholder="Search mods..." autocomplete="off" spellcheck="false" aria-label="Search mods" />
-				</div>
-				<div id="castle-mod-list"></div>
-				<div id="castle-mod-settings" hidden>
-					<div id="castle-mod-settings-head">
-						<button id="castle-mod-back" type="button">&#8249; Back</button>
-						<span id="castle-mod-settings-title"></span>
+				<div id="castle-mod-body">
+					<div id="castle-mod-sidebar" aria-label="Mod categories"></div>
+					<div id="castle-mod-content">
+						<div id="castle-mod-search-wrap">
+							<input id="castle-mod-search" type="search" placeholder="Search mods..." autocomplete="off" spellcheck="false" aria-label="Search mods" />
+						</div>
+						<div id="castle-mod-list"></div>
+						<div id="castle-mod-settings" hidden>
+							<div id="castle-mod-settings-head">
+								<button id="castle-mod-back" type="button">&#8249; Back</button>
+								<span id="castle-mod-settings-title"></span>
+							</div>
+							<div id="castle-mod-settings-body"></div>
+						</div>
 					</div>
-					<div id="castle-mod-settings-body"></div>
 				</div>
 			</div>
 		</div>

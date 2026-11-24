@@ -1,6 +1,7 @@
 package net.minecraft.client.sounds;
 
 import com.mojang.serialization.Codec;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -24,6 +25,7 @@ public class MusicManager {
    private float currentGain = 1.0F;
    private int nextSongDelay = 100;
    private boolean toastShown = false;
+   private boolean customMusicWasActive;
 
    public MusicManager(final Minecraft minecraft) {
       this.minecraft = minecraft;
@@ -31,6 +33,19 @@ public class MusicManager {
    }
 
    public void tick() {
+      if (CastleClientBridge.getCastleBoolean("customMusicActive")) {
+         if (this.currentMusic != null) {
+            this.minecraft.getSoundManager().stop(this.currentMusic);
+            this.currentMusic = null;
+         }
+         this.customMusicWasActive = true;
+         return;
+      }
+      if (this.customMusicWasActive) {
+         this.customMusicWasActive = false;
+         this.nextSongDelay = 0;
+      }
+
       float volume = this.minecraft.getMusicVolume();
       if (this.currentMusic != null && this.currentGain != volume) {
          boolean stillPlaying = this.fadePlaying(volume);

@@ -696,7 +696,11 @@
 				applyKeybinds();
 			}
 			function runSettingAction(mod, setting) {
-				if (setting.action === "upload") {
+				if (setting.action === "uploadMusic") {
+					uploadMusicFile();
+				} else if (setting.action === "playMusic") {
+					playCustomMusic(true);
+				} else if (setting.action === "upload") {
 					uploadSchematicFile();
 				} else if (setting.action === "layerUp") {
 					adjustSchematicLayerY(1);
@@ -900,6 +904,21 @@
 					description: "Removes the enchantment glint overlay from items and armor.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("noGlint", on); } },
+				{ id: "better-totems", name: "Better Totems", flag: "betterTotems", category: "combat",
+					description: "Makes the totem activation smaller and adjustable. Right-click for size and opacity.",
+					enabled: false,
+					settings: [
+						{ key: "size", label: "Size", type: "range", min: 0.25, max: 1.5, step: 0.05, def: 0.75, format: "percent" },
+						{ key: "opacity", label: "Opacity", type: "range", min: 0.1, max: 1.0, step: 0.05, def: 0.7, format: "percent" }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var size = parseFloat(values.size);
+						var opacity = parseFloat(values.opacity);
+						window.CastleClient.betterTotemsSize = isFinite(size) ? Math.max(0.25, Math.min(1.5, size)) : 0.75;
+						window.CastleClient.betterTotemsOpacity = isFinite(opacity) ? Math.max(0.1, Math.min(1.0, opacity)) : 0.7;
+					},
+					onToggle: function (on) { setModFlag("betterTotems", on); } },
 				{ id: "health-bars", name: "Health Indicators", flag: "healthBars", category: "combat",
 					description: "Shows hearts above mobs and players for their current health. Some servers consider health indicators cheating; check their rules before using.",
 					enabled: false,
@@ -1011,6 +1030,28 @@
 					description: "Shows the overworld time as HH:MM at the top of the screen.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("clock", on); } },
+				{ id: "auto-respawn", name: "Auto Respawn", flag: "autoRespawn", category: "misc",
+					description: "Sends the normal respawn request as soon as the death screen appears. Hardcore deaths are left alone.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("autoRespawn", on); } },
+				{ id: "custom-music", name: "Custom Music", flag: "customMusic", category: "misc",
+					description: "Upload an MP3 and replace Minecraft music while it plays. Right-click for file, volume and frequency.",
+					enabled: false,
+					settings: [
+						{ key: "frequency", label: "How often", type: "select", def: "constant",
+							options: [["constant", "Constant"], ["often", "Often"], ["never", "Never"]] },
+						{ key: "volume", label: "Volume", type: "range", min: 0.0, max: 1.0, step: 0.05, def: 0.7, format: "percent" },
+						{ key: "upload", label: "MP3 file", type: "button", action: "uploadMusic", buttonLabel: "Upload..." },
+						{ key: "play", label: "Play now", type: "button", action: "playMusic", buttonLabel: "Play" }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var volume = parseFloat(values.volume);
+						window.CastleClient.customMusicFrequency = values.frequency || "constant";
+						window.CastleClient.customMusicVolume = isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.7;
+						updateCustomMusic();
+					},
+					onToggle: function (on) { setModFlag("customMusic", on); updateCustomMusic(); } },
 				{ id: "creamy-keys", name: "Creamy Keys", flag: "creamyKeys", category: "misc",
 					description: "Soft keyboard and mouse clicks on physical input. Right-click for volume and device toggles.",
 					enabled: false,
@@ -1294,6 +1335,197 @@
 					console.error("[CastleClient] could not load screenshots", error);
 				});
 			}
+			// --- Custom Music -------------------------------------------------
+			var customMusicAudio = null;
+			var customMusicUrl = null;
+			var customMusicTrackName = "";
+			var customMusicNextAt = 0;
+			var customMusicDbPromise = null;
+
+			function customMusicDb() {
+				if (customMusicDbPromise) return customMusicDbPromise;
+				customMusicDbPromise = new Promise(function (resolve, reject) {
+					if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB unavailable")); return; }
+					var request = indexedDB.open("castle-client-music", 1);
+					request.onupgradeneeded = function () {
+						var db = request.result;
+						if (!db.objectStoreNames.contains("tracks")) db.createObjectStore("tracks", { keyPath: "id" });
+					};
+					request.onsuccess = function () { resolve(request.result); };
+					request.onerror = function () { reject(request.error); };
+				});
+				return customMusicDbPromise;
+			}
+
+			function loadCustomMusicRecord() {
+				return customMusicDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var request = db.transaction("tracks", "readonly").objectStore("tracks").get("custom");
+						request.onsuccess = function () { resolve(request.result || null); };
+						request.onerror = function () { reject(request.error); };
+					});
+				});
+			}
+
+			function saveCustomMusicRecord(record) {
+				return customMusicDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("tracks", "readwrite");
+						tx.objectStore("tracks").put(record);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+
+			function customMusicVolume() {
+				var v = parseFloat(window.CastleClient && window.CastleClient.customMusicVolume);
+				return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7;
+			}
+
+			function customMusicFrequency() {
+				var v = window.CastleClient && window.CastleClient.customMusicFrequency;
+				return v === "often" || v === "never" ? v : "constant";
+			}
+
+			function customMusicEnabled() {
+				return !!(window.CastleClient && window.CastleClient.customMusic);
+			}
+
+			function setCustomMusicActive(active) {
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.customMusicActive = !!active;
+				refreshMusicInfo();
+			}
+
+			function setCustomMusicTrack(blob, name) {
+				if (customMusicAudio) {
+					try { customMusicAudio.pause(); } catch (e) {}
+					customMusicAudio.src = "";
+				}
+				if (customMusicUrl) {
+					try { URL.revokeObjectURL(customMusicUrl); } catch (e) {}
+				}
+				customMusicUrl = URL.createObjectURL(blob);
+				customMusicTrackName = name || "Custom track";
+				customMusicAudio = new Audio(customMusicUrl);
+				customMusicAudio.loop = false;
+				customMusicAudio.volume = customMusicVolume();
+				customMusicAudio.addEventListener("playing", function () { setCustomMusicActive(true); });
+				customMusicAudio.addEventListener("pause", function () { setCustomMusicActive(false); });
+				customMusicAudio.addEventListener("ended", customMusicEnded);
+				customMusicAudio.addEventListener("error", function () { setCustomMusicActive(false); });
+				customMusicNextAt = 0;
+				refreshMusicInfo();
+				updateCustomMusic();
+			}
+
+			function customMusicEnded() {
+				setCustomMusicActive(false);
+				if (!customMusicEnabled()) { customMusicNextAt = 0; return; }
+				var frequency = customMusicFrequency();
+				if (frequency === "constant") customMusicNextAt = Date.now() + 250;
+				else if (frequency === "often") customMusicNextAt = Date.now() + 90000;
+				else customMusicNextAt = 0;
+			}
+
+			function playCustomMusic(manual) {
+				if (!customMusicAudio || !customMusicEnabled()) return;
+				try {
+					if (customMusicAudio.ended || (customMusicAudio.duration && customMusicAudio.currentTime >= customMusicAudio.duration)) {
+						customMusicAudio.currentTime = 0;
+					}
+					customMusicAudio.volume = customMusicVolume();
+					customMusicNextAt = 0;
+					var promise = customMusicAudio.play();
+					if (promise && promise.catch) promise.catch(function () { setCustomMusicActive(false); });
+				} catch (e) {
+					setCustomMusicActive(false);
+				}
+			}
+
+			function stopCustomMusic() {
+				if (customMusicAudio) {
+					try { customMusicAudio.pause(); customMusicAudio.currentTime = 0; } catch (e) {}
+				}
+				customMusicNextAt = 0;
+				setCustomMusicActive(false);
+			}
+
+			function updateCustomMusic() {
+				if (!customMusicEnabled() || !customMusicAudio) {
+					stopCustomMusic();
+					return;
+				}
+				customMusicAudio.volume = customMusicVolume();
+				var frequency = customMusicFrequency();
+				if (frequency === "never") {
+					if (customMusicAudio.paused) customMusicNextAt = 0;
+					return;
+				}
+				if (customMusicAudio.paused) {
+					customMusicNextAt = Date.now();
+					customMusicTick();
+				}
+			}
+
+			function customMusicTick() {
+				if (!customMusicAudio) return;
+				customMusicAudio.volume = customMusicVolume();
+				if (!customMusicEnabled()) {
+					if (!customMusicAudio.paused) stopCustomMusic();
+					return;
+				}
+				if (customMusicFrequency() === "never") return;
+				if (customMusicAudio.paused && customMusicNextAt && Date.now() >= customMusicNextAt) {
+					playCustomMusic(false);
+				}
+			}
+
+			function uploadMusicFile() {
+				var input = document.createElement("input");
+				input.type = "file";
+				input.accept = ".mp3,audio/mpeg,audio/*";
+				input.style.position = "fixed";
+				input.style.left = "-9999px";
+				document.body.appendChild(input);
+				input.addEventListener("change", function () {
+					var file = input.files && input.files[0];
+					if (!file) { input.remove(); return; }
+					var name = file.name || "Custom track";
+					var apply = function () {
+						setCustomMusicTrack(file, name);
+						if (customMusicEnabled() && customMusicFrequency() !== "never") {
+							customMusicNextAt = Date.now();
+							customMusicTick();
+						}
+						refreshMusicInfo();
+					};
+					saveCustomMusicRecord({ id: "custom", name: name, blob: file }).then(apply).catch(function (error) {
+						console.error("[CastleClient] could not save music", error);
+						apply();
+					});
+					input.remove();
+				});
+				input.click();
+			}
+
+			function loadCustomMusicTrack() {
+				loadCustomMusicRecord().then(function (record) {
+					if (record && record.blob) setCustomMusicTrack(record.blob, record.name);
+				}).catch(function (error) {
+					console.error("[CastleClient] could not load custom music", error);
+				}).finally(refreshMusicInfo);
+			}
+
+			function refreshMusicInfo() {
+				var box = settingsBody && settingsBody.querySelector('[data-castle-info="music"]');
+				if (!box) return;
+				var text = customMusicTrackName ? ("Track: " + customMusicTrackName) : "No MP3 uploaded yet.";
+				if (customMusicAudio && !customMusicAudio.paused) text += " — playing";
+				box.textContent = text;
+			}
+
 			function renderSidebar() {
 				if (!sidebar) return;
 				sidebar.innerHTML = "";
@@ -1430,6 +1662,13 @@
 					settingsBody.appendChild(schematicInfo);
 					refreshSchematicInfo();
 				}
+				if (mod.id === "custom-music") {
+					var musicInfo = document.createElement("div");
+					musicInfo.className = "castle-setting-info";
+					musicInfo.setAttribute("data-castle-info", "music");
+					settingsBody.appendChild(musicInfo);
+					refreshMusicInfo();
+				}
 				if (mod.id === "waypoints") {
 					var waypointList = document.createElement("div");
 					waypointList.setAttribute("data-castle-info", "waypoints");
@@ -1513,6 +1752,19 @@
 			window.CastleClient.creamyKeysVolume = isFinite(creamyVolume) ? creamyVolume : 0.5;
 			window.CastleClient.creamyKeysKeyboard = state["creamy-keys.keyboard"] === undefined ? true : !!state["creamy-keys.keyboard"];
 			window.CastleClient.creamyKeysMouse = state["creamy-keys.mouse"] === undefined ? true : !!state["creamy-keys.mouse"];
+			window.CastleClient.betterTotems = state["better-totems"] === undefined ? false : !!state["better-totems"];
+			var totemSize = parseFloat(state["better-totems.size"]);
+			var totemOpacity = parseFloat(state["better-totems.opacity"]);
+			window.CastleClient.betterTotemsSize = isFinite(totemSize) ? totemSize : 0.75;
+			window.CastleClient.betterTotemsOpacity = isFinite(totemOpacity) ? totemOpacity : 0.7;
+			window.CastleClient.autoRespawn = state["auto-respawn"] === undefined ? false : !!state["auto-respawn"];
+			window.CastleClient.customMusic = state["custom-music"] === undefined ? false : !!state["custom-music"];
+			window.CastleClient.customMusicFrequency = state["custom-music.frequency"] || "constant";
+			var customVolume = parseFloat(state["custom-music.volume"]);
+			window.CastleClient.customMusicVolume = isFinite(customVolume) ? customVolume : 0.7;
+			window.CastleClient.customMusicActive = false;
+			loadCustomMusicTrack();
+			setInterval(customMusicTick, 1000);
 			// Per-mod settings (currently the block outline colour) must be
 			// pushed before the game boots, not only when their panel is opened.
 			BUILTIN_MODS.forEach(function (mod) {

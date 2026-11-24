@@ -50,6 +50,7 @@ public class ScreenEffectRenderer {
             this.itemActivationItem = null;
          }
       }
+      net.minecraft.client.castle.totems.TotemAnimation.tick(this.itemActivationItem != null && this.itemActivationTicks > 0);
    }
 
    public void submit(
@@ -96,8 +97,8 @@ public class ScreenEffectRenderer {
          float offY = this.itemActivationOffY * 0.3F;
          poseStack.pushPose();
          poseStack.translate(offX * Mth.abs(Mth.sin(piScale * 2.0F)), offY * Mth.abs(Mth.sin(piScale * 2.0F)), -10.0F + 9.0F * Mth.sin(piScale));
-         float size = 0.8F;
-         poseStack.scale(0.8F, 0.8F, 0.8F);
+         float size = 0.8F * net.minecraft.client.castle.totems.TotemAnimation.size();
+         poseStack.scale(size, size, size);
          poseStack.mulPose(Axis.YP.rotationDegrees(900.0F * Mth.abs(Mth.sin(piScale))));
          poseStack.mulPose(Axis.XP.rotationDegrees(6.0F * Mth.cos(scale * 8.0F)));
          poseStack.mulPose(Axis.ZP.rotationDegrees(6.0F * Mth.cos(scale * 8.0F)));
@@ -111,11 +112,13 @@ public class ScreenEffectRenderer {
 
    public void resetItemActivation() {
       this.itemActivationItem = null;
+      net.minecraft.client.castle.totems.TotemAnimation.tick(false);
    }
 
    public void displayItemActivation(final ItemStack itemStack, final RandomSource random) {
       this.itemActivationItem = itemStack;
       this.itemActivationTicks = 40;
+      net.minecraft.client.castle.totems.TotemAnimation.tick(true);
       this.itemActivationOffX = random.nextFloat() * 2.0F - 1.0F;
       this.itemActivationOffY = random.nextFloat() * 2.0F - 1.0F;
    }

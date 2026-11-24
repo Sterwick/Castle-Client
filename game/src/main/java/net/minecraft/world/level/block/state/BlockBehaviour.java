@@ -15,6 +15,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
+import net.minecraft.client.castle.optimization.BlockStateSharing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -514,7 +515,7 @@ public abstract class BlockBehaviour implements FeatureElement {
 
          this.legacySolid = this.calculateSolid();
          this.occlusionShape = this.canOcclude ? this.owner.getOcclusionShape(this.asState()) : Shapes.empty();
-         this.solidRender = Block.isShapeFullBlock(this.occlusionShape);
+         this.solidRender = BlockStateSharing.isFullBlock(this.occlusionShape);
          if (this.occlusionShape.isEmpty()) {
             this.occlusionShapesByFace = EMPTY_OCCLUSION_SHAPES;
          } else if (this.solidRender) {
@@ -525,6 +526,8 @@ public abstract class BlockBehaviour implements FeatureElement {
             for (Direction direction : DIRECTIONS) {
                this.occlusionShapesByFace[direction.ordinal()] = this.occlusionShape.getFaceShape(direction);
             }
+
+            this.occlusionShapesByFace = BlockStateSharing.faces(this.occlusionShapesByFace);
          }
 
          this.propagatesSkylightDown = this.owner.propagatesSkylightDown(this.asState());
@@ -916,7 +919,8 @@ public abstract class BlockBehaviour implements FeatureElement {
 
       private static final class Cache {
          private static final Direction[] DIRECTIONS = Direction.values();
-         private static final int SUPPORT_TYPE_COUNT = SupportType.values().length;
+         private static final SupportType[] SUPPORT_TYPES = SupportType.values();
+         private static final int SUPPORT_TYPE_COUNT = SUPPORT_TYPES.length;
          private static final Int2ObjectMap<boolean[]> FACE_STURDY_CACHE = new Int2ObjectOpenHashMap<>();
          public final VoxelShape collisionShape;
          public final boolean largeCollisionShape;
@@ -941,14 +945,14 @@ public abstract class BlockBehaviour implements FeatureElement {
             boolean[] faceSturdy = new boolean[DIRECTIONS.length * SUPPORT_TYPE_COUNT];
 
             for (Direction direction : DIRECTIONS) {
-               for (SupportType type : SupportType.values()) {
-                  faceSturdy[getFaceSupportIndex(direction, type)] = type.isSupporting(state, EmptyBlockGetter.INSTANCE, BlockPos.ZERO, direction);
+               for (SupportType type : SUPPORT_TYPES) {
+                  faceSturdy[getFaceSupportIndex(direction, type)] = BlockStateSharing.isSupporting(type, state, direction);
                }
             }
 
             this.faceSturdy = internFaceSturdy(faceSturdy);
 
-            this.isCollisionShapeFullBlock = Block.isShapeFullBlock(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+            this.isCollisionShapeFullBlock = BlockStateSharing.isFullBlock(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
          }
 
          public boolean isFaceSturdy(final Direction direction, final SupportType supportType) {

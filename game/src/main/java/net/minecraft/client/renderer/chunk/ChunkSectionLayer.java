@@ -11,6 +11,9 @@ public enum ChunkSectionLayer {
    CUTOUT(RenderPipelines.CUTOUT_TERRAIN, 4194304, false),
    TRANSLUCENT(RenderPipelines.TRANSLUCENT_TERRAIN, 786432, true);
 
+   /** Shared layer array: the game calls {@code values()} per frame in hot loops (ADR 0025). */
+   private static final ChunkSectionLayer[] VALUES = values();
+
    private final RenderPipeline pipeline;
    private final int bufferSize;
    private final boolean translucent;
@@ -29,6 +32,11 @@ public enum ChunkSectionLayer {
       } else {
          return transparency.hasTransparent() ? CUTOUT : SOLID;
       }
+   }
+
+   /** The three layers, without allocating the array {@code values()} returns each call. */
+   public static ChunkSectionLayer[] all() {
+      return VALUES;
    }
 
    public RenderPipeline pipeline() {

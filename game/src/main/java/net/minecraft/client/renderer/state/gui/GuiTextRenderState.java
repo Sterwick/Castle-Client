@@ -2,6 +2,7 @@ package net.minecraft.client.renderer.state.gui;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.castle.optimization.TextLayouts;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix3x2fc;
 import org.jspecify.annotations.Nullable;
@@ -46,7 +47,9 @@ public final class GuiTextRenderState implements ScreenArea {
 
    public Font.PreparedText ensurePrepared() {
       if (this.preparedText == null) {
-         this.preparedText = this.font.prepareText(this.text, this.x, this.y, this.color, this.dropShadow, this.includeEmpty, this.backgroundColor);
+         this.preparedText = TextLayouts.prepare(
+            this.font, this.text, this.x, this.y, this.color, this.dropShadow, this.includeEmpty, this.backgroundColor
+         );
          ScreenRectangle bounds = this.preparedText.bounds();
          if (bounds != null) {
             bounds = bounds.transformMaxBounds(this.pose);

@@ -200,6 +200,7 @@ public class FontManager implements AutoCloseable, PreparableReloadListener {
 
    private void apply(final FontManager.Preparation preparations, final ProfilerFiller profiler) {
       profiler.push("closing");
+      net.minecraft.client.castle.optimization.TextLayouts.clear();
       this.anyGlyphs.invalidate();
       this.nonFishyGlyphs.invalidate();
       this.fontSets.values().forEach(FontSet::close);
@@ -220,6 +221,7 @@ public class FontManager implements AutoCloseable, PreparableReloadListener {
    }
 
    public void updateOptions(final Options options) {
+      net.minecraft.client.castle.optimization.TextLayouts.clear();
       Set<FontOption> fontOptions = getFontOptions(options);
 
       for (FontSet value : this.fontSets.values()) {

@@ -210,7 +210,7 @@ import net.minecraft.util.NativeModuleLister;
 import net.minecraft.util.TimeUtil;
 import net.minecraft.util.Unit;
 import net.minecraft.util.Util;
-import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.client.castle.optimization.LazyDataFixer;
 import net.minecraft.util.profiling.ContinuousProfiler;
 import net.minecraft.util.profiling.EmptyProfileResults;
 import net.minecraft.util.profiling.InactiveProfiler;
@@ -409,7 +409,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
       this.allowsChat = !gameConfig.game.disableChat;
       this.singleplayerServer = null;
       KeybindResolver.setKeyResolver(KeyMapping::createNameSupplier);
-      this.fixerUpper = DataFixers.getDataFixer();
+      this.fixerUpper = LazyDataFixer.INSTANCE;
       this.gameThread = Thread.currentThread();
       this.options = new Options(this, this.gameDirectory);
       this.debugEntries = new DebugScreenEntryList(this.gameDirectory, this.fixerUpper);

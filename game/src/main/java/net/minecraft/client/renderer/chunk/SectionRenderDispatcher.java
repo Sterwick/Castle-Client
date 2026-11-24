@@ -762,7 +762,7 @@ public class SectionRenderDispatcher {
       private void checkSectionMesh(final CompiledSectionMesh compiledSectionMesh) {
          boolean allBuffersUpdated = true;
 
-         for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+         for (ChunkSectionLayer layer : ChunkSectionLayer.all()) {
             SectionMesh.SectionDraw draw = compiledSectionMesh.getSectionDraw(layer);
             if (draw != null) {
                allBuffersUpdated &= compiledSectionMesh.isIndexBufferUploaded(layer);

@@ -5,6 +5,7 @@ import java.util.function.Function;
 import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.client.castle.optimization.BlockStateSharing;
 import net.minecraft.core.Registry;
 import net.minecraft.core.cauldron.CauldronInteractions;
 import net.minecraft.core.particles.ColorParticleOption;
@@ -5868,5 +5869,7 @@ public class Blocks {
             state.initCache();
          }
       }
+
+      BlockStateSharing.done();
    }
 }

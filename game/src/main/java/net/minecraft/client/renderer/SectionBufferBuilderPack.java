@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.util.Util;
 
 public class SectionBufferBuilderPack implements AutoCloseable {
-   public static final int TOTAL_BUFFERS_SIZE = Arrays.stream(ChunkSectionLayer.values()).mapToInt(ChunkSectionLayer::bufferSize).sum();
+   public static final int TOTAL_BUFFERS_SIZE = Arrays.stream(ChunkSectionLayer.all()).mapToInt(ChunkSectionLayer::bufferSize).sum();
    private final Map<ChunkSectionLayer, ByteBufferBuilder> buffers = Util.makeEnumMap(
       ChunkSectionLayer.class, layer -> new ByteBufferBuilder(layer.bufferSize())
    );
@@ -43,7 +43,7 @@ public class SectionBufferBuilderPack implements AutoCloseable {
     * warm during gameplay.
     */
    public void eaglerTrimAfterWorld() {
-      for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+      for (ChunkSectionLayer layer : ChunkSectionLayer.all()) {
          ByteBufferBuilder old = this.buffers.get(layer);
          if (old != null) {
             old.close();

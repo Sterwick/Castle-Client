@@ -26,6 +26,56 @@ FINALLY IM FUCKING DONE WITH LITEMATICA
 | Resource-pack icon | `game/src/main/resources/pack.png` is now the Castle Client castle mark. |
 | Audio pack | `npm run make:sounds` uses `wasm-toolchain/make-sounds-epk.js` to pack the 26.2 effects plus a curated background-audio set into `sounds.epk` (about 148 MB). It keeps the main overworld, nether, end and menu music, cave/biome/underwater/weather ambience, and drops music discs and the many one-shot ambient variants. `--all-audio` packs every track instead. Sources are `--source <dir>` or `CASTLE_SOUNDS_SOURCES`; the local default is `wasm-toolchain/audio-extra` plus a 26.2 asset tree. `music.epk` remains a valid empty pack because everything ships in `sounds.epk`. |
 
+## Background optimizations (ported from Incari)
+
+These run automatically. They have no mod row and no toggle, and they change
+only CPU/GPU memory and draw bookkeeping, not movement, combat, reach,
+hitboxes, packets or server interaction.
+
+Ported from Incari's ADR 0025 (memory diet) and ADR 0030 (game-side
+optimizations):
+
+- **Worker mesher.** Castle already had this before the port: `MeshWorkerRuntime`,
+  `MeshWorkerCompiler` and `mesh-worker.wasm` mesh sections off the main thread,
+  with a bounded inline path for blocks the player just changed. ADR 0023 is
+  therefore already in the build.
+- **Lazy data fixer.** The data fixer is built on first use instead of at
+  start-up. The browser also turns off `CHECK_DATA_FIXER_SCHEMA`, which was
+  building every schema since 2013 only to discard the result. Old worlds and
+  options still go through the real fixer.
+- **Block-state sharing.** Occlusion face arrays and full-block answers are
+  shared between states, and sturdy-face answers are computed once per support
+  shape instead of once per state. Castle already interned the sturdy-face
+  tables; this extends the same idea to the remaining arrays.
+- **Text layout cache.** World text, name tags and GUI text reuse their laid-out
+  glyphs when the content, position, colour, shadow and background match. It is
+  cleared on font reloads and font-option changes, and obfuscated text is never
+  cached.
+- **Vertex math.** Baked quads reuse two vectors, and glyph transforms use
+  fused multiply-adds instead of allocating a vector per vertex.
+- **Shared layer array and model-view matrix.** `ChunkSectionLayer.all()` avoids
+  cloning the enum array in terrain loops, and all of a frame's terrain uniforms
+  share one model-view matrix instead of cloning it per visible section.
+- **Single-thread lock elision.** In the browser, `PalettedContainer`'s
+  `ThreadingDetector` skips its lock and semaphore: the page's game thread is
+  the only thread that can touch that container, and the integrated server runs
+  in its own worker with its own objects.
+- **Terrain heap and staging sizes** were already reduced and split per layer
+  for the web build; those sizes are kept.
+
+Not enabled, because they cannot be copied safely into Castle's 26.2 renderer
+without changing the picture or risking a PvP-visible difference:
+
+- **ADR 0022 terrain multi-draw.** Castle's renderer still submits per-section
+  draws, and WebGL2 has no base-vertex/base-instance argument. Incari's path
+  needs a rebased index format plus a `gl_DrawID` shader rewrite; without both,
+  multi-draw cannot preserve per-section uniforms.
+- **ADR 0030 facing culling, draw-list persistence, animated-sprite culling,
+  HUD texture caching and chest baking.** Each depends on Incari's own mesher
+  tables, atlas tracking or GUI stratum pipeline. The safe allocation and lock
+  parts above are in; the visual-path parts are left on the game's code so the
+  rendered frame stays identical.
+
 ## Mod menu
 
 The overlay is plain DOM, independent of the game's rendering, so it survives

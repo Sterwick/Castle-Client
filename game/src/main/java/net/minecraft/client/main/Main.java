@@ -36,6 +36,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.PreferredGraphicsApi;
 import net.minecraft.client.User;
 import net.minecraft.client.server.IntegratedServer;
+import net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.NativeModuleLister;
@@ -144,7 +145,9 @@ public class Main {
          }
 
          TracyClient.reportAppInfo("Minecraft Java Edition " + SharedConstants.getCurrentVersion().name());
-         CompletableFuture<?> dataFixerOptimization = DataFixers.optimize(DataFixTypes.TYPES_FOR_LEVEL_LIST);
+         CompletableFuture<?> dataFixerOptimization = EaglerHosted.isBrowserRuntime()
+            ? CompletableFuture.completedFuture(null)
+            : DataFixers.optimize(DataFixTypes.TYPES_FOR_LEVEL_LIST);
          CrashReport.preload();
          logger = LogUtils.getLogger();
          stage = "Bootstrap";

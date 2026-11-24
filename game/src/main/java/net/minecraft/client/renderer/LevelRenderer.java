@@ -609,11 +609,14 @@ public class LevelRenderer implements AutoCloseable {
       EnumMap<ChunkSectionLayer, Int2ObjectOpenHashMap<List<RenderPass.Draw<GpuBufferSlice[]>>>> drawGroups = new EnumMap<>(ChunkSectionLayer.class);
       int largestIndexCount = 0;
 
-      for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+      for (ChunkSectionLayer layer : ChunkSectionLayer.all()) {
          drawGroups.put(layer, new Int2ObjectOpenHashMap());
       }
 
       List<DynamicUniforms.ChunkSectionInfo> sectionInfos = new ArrayList<>();
+      // All sections share the frame's model-view matrix; cloning it per section was
+      // one of the draw-list's largest per-frame allocations (ADR 0030).
+      Matrix4f sectionModelView = new Matrix4f(modelViewMatrix);
       GpuTextureView blockAtlas = this.textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
       int textureAtlasWidth = blockAtlas.getWidth(0);
       int textureAtlasHeight = blockAtlas.getHeight(0);
@@ -628,7 +631,7 @@ public class LevelRenderer implements AutoCloseable {
                long now = Util.getMillis();
                int uboIndex = -1;
 
-               for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+               for (ChunkSectionLayer layer : ChunkSectionLayer.all()) {
                   SectionMesh.SectionDraw draw = sectionMesh.getSectionDraw(layer);
                   SectionRenderDispatcher.RenderSectionBufferSlice slice = this.sectionRenderDispatcher.getRenderSectionSlice(sectionMesh, layer);
                   if (slice != null && draw != null && (!draw.hasCustomIndexBuffer() || slice.indexBuffer() != null)) {
@@ -636,7 +639,7 @@ public class LevelRenderer implements AutoCloseable {
                         uboIndex = sectionInfos.size();
                         sectionInfos.add(
                            new DynamicUniforms.ChunkSectionInfo(
-                              new Matrix4f(modelViewMatrix),
+                              sectionModelView,
                               renderOffset.getX(),
                               renderOffset.getY(),
                               renderOffset.getZ(),

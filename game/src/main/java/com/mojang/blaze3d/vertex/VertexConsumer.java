@@ -95,6 +95,9 @@ public interface VertexConsumer {
    }
 
    default void putBakedQuad(final PoseStack.Pose pose, final BakedQuad quad, final QuadInstance instance) {
+      if (VertexMath.putBakedQuad(this, pose, quad, instance)) {
+         return;
+      }
       Vector3fc normalVec = quad.direction().getUnitVec3f();
       Matrix4f matrix = pose.pose();
       Vector3f normal = pose.transformNormal(normalVec, new Vector3f());
@@ -125,13 +128,11 @@ public interface VertexConsumer {
    }
 
    default VertexConsumer addVertex(final Matrix4fc pose, final float x, final float y, final float z) {
-      Vector3f pos = pose.transformPosition(x, y, z, new Vector3f());
-      return this.addVertex(pos.x(), pos.y(), pos.z());
+      return VertexMath.addVertex(this, pose, x, y, z);
    }
 
    default VertexConsumer addVertexWith2DPose(final Matrix3x2fc pose, final float x, final float y) {
-      Vector2f pos = pose.transformPosition(x, y, new Vector2f());
-      return this.addVertex(pos.x(), pos.y(), 0.0F);
+      return VertexMath.addVertexWith2DPose(this, pose, x, y);
    }
 
    default VertexConsumer setNormal(final PoseStack.Pose pose, final float x, final float y, final float z) {

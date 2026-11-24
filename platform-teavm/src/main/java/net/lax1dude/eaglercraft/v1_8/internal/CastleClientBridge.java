@@ -361,6 +361,21 @@ public class CastleClientBridge {
 			+ " && window.CastleClient.clearChat);")
 	public static native boolean isClearChatEnabled();
 
+	/** Reads one of the shell's boolean mod flags (toggle sprint/sneak, chat shrink, Easy F3). */
+	@JSBody(params = { "name" }, script = "if (typeof window === \"undefined\" || !window.CastleClient) return false;"
+			+ " return !!window.CastleClient[name];")
+	public static native boolean getCastleBoolean(String name);
+
+	/** Publishes the game option's actual value back to the shell card. */
+	@JSBody(params = { "name", "value" }, script = "if (typeof window !== \"undefined\" && window.CastleClient)"
+			+ " window.CastleClient[name] = !!value;")
+	public static native void setCastleBoolean(String name, boolean value);
+
+	/** Reads a numeric shell setting (Chat Shrink's scale). */
+	@JSBody(params = { "name", "def" }, script = "if (typeof window === \"undefined\" || !window.CastleClient) return def;"
+			+ " var v = window.CastleClient[name]; return (typeof v === \"number\" && isFinite(v)) ? v : def;")
+	public static native double getCastleNumber(String name, double def);
+
 	/** Stores one captured screenshot in the browser gallery. */
 	@JSBody(params = { "width", "height", "rgba" }, script = "if (typeof window !== \"undefined\""
 			+ " && window.CastleClient && window.CastleClient.storeScreenshot) {"

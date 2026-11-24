@@ -211,6 +211,10 @@ function menuState(cdp) {
       freelook: !!document.querySelector('.castle-mod-row[data-mod-id="freelook"]'),
       clearChat: !!document.querySelector('.castle-mod-row[data-mod-id="clear-chat"]'),
       customScoreboard: !!document.querySelector('.castle-mod-row[data-mod-id="custom-scoreboard"]'),
+      toggleSprint: !!document.querySelector('.castle-mod-row[data-mod-id="toggle-sprint"]'),
+      toggleSneak: !!document.querySelector('.castle-mod-row[data-mod-id="toggle-sneak"]'),
+      chatShrink: !!document.querySelector('.castle-mod-row[data-mod-id="chat-shrink"]'),
+      easyF3: !!document.querySelector('.castle-mod-row[data-mod-id="easy-f3"]'),
       navItems: document.querySelectorAll(".castle-nav-item").length,
       navSelected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
       placeholders: document.querySelectorAll(".castle-mod-empty").length,
@@ -316,7 +320,7 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 30 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.clearChat && menu.customScoreboard,
+    menu.rows === 34 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.clearChat && menu.customScoreboard && menu.toggleSprint && menu.toggleSneak && menu.chatShrink && menu.easyF3,
     JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, freelook: menu.freelook, clearChat: menu.clearChat, customScoreboard: menu.customScoreboard }));
   check("category sidebar has seven sections with All selected",
     menu.navItems === 7 && menu.navSelected === "All", JSON.stringify({ navItems: menu.navItems, navSelected: menu.navSelected }));
@@ -346,7 +350,7 @@ async function main() {
   })()`);
   check("search filters the mod list",
     searchFilter.filtered && searchFilter.filtered.length === 1 && searchFilter.filtered[0] === "fullbright"
-      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 30 && searchFilter.placeholders >= 8,
+      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 34 && searchFilter.placeholders >= 8,
     JSON.stringify(searchFilter));
 
   const categoryFilter = await evaluate(cdp, `(() => {
@@ -361,12 +365,13 @@ async function main() {
       };
     };
     const combat = pick("Combat");
+    const movement = pick("Movement");
     const misc = pick("Misc");
     const gui = pick("Gui");
     const all = buttons.find(function (b) { return b.textContent === "All"; });
     if (all) all.click();
     return {
-      combat: combat, misc: misc, gui: gui,
+      combat: combat, movement: movement, misc: misc, gui: gui,
       restored: document.querySelectorAll(".castle-mod-row").length,
       selectedAfterAll: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || ""
     };
@@ -381,17 +386,22 @@ async function main() {
       && inCategory(categoryFilter.combat, "low-fire")
       && !inCategory(categoryFilter.combat, "fullbright")
       && !inCategory(categoryFilter.combat, "freelook")
-      && categoryFilter.restored === 30
+      && categoryFilter.restored === 34
       && categoryFilter.selectedAfterAll === "All",
     JSON.stringify(categoryFilter));
-  check("Freelook is in Misc, Fullbright and Clear Chat are in Gui",
+  check("Freelook is in Misc, Fullbright/Clear Chat/Chat Shrink/Easy F3 are in Gui, Toggle Sprint/Sneak are in Movement",
     inCategory(categoryFilter.misc, "freelook")
       && !inCategory(categoryFilter.misc, "no-hurt-cam")
       && inCategory(categoryFilter.gui, "fullbright")
       && inCategory(categoryFilter.gui, "clear-chat")
+      && inCategory(categoryFilter.gui, "chat-shrink")
+      && inCategory(categoryFilter.gui, "easy-f3")
       && !inCategory(categoryFilter.gui, "smaller-tools")
-      && !inCategory(categoryFilter.gui, "low-fire"),
-    JSON.stringify({ misc: categoryFilter.misc, gui: categoryFilter.gui }));
+      && !inCategory(categoryFilter.gui, "low-fire")
+      && inCategory(categoryFilter.movement, "toggle-sprint")
+      && inCategory(categoryFilter.movement, "toggle-sneak")
+      && !inCategory(categoryFilter.movement, "freelook"),
+    JSON.stringify({ movement: categoryFilter.movement, misc: categoryFilter.misc, gui: categoryFilter.gui }));
 
   const fullbright = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="fullbright"]');
@@ -474,7 +484,7 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
 
   const newModToggles = await evaluate(cdp, `(() => {
-    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", "clear-chat": "clearChat", "custom-scoreboard": "customScoreboard" };
+    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", "clear-chat": "clearChat", "custom-scoreboard": "customScoreboard", "toggle-sprint": "toggleSprint", "toggle-sneak": "toggleCrouch", "chat-shrink": "chatShrink", "easy-f3": "easyF3" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -489,11 +499,73 @@ async function main() {
     });
     return out;
   })()`);
-  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "clear-chat", "custom-scoreboard"].forEach(function (id) {
+  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "clear-chat", "custom-scoreboard", "toggle-sprint", "toggle-sneak", "chat-shrink", "easy-f3"].forEach(function (id) {
     check(id + " flips its flag", newModToggles[id].on === true && newModToggles[id].off === true,
       JSON.stringify(newModToggles[id]));
     check(id + " state persists", newModToggles[id].stored === false, JSON.stringify(newModToggles[id]));
   });
+
+  const optionSync = await evaluate(cdp, `(async () => {
+    const click = function (id) {
+      const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
+      const button = row && row.querySelector(".castle-toggle");
+      if (button) button.click();
+    };
+    const readOptions = async () => {
+      for (const key of Object.keys(localStorage)) {
+        if (!/\\.g$/.test(key)) continue;
+        try {
+          const bytes = Uint8Array.from(atob(localStorage.getItem(key)), (c) => c.charCodeAt(0));
+          const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+          if (text.includes("toggleSprint:")) return text;
+        } catch (error) { /* not the options blob */ }
+      }
+      return "";
+    };
+    const values = (text) => ({
+      sprint: /toggleSprint:true/.test(text),
+      sneak: /toggleCrouch:true/.test(text),
+      chat: /chatScale:0\\.6/.test(text)
+    });
+    const lines = (text) => String(text || "").split("\\n")
+      .filter((line) => /^(toggleSprint|toggleCrouch|chatScale):/.test(line)).join(",");
+    window.CastleClient.chatShrinkScale = 0.6;
+    click("toggle-sprint"); click("toggle-sneak"); click("chat-shrink"); click("easy-f3");
+    await new Promise((r) => setTimeout(r, 1500));
+    const on = {
+      sprint: window.CastleClient.toggleSprint,
+      sneak: window.CastleClient.toggleCrouch,
+      chat: window.CastleClient.chatShrink,
+      f3: window.CastleClient.easyF3
+    };
+    const onText = await readOptions();
+    click("toggle-sprint"); click("toggle-sneak"); click("chat-shrink"); click("easy-f3");
+    await new Promise((r) => setTimeout(r, 1500));
+    const offText = await readOptions();
+    return {
+      on: on,
+      onOptions: values(onText),
+      onLines: lines(onText),
+      off: {
+        sprint: window.CastleClient.toggleSprint,
+        sneak: window.CastleClient.toggleCrouch,
+        chat: window.CastleClient.chatShrink,
+        f3: window.CastleClient.easyF3
+      },
+      offOptions: values(offText),
+      offLines: lines(offText)
+    };
+  })()`);
+  check("movement/chat/F3 mods drive the game options",
+    optionSync.on.sprint === true && optionSync.on.sneak === true
+      && optionSync.on.chat === true && optionSync.on.f3 === true
+      && optionSync.off.sprint === false && optionSync.off.sneak === false
+      && optionSync.off.chat === false && optionSync.off.f3 === false
+      && optionSync.onOptions.sprint === true && optionSync.onOptions.sneak === true
+      && optionSync.onOptions.chat === true
+      && optionSync.offOptions.sprint === false && optionSync.offOptions.sneak === false
+      && optionSync.offOptions.chat === false,
+    JSON.stringify(optionSync));
 
   const passwordDefault = await evaluate(cdp, `(() => ({
     flag: window.CastleClient.passwordHider === true,
@@ -521,6 +593,27 @@ async function main() {
     freelookSettings.enabledByDefault === true && freelookSettings.keybinds === 1
       && freelookSettings.selects === 2 && freelookSettings.checks === 1,
     JSON.stringify(freelookSettings));
+
+  const chatShrinkSettings = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="chat-shrink"]');
+    if (!row) return { error: "missing chat shrink row" };
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const panel = document.getElementById("castle-mod-settings");
+    const range = panel && panel.querySelector('input[type="range"]');
+    const value = panel && panel.querySelector(".castle-setting-value");
+    if (range) {
+      range.value = "0.6";
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    const stored = window.CastleClient && window.CastleClient.chatShrinkScale;
+    const back = document.getElementById("castle-mod-back");
+    if (back) back.click();
+    return { range: !!range, value: !!value, stored: stored };
+  })()`);
+  check("Chat Shrink has a working size slider",
+    chatShrinkSettings.range === true && chatShrinkSettings.value === true
+      && Math.abs(chatShrinkSettings.stored - 0.6) < 1.0E-6,
+    JSON.stringify(chatShrinkSettings));
 
   const outlineSettings = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="block-outline"]');

@@ -243,6 +243,17 @@ public class CastleClientBridge {
 		return false;
 	}
 
+	public static boolean getCastleBoolean(String name) {
+		return false;
+	}
+
+	public static void setCastleBoolean(String name, boolean value) {
+	}
+
+	public static double getCastleNumber(String name, double def) {
+		return def;
+	}
+
 	public static void storeCastleScreenshot(int width, int height, String rgba) {
 		// No browser gallery outside the browser client.
 	}

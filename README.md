@@ -64,6 +64,11 @@ optimizations):
 - **Shared layer array and model-view matrix.** `ChunkSectionLayer.all()` avoids
   cloning the enum array in terrain loops, and all of a frame's terrain uniforms
   share one model-view matrix instead of cloning it per visible section.
+- **Terrain draw-list reuse.** The frame's group maps/list objects, section-info
+  records, model-view matrix and row buffer are reused, and each section's
+  uber-buffer slice is cached until an upload or translucent re-sort invalidates
+  it. Building the terrain draw list no longer allocates a record, a draw object
+  and a few lists per visible section every frame.
 - **Single-thread lock elision.** In the browser, `PalettedContainer`'s
   `ThreadingDetector` skips its lock and semaphore: the page's game thread is
   the only thread that can touch that container, and the integrated server runs

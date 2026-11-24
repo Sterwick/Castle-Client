@@ -75,6 +75,11 @@ public class DynamicUniforms implements AutoCloseable {
       return this.chunkSections.writeUniforms(infos);
    }
 
+   /** The per-frame list form, so the terrain draw list does not build a temporary array. */
+   public GpuBufferSlice[] writeChunkSections(final java.util.List<DynamicUniforms.ChunkSectionInfo> infos) {
+      return this.chunkSections.writeUniforms(infos);
+   }
+
    /** The model-view matrix all of a frame's terrain sections share (ADR 0022/0030). */
    public GpuBufferSlice writeTerrainTransform(final Matrix4fc modelView) {
       return this.terrainTransforms.writeUniform(new DynamicUniforms.TerrainTransform(modelView));
@@ -87,8 +92,47 @@ public class DynamicUniforms implements AutoCloseable {
       }
    }
 
-   public record ChunkSectionInfo(Matrix4fc modelView, int x, int y, int z, float visibility, int textureAtlasWidth, int textureAtlasHeight)
-      implements DynamicUniformStorage.DynamicUniform {
+   /**
+    * Reused across frames from {@code LevelRenderer}'s pool: one object per visible
+    * section per frame was a steady garbage source on the web build.
+    */
+   public static final class ChunkSectionInfo implements DynamicUniformStorage.DynamicUniform {
+      private Matrix4fc modelView;
+      private int x;
+      private int y;
+      private int z;
+      private float visibility;
+      private int textureAtlasWidth;
+      private int textureAtlasHeight;
+
+      public ChunkSectionInfo set(final Matrix4fc modelView, final int x, final int y, final int z, final float visibility,
+            final int textureAtlasWidth, final int textureAtlasHeight) {
+         this.modelView = modelView;
+         this.x = x;
+         this.y = y;
+         this.z = z;
+         this.visibility = visibility;
+         this.textureAtlasWidth = textureAtlasWidth;
+         this.textureAtlasHeight = textureAtlasHeight;
+         return this;
+      }
+
+      public int x() {
+         return this.x;
+      }
+
+      public int y() {
+         return this.y;
+      }
+
+      public int z() {
+         return this.z;
+      }
+
+      public float visibility() {
+         return this.visibility;
+      }
+
       @Override
       public void write(final ByteBuffer buffer) {
          Std140Builder.intoBuffer(buffer)

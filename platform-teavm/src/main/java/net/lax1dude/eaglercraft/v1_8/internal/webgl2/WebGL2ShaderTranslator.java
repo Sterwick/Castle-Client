@@ -50,7 +50,8 @@ public final class WebGL2ShaderTranslator {
 		int versionIdx = source.indexOf("#version");
 		if (versionIdx < 0) {
 			// no version directive at all — prepend a full ES header
-			return ES_HEADER + EAGLER_PACK_HEADER + precision + source;
+			return ES_HEADER + (type == ShaderType.VERTEX && source.contains("#define CASTLE_DRAW_ROWS")
+					? "#extension GL_ANGLE_multi_draw : require\n" : "") + EAGLER_PACK_HEADER + precision + source;
 		}
 
 		// find the end of the #version line
@@ -65,6 +66,10 @@ public final class WebGL2ShaderTranslator {
 		StringBuilder sb = new StringBuilder(source.length() + 128);
 		sb.append(before);
 		sb.append(ES_HEADER);
+		// #extension must precede the precision statements the translator injects.
+		if (type == ShaderType.VERTEX && source.contains("#define CASTLE_DRAW_ROWS")) {
+			sb.append("#extension GL_ANGLE_multi_draw : require\n");
+		}
 		sb.append(EAGLER_PACK_HEADER);
 		// only inject default precision if the shader doesn't set its own first
 		if (!after.contains("precision ")) {

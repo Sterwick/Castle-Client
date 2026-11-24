@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.OptionalDouble;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import net.minecraft.SharedConstants;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Camera;
@@ -691,7 +693,8 @@ public class LevelRenderer implements AutoCloseable {
                            firstIndex,
                            draw.indexCount(),
                            baseVertex,
-                           (sectionUbos, uploader) -> uploader.upload("ChunkSection", sectionUbos[finalUboIndex])
+                           (sectionUbos, uploader) -> uploader.upload("ChunkSection", sectionUbos[finalUboIndex]),
+                           finalUboIndex
                         )
                      );
                   }
@@ -703,7 +706,15 @@ public class LevelRenderer implements AutoCloseable {
       }
 
       GpuBufferSlice[] chunkSectionInfos = RenderSystem.getDynamicUniforms().writeChunkSections(sectionInfos.toArray(new DynamicUniforms.ChunkSectionInfo[0]));
-      return new ChunkSectionsToRender(blockAtlas, drawGroups, largestIndexCount, chunkSectionInfos);
+      ByteBuffer sectionRows = ByteBuffer.allocateDirect(sectionInfos.size() * 16).order(ByteOrder.LITTLE_ENDIAN);
+
+      for (DynamicUniforms.ChunkSectionInfo info : sectionInfos) {
+         sectionRows.putInt(info.x()).putInt(info.y()).putInt(info.z()).putFloat(info.visibility());
+      }
+
+      sectionRows.flip();
+      GpuBufferSlice terrainTransform = RenderSystem.getDynamicUniforms().writeTerrainTransform(sectionModelView);
+      return new ChunkSectionsToRender(blockAtlas, drawGroups, largestIndexCount, chunkSectionInfos, terrainTransform, sectionRows);
    }
 
    private void compileSections(final CameraRenderState camera) {

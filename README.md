@@ -39,6 +39,14 @@ optimizations):
   `MeshWorkerCompiler` and `mesh-worker.wasm` mesh sections off the main thread,
   with a bounded inline path for blocks the player just changed. ADR 0023 is
   therefore already in the build.
+- **Terrain multi-draw (ADR 0022).** Where the browser has `WEBGL_multi_draw`,
+  solid and cutout sections sharing a vertex heap are submitted with
+  `multiDrawElementsWEBGL`: 32-bit sequential quad indices and one draw-row
+  uniform block indexed by `gl_DrawID` carry each section's position and fade.
+  Translucent sections keep their sorted per-section index buffers and are still
+  drawn one at a time. Without the extension, or if the draw-row shader fails to
+  compile, the stock terrain pipelines are used automatically. Append
+  `?multidraw=off` to the page URL to compare against the stock path.
 - **Lazy data fixer.** The data fixer is built on first use instead of at
   start-up. The browser also turns off `CHECK_DATA_FIXER_SCHEMA`, which was
   building every schema since 2013 only to discard the result. Old worlds and
@@ -69,10 +77,6 @@ Incari is GPL-3.0 with a Minecraft linking exception.
 Not enabled, because they cannot be copied safely into Castle's 26.2 renderer
 without changing the picture or risking a PvP-visible difference:
 
-- **ADR 0022 terrain multi-draw.** Castle's renderer still submits per-section
-  draws, and WebGL2 has no base-vertex/base-instance argument. Incari's path
-  needs a rebased index format plus a `gl_DrawID` shader rewrite; without both,
-  multi-draw cannot preserve per-section uniforms.
 - **ADR 0030 facing culling, draw-list persistence, animated-sprite culling,
   HUD texture caching and chest baking.** Each depends on Incari's own mesher
   tables, atlas tracking or GUI stratum pipeline. The safe allocation and lock

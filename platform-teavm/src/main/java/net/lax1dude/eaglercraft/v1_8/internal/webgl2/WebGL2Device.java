@@ -44,9 +44,12 @@ import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
+import net.minecraft.client.renderer.MultiDrawTerrain;
 import net.minecraft.client.renderer.ShaderDefines;
 import net.minecraft.resources.Identifier;
 
+import org.jspecify.annotations.Nullable;
+import org.teavm.jso.JSObject;
 import org.teavm.jso.webgl.WebGLTexture;
 
 /**
@@ -71,6 +74,9 @@ public class WebGL2Device implements GpuDeviceBackend {
 	private final DeviceInfo deviceInfo;
 	private final boolean anisotropySupported;
 	private final WebGL2VertexArray vertexArrayCache;
+	private final @Nullable JSObject multiDraw;
+	private final @Nullable QuadIndices quadIndices;
+	private final @Nullable DrawRows drawRows;
 
 	private WebGL2CommandEncoder encoder;
 
@@ -109,6 +115,24 @@ public class WebGL2Device implements GpuDeviceBackend {
 			uboAlign = 256;
 		}
 
+		// WEBGL_multi_draw: terrain reads its per-section data from a draw-row UBO
+		// by gl_DrawID, so one call can cover many sections (ADR 0022).
+		this.multiDraw = WebGL2MultiDraw.allowMultiDraw() ? WebGL2MultiDraw.extension(gl) : null;
+		if (this.multiDraw != null) {
+			int uniformBindings = gl.getParameteri(WebGL2Const.GL_MAX_UNIFORM_BUFFER_BINDINGS);
+			int drawRowsBinding = Math.max(0, uniformBindings - 1);
+			this.quadIndices = new QuadIndices(gl);
+			this.drawRows = new DrawRows(gl, drawRowsBinding, uboAlign);
+		} else {
+			this.quadIndices = null;
+			this.drawRows = null;
+		}
+		MultiDrawTerrain.setSupported(this.multiDraw != null);
+		if (this.multiDraw != null) {
+			enabledExtensions.add("WEBGL_multi_draw");
+		}
+		System.out.println("[Castle] terrain multi-draw " + (this.multiDraw != null ? "enabled (WEBGL_multi_draw)" : "unavailable"));
+
 		DeviceLimits limits = new DeviceLimits(maxAnisotropy, uboAlign, maxTextureSize, Long.MAX_VALUE, 0, maxColorAttachments);
 		// ALL device features false (recon §3): no multiDraw*, no drawIndirect, no
 		// baseInstance (nonZeroFirstInstance), no persistent mapping.
@@ -123,6 +147,34 @@ public class WebGL2Device implements GpuDeviceBackend {
 
 	public WebGL2RenderingContextExt gl() {
 		return this.gl;
+	}
+
+	boolean multiDraw() {
+		return this.multiDraw != null;
+	}
+
+	JSObject multiDrawExtension() {
+		JSObject extension = this.multiDraw;
+		if (extension == null) {
+			throw new IllegalStateException("No WEBGL_multi_draw");
+		}
+		return extension;
+	}
+
+	QuadIndices quadIndices() {
+		QuadIndices indices = this.quadIndices;
+		if (indices == null) {
+			throw new IllegalStateException("No WEBGL_multi_draw");
+		}
+		return indices;
+	}
+
+	DrawRows drawRows() {
+		DrawRows rows = this.drawRows;
+		if (rows == null) {
+			throw new IllegalStateException("No WEBGL_multi_draw");
+		}
+		return rows;
 	}
 
 	public WebGL2VertexArray vertexArrayCache() {
@@ -281,16 +333,26 @@ public class WebGL2Device implements GpuDeviceBackend {
 	private WebGL2RenderPipeline compilePipeline(final RenderPipeline pipeline, final ShaderSource shaderSource) {
 		WebGL2ShaderModule vsh = this.getOrCompileShader(pipeline.getVertexShader(), ShaderType.VERTEX, pipeline.getShaderDefines(), shaderSource);
 		WebGL2ShaderModule fsh = this.getOrCompileShader(pipeline.getFragmentShader(), ShaderType.FRAGMENT, pipeline.getShaderDefines(), shaderSource);
+		boolean drawRows = this.multiDraw != null && pipeline.getShaderDefines().flags().contains("CASTLE_DRAW_ROWS");
 		if (vsh == WebGL2ShaderModule.INVALID_SHADER || fsh == WebGL2ShaderModule.INVALID_SHADER) {
-			return new WebGL2RenderPipeline(pipeline, WebGL2Program.INVALID_PROGRAM);
+			if (drawRows) {
+				MultiDrawTerrain.setSupported(false);
+			}
+			return new WebGL2RenderPipeline(pipeline, WebGL2Program.INVALID_PROGRAM, false);
 		}
 		try {
 			WebGL2Program program = WebGL2Program.link(this.gl, vsh, fsh, pipeline.getVertexFormatBindings(), pipeline.getLocation().toString());
 			program.setupBindGroupLayouts(pipeline.getBindGroupLayouts());
-			return new WebGL2RenderPipeline(pipeline, program);
+			if (drawRows) {
+				program.bindUniformBlock("ChunkSection", this.drawRows().binding());
+			}
+			return new WebGL2RenderPipeline(pipeline, program, drawRows);
 		} catch (WebGL2ShaderException | IllegalArgumentException e) {
 			System.err.println("eagler-webgl2: couldn't compile pipeline " + pipeline.getLocation() + ": " + e.getMessage());
-			return new WebGL2RenderPipeline(pipeline, WebGL2Program.INVALID_PROGRAM);
+			if (drawRows) {
+				MultiDrawTerrain.setSupported(false);
+			}
+			return new WebGL2RenderPipeline(pipeline, WebGL2Program.INVALID_PROGRAM, false);
 		}
 	}
 

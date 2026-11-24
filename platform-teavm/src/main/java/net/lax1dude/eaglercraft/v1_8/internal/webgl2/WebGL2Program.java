@@ -207,6 +207,14 @@ public class WebGL2Program implements AutoCloseable {
 		}
 	}
 
+	/** Binds a named uniform block at a fixed binding point (the multi-draw rows use the last one). */
+	public void bindUniformBlock(final String name, final int binding) {
+		int index = this.gl.getUniformBlockIndex(this.programId, name);
+		if ((index & 0xFFFFFFFFL) != 0xFFFFFFFFL) {
+			this.gl.uniformBlockBinding(this.programId, index, binding);
+		}
+	}
+
 	@Override
 	public void close() {
 		if (this.programId != null && this.gl != null) {

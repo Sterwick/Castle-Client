@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.Transparency;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.Locale;
+import net.minecraft.client.renderer.MultiDrawTerrain;
 import net.minecraft.client.renderer.RenderPipelines;
 
 public enum ChunkSectionLayer {
@@ -40,6 +41,13 @@ public enum ChunkSectionLayer {
    }
 
    public RenderPipeline pipeline() {
+      if (MultiDrawTerrain.supported()) {
+         return switch (this) {
+            case SOLID -> RenderPipelines.SOLID_TERRAIN_MULTIDRAW;
+            case CUTOUT -> RenderPipelines.CUTOUT_TERRAIN_MULTIDRAW;
+            case TRANSLUCENT -> RenderPipelines.TRANSLUCENT_TERRAIN_MULTIDRAW;
+         };
+      }
       return this.pipeline;
    }
 

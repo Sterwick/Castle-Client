@@ -116,6 +116,10 @@ public final class WebGL2Const {
 	public static final int GL_MAX_TEXTURE_SIZE = 3379;
 	public static final int GL_MAX_COLOR_ATTACHMENTS = 36063;
 	public static final int GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT = 35380;
+	public static final int GL_MAX_UNIFORM_BUFFER_BINDINGS = 35375;
+	public static final int GL_UNSIGNED_INT = 5125;
+	public static final int GL_STATIC_DRAW = 35044;
+	public static final int GL_DYNAMIC_DRAW = 35048;
 	public static final int GL_VENDOR = 7936;
 	public static final int GL_RENDERER = 7937;
 	public static final int GL_VERSION = 7938;

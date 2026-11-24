@@ -10,6 +10,7 @@
 
 package net.lax1dude.eaglercraft.v1_8.internal.webgl2;
 
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Collection;
 import java.util.HashMap;
@@ -174,7 +175,14 @@ public class WebGL2RenderPass implements RenderPassBackend {
 	@Override
 	public <T> void drawMultipleIndexed(final Collection<RenderPass.Draw<T>> draws, final GpuBuffer defaultIndexBuffer,
 			final IndexType defaultIndexType, final Collection<String> dynamicUniforms, final T uniformArgument) {
-		this.encoder.executeDrawMultiple(this, draws, defaultIndexBuffer, defaultIndexType, uniformArgument);
+		this.encoder.executeDrawMultiple(this, draws, defaultIndexBuffer, defaultIndexType, uniformArgument, null);
+	}
+
+	@Override
+	public <T> void drawMultipleIndexed(final Collection<RenderPass.Draw<T>> draws, final GpuBuffer defaultIndexBuffer,
+			final IndexType defaultIndexType, final Collection<String> dynamicUniforms, final T uniformArgument,
+			final @org.jspecify.annotations.Nullable ByteBuffer multiDrawRows) {
+		this.encoder.executeDrawMultiple(this, draws, defaultIndexBuffer, defaultIndexType, uniformArgument, multiDrawRows);
 	}
 
 	// ==== unsupported GPU multi-draw / indirect paths (DeviceFeatures all false) ====

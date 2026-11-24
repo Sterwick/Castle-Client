@@ -17,9 +17,18 @@ out float sphericalVertexDistance;
 out float cylindricalVertexDistance;
 out vec4 vertexColor;
 out vec2 texCoord0;
+#ifdef CASTLE_DRAW_ROWS
+flat out float castleChunkVisibility;
+#endif
 
 void main() {
-    vec3 pos = Position + vec3(ChunkPosition - CameraBlockPos) + CameraOffset;
+#ifdef CASTLE_DRAW_ROWS
+    ivec3 chunkPosition = CastleDrawRows[gl_DrawID].xyz;
+    castleChunkVisibility = intBitsToFloat(CastleDrawRows[gl_DrawID].w);
+#else
+    ivec3 chunkPosition = ChunkPosition;
+#endif
+    vec3 pos = Position + vec3(chunkPosition - CameraBlockPos) + CameraOffset;
     gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
 
     sphericalVertexDistance = fog_spherical_distance(pos);

@@ -63,6 +63,9 @@ optimizations):
 - **Terrain heap and staging sizes** were already reduced and split per layer
   for the web build; those sizes are kept.
 
+The adapted classes are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md);
+Incari is GPL-3.0 with a Minecraft linking exception.
+
 Not enabled, because they cannot be copied safely into Castle's 26.2 renderer
 without changing the picture or risking a PvP-visible difference:
 

@@ -131,6 +131,18 @@ public class Hud {
    private static final Identifier HEART_VEHICLE_CONTAINER_SPRITE = Identifier.withDefaultNamespace("hud/heart/vehicle_container");
    private static final Identifier HEART_VEHICLE_FULL_SPRITE = Identifier.withDefaultNamespace("hud/heart/vehicle_full");
    private static final Identifier HEART_VEHICLE_HALF_SPRITE = Identifier.withDefaultNamespace("hud/heart/vehicle_half");
+   // Castle Client: Health Indicators' world-space hearts.
+   private static final Identifier INDICATOR_HEART_CONTAINER = Identifier.withDefaultNamespace("hud/heart/container");
+   private static final Identifier INDICATOR_HEART_FULL = Identifier.withDefaultNamespace("hud/heart/full");
+   private static final Identifier INDICATOR_HEART_HALF = Identifier.withDefaultNamespace("hud/heart/half");
+   private static final Identifier INDICATOR_HEART_POISONED_FULL = Identifier.withDefaultNamespace("hud/heart/poisoned_full");
+   private static final Identifier INDICATOR_HEART_POISONED_HALF = Identifier.withDefaultNamespace("hud/heart/poisoned_half");
+   private static final Identifier INDICATOR_HEART_WITHERED_FULL = Identifier.withDefaultNamespace("hud/heart/withered_full");
+   private static final Identifier INDICATOR_HEART_WITHERED_HALF = Identifier.withDefaultNamespace("hud/heart/withered_half");
+   private static final Identifier INDICATOR_HEART_FROZEN_FULL = Identifier.withDefaultNamespace("hud/heart/frozen_full");
+   private static final Identifier INDICATOR_HEART_FROZEN_HALF = Identifier.withDefaultNamespace("hud/heart/frozen_half");
+   private static final Identifier INDICATOR_HEART_ABSORBING_FULL = Identifier.withDefaultNamespace("hud/heart/absorbing_full");
+   private static final Identifier INDICATOR_HEART_ABSORBING_HALF = Identifier.withDefaultNamespace("hud/heart/absorbing_half");
    private static final Identifier VIGNETTE_LOCATION = Identifier.withDefaultNamespace("textures/misc/vignette.png");
    public static final Identifier NAUSEA_LOCATION = Identifier.withDefaultNamespace("textures/misc/nausea.png");
    private static final Identifier SPYGLASS_SCOPE_LOCATION = Identifier.withDefaultNamespace("textures/misc/spyglass_scope.png");
@@ -1227,8 +1239,9 @@ public class Hud {
       double forwardZ = Mth.cos(yaw) * Mth.cos(pitch);
       int screenWidth = graphics.guiWidth();
       int screenHeight = graphics.guiHeight();
-      int barWidth = 36;
-      int barHeight = 4;
+      int heartSize = 9;
+      int heartStep = 8;
+      int heartsPerRow = 10;
 
       for (Entity entity : this.minecraft.level.entitiesForRendering()) {
          if (!(entity instanceof LivingEntity living)
@@ -1259,22 +1272,62 @@ public class Hud {
 
          int centerX = (int)Math.round((screen.x * 0.5 + 0.5) * screenWidth);
          int top = (int)Math.round((0.5 - screen.y * 0.5) * screenHeight);
-         if (centerX < -barWidth || centerX > screenWidth + barWidth || top < -barHeight || top > screenHeight + barHeight) {
+         if (centerX < -80 || centerX > screenWidth + 80 || top < -80 || top > screenHeight + 80) {
             continue;
          }
 
-         int left = centerX - barWidth / 2;
-         float ratio = Mth.clamp(living.getHealth() / living.getMaxHealth(), 0.0F, 1.0F);
-         int fillWidth = Math.max(1, Math.round(barWidth * ratio));
-         int fillColor = ratio >= 0.66F ? 0xFF37D24B : ratio >= 0.33F ? 0xFFFFD23A : 0xFFE14444;
-         int healthValue = (int)Math.ceil(living.getHealth());
-         String label = Integer.toString(healthValue);
-         Font font = this.getFont();
+         float health = Math.max(0.0F, living.getHealth());
+         float absorption = Math.max(0.0F, living.getAbsorptionAmount());
+         int healthHearts = Math.max(1, Mth.ceil(living.getMaxHealth() / 2.0F));
+         int absorptionHearts = Mth.ceil(absorption / 2.0F);
+         int totalHearts = healthHearts + absorptionHearts;
+         if (totalHearts <= 0) {
+            continue;
+         }
 
-         graphics.fill(left - 1, top - 1, left + barWidth + 1, top + barHeight + 1, 0xB0000000);
-         graphics.fill(left, top, left + barWidth, top + barHeight, 0xFF3A0C0C);
-         graphics.fill(left, top, left + fillWidth, top + barHeight, fillColor);
-         graphics.text(font, label, centerX - font.width(label) / 2, top - 10, fillColor, true);
+         boolean poisoned = living.hasEffect(MobEffects.POISON);
+         boolean withered = living.hasEffect(MobEffects.WITHER);
+         boolean frozen = living.getTicksFrozen() > 0;
+         Identifier full = poisoned ? INDICATOR_HEART_POISONED_FULL
+            : withered ? INDICATOR_HEART_WITHERED_FULL
+            : frozen ? INDICATOR_HEART_FROZEN_FULL
+            : INDICATOR_HEART_FULL;
+         Identifier half = poisoned ? INDICATOR_HEART_POISONED_HALF
+            : withered ? INDICATOR_HEART_WITHERED_HALF
+            : frozen ? INDICATOR_HEART_FROZEN_HALF
+            : INDICATOR_HEART_HALF;
+         int fullHealth = Math.min(healthHearts, (int)Math.floor(health / 2.0F));
+         boolean halfHealth = healthHearts > fullHealth && health - fullHealth * 2.0F >= 0.5F;
+         int fullAbsorption = Math.min(absorptionHearts, (int)Math.floor(absorption / 2.0F));
+         boolean halfAbsorption = absorptionHearts > fullAbsorption && absorption - fullAbsorption * 2.0F >= 0.5F;
+
+         for (int row = 0; row < (totalHearts + heartsPerRow - 1) / heartsPerRow; row++) {
+            int first = row * heartsPerRow;
+            int count = Math.min(heartsPerRow, totalHearts - first);
+            int rowWidth = count * heartStep + 1;
+            int left = centerX - rowWidth / 2;
+            int y = top - 4 - row * 10;
+
+            for (int col = 0; col < count; col++) {
+               int index = first + col;
+               int x = left + col * heartStep;
+               if (index < healthHearts) {
+                  graphics.blitSprite(RenderPipelines.GUI_TEXTURED, INDICATOR_HEART_CONTAINER, x, y, heartSize, heartSize);
+                  if (index < fullHealth) {
+                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, full, x, y, heartSize, heartSize);
+                  } else if (index == fullHealth && halfHealth) {
+                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, half, x, y, heartSize, heartSize);
+                  }
+               } else {
+                  int absorptionIndex = index - healthHearts;
+                  if (absorptionIndex < fullAbsorption) {
+                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, INDICATOR_HEART_ABSORBING_FULL, x, y, heartSize, heartSize);
+                  } else if (absorptionIndex == fullAbsorption && halfAbsorption) {
+                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, INDICATOR_HEART_ABSORBING_HALF, x, y, heartSize, heartSize);
+                  }
+               }
+            }
+         }
       }
    }
 

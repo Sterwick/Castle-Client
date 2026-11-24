@@ -406,9 +406,10 @@ async function main() {
       && inCategory(categoryFilter.movement, "toggle-sneak")
       && !inCategory(categoryFilter.movement, "freelook")
       && inCategory(categoryFilter.combat, "combo-counter")
-      && inCategory(categoryFilter.combat, "tnt-timer")
       && inCategory(categoryFilter.gui, "clock")
-      && inCategory(categoryFilter.misc, "creamy-keys"),
+      && inCategory(categoryFilter.misc, "creamy-keys")
+      && inCategory(categoryFilter.misc, "tnt-timer")
+      && !inCategory(categoryFilter.combat, "tnt-timer"),
     JSON.stringify({ movement: categoryFilter.movement, misc: categoryFilter.misc, gui: categoryFilter.gui }));
 
   const fullbright = await evaluate(cdp, `(() => {

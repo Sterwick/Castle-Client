@@ -1062,6 +1062,34 @@
 					description: "Turns the game's Sneak: Toggle setting on or off from here.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("toggleCrouch", on); } },
+				{ id: "combo-counter", name: "Combo Counter", flag: "comboCounter", category: "combat",
+					description: "Counts consecutive hits on entities. The count clears after a short pause.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("comboCounter", on); } },
+				{ id: "tnt-timer", name: "TNT Timer", flag: "tntTimer", category: "combat",
+					description: "Shows each primed TNT's remaining fuse above it.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("tntTimer", on); } },
+				{ id: "clock", name: "Clock", flag: "clock", category: "gui",
+					description: "Shows the overworld time as HH:MM at the top of the screen.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("clock", on); } },
+				{ id: "creamy-keys", name: "Creamy Keys", flag: "creamyKeys", category: "misc",
+					description: "Soft keyboard and mouse clicks on physical input. Right-click for volume and device toggles.",
+					enabled: false,
+					settings: [
+						{ key: "volume", label: "Volume", type: "range", min: 0.0, max: 1.0, step: 0.05, def: 0.5, format: "percent" },
+						{ key: "keyboard", label: "Keyboard clicks", type: "checkbox", def: true },
+						{ key: "mouse", label: "Mouse clicks", type: "checkbox", def: true }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var volume = parseFloat(values.volume);
+						window.CastleClient.creamyKeysVolume = isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.5;
+						window.CastleClient.creamyKeysKeyboard = !!values.keyboard;
+						window.CastleClient.creamyKeysMouse = !!values.mouse;
+					},
+					onToggle: function (on) { setModFlag("creamyKeys", on); } },
 				{ id: "freelook", name: "Freelook", flag: "freelook", category: "misc",
 					description: "Hold or toggle a key to look around without turning. Right-click for the key, mode, camera and invert settings.",
 					enabled: true,
@@ -1540,6 +1568,14 @@
 			var chatScaleState = parseFloat(state["chat-shrink.scale"]);
 			window.CastleClient.chatShrinkScale = isFinite(chatScaleState) ? chatScaleState : 0.75;
 			window.CastleClient.easyF3 = state["easy-f3"] === undefined ? false : !!state["easy-f3"];
+			window.CastleClient.comboCounter = state["combo-counter"] === undefined ? false : !!state["combo-counter"];
+			window.CastleClient.tntTimer = state["tnt-timer"] === undefined ? false : !!state["tnt-timer"];
+			window.CastleClient.clock = state.clock === undefined ? false : !!state.clock;
+			window.CastleClient.creamyKeys = state["creamy-keys"] === undefined ? false : !!state["creamy-keys"];
+			var creamyVolume = parseFloat(state["creamy-keys.volume"]);
+			window.CastleClient.creamyKeysVolume = isFinite(creamyVolume) ? creamyVolume : 0.5;
+			window.CastleClient.creamyKeysKeyboard = state["creamy-keys.keyboard"] === undefined ? true : !!state["creamy-keys.keyboard"];
+			window.CastleClient.creamyKeysMouse = state["creamy-keys.mouse"] === undefined ? true : !!state["creamy-keys.mouse"];
 			// Per-mod settings (currently the block outline colour) must be
 			// pushed before the game boots, not only when their panel is opened.
 			BUILTIN_MODS.forEach(function (mod) {

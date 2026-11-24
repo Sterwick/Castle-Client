@@ -67,6 +67,7 @@ public class MouseHandler {
    private void onButton(final long handle, final MouseButtonInfo rawButtonInfo, final @MouseButtonInfo.Action int action) {
       Window window = this.minecraft.getWindow();
       if (handle == window.handle()) {
+         net.minecraft.client.castle.creamy.CreamyKeys.mouse(rawButtonInfo.button(), action);
          this.minecraft.getFramerateLimitTracker().onInputReceived();
          if (this.minecraft.gui.screen() != null) {
             this.minecraft.setLastInputType(InputType.MOUSE);

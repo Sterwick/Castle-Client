@@ -2044,6 +2044,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
       net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.tick(this);
       net.minecraft.client.castle.freelook.FreelookManager.INSTANCE.tick(this);
       net.minecraft.client.castle.options.CastleOptionSync.tick(this);
+      net.minecraft.client.castle.combo.ComboCounter.tick(this);
 
       if (eaglerPerfEnabled) {
          long now = Util.getNanos();

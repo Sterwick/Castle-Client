@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.Window;
 import com.mojang.datafixers.util.Pair;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -66,6 +67,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
@@ -302,6 +304,9 @@ public class Hud {
             this.extractCastleTotemCounter(graphics, castleHudTop == 0 ? 3 : castleHudTop + 3);
             this.extractCastleMinimap(graphics, deltaTracker);
             net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.extractHud(graphics);
+            this.extractCastleClock(graphics);
+            this.extractCastleComboCounter(graphics);
+            this.extractCastleTntTimers(graphics);
             this.extractCastleHealthBars(graphics);
             this.extractEffects(graphics, deltaTracker);
             this.extractBossOverlay(graphics, deltaTracker);
@@ -1126,6 +1131,88 @@ public class Hud {
     * space and draws a small bar above each one, including other players.
     * Occlusion is ignored, which is why some servers treat this as cheating.
     */
+   private void extractCastleClock(final GuiGraphicsExtractor graphics) {
+      if (!CastleClientBridge.getCastleBoolean("clock") || this.minecraft.level == null) {
+         return;
+      }
+
+      long dayTime = Math.floorMod(this.minecraft.level.getOverworldClockTime(), 24000L);
+      int hours = (int)((dayTime / 1000L + 6L) % 24L);
+      int minutes = (int)(dayTime % 1000L * 60L / 1000L);
+      String label = String.format(Locale.ROOT, "%02d:%02d", hours, minutes);
+      Font font = this.getFont();
+      int x = graphics.guiWidth() / 2 - font.width(label) / 2;
+      graphics.fill(x - 4, 2, x + font.width(label) + 4, 13, 0x90000000);
+      graphics.text(font, label, x, 4, 0xFFFFFFFF, true);
+   }
+
+   private void extractCastleComboCounter(final GuiGraphicsExtractor graphics) {
+      if (!CastleClientBridge.getCastleBoolean("comboCounter")) {
+         return;
+      }
+
+      int count = net.minecraft.client.castle.combo.ComboCounter.count();
+      if (count <= 0) {
+         return;
+      }
+
+      String label = count + " COMBO";
+      Font font = this.getFont();
+      int x = graphics.guiWidth() / 2 - font.width(label) / 2;
+      int y = graphics.guiHeight() - 64;
+      graphics.fill(x - 4, y - 2, x + font.width(label) + 4, y + 10, 0x90000000);
+      graphics.text(font, label, x, y, count >= 10 ? 0xFFFFD23A : 0xFFFFFFFF, true);
+   }
+
+   private void extractCastleTntTimers(final GuiGraphicsExtractor graphics) {
+      if (!CastleClientBridge.getCastleBoolean("tntTimer") || this.minecraft.level == null || this.minecraft.player == null) {
+         return;
+      }
+
+      Camera camera = this.minecraft.gameRenderer.mainCamera();
+      Vec3 cameraPos = camera.position();
+      float yaw = camera.yRot() * Mth.DEG_TO_RAD;
+      float pitch = camera.xRot() * Mth.DEG_TO_RAD;
+      double forwardX = -Mth.sin(yaw) * Mth.cos(pitch);
+      double forwardY = -Mth.sin(pitch);
+      double forwardZ = Mth.cos(yaw) * Mth.cos(pitch);
+      int screenWidth = graphics.guiWidth();
+      int screenHeight = graphics.guiHeight();
+      Font font = this.getFont();
+
+      for (Entity entity : this.minecraft.level.entitiesForRendering()) {
+         if (!(entity instanceof PrimedTnt tnt) || tnt.isInvisible()) {
+            continue;
+         }
+
+         double dx = tnt.getX() - cameraPos.x();
+         double dy = tnt.getY() + tnt.getBbHeight() * 0.75 - cameraPos.y();
+         double dz = tnt.getZ() - cameraPos.z();
+         if (dx * dx + dy * dy + dz * dz > 64.0 * 64.0 || dx * forwardX + dy * forwardY + dz * forwardZ <= 0.05) {
+            continue;
+         }
+
+         Vec3 screen = this.minecraft.gameRenderer.projectPointToScreen(
+            new Vec3(tnt.getX(), tnt.getY() + tnt.getBbHeight() + 0.35, tnt.getZ())
+         );
+         if (screen.z < -1.0 || screen.z > 1.0) {
+            continue;
+         }
+
+         int fuse = tnt.getFuse();
+         String label = fuse < 20 ? String.format(Locale.ROOT, "%.1fs", Math.max(0, fuse) / 20.0F)
+            : Integer.toString((fuse + 19) / 20) + "s";
+         int x = (int)Math.round((screen.x * 0.5 + 0.5) * screenWidth) - font.width(label) / 2;
+         int y = (int)Math.round((0.5 - screen.y * 0.5) * screenHeight);
+         if (x < -40 || x > screenWidth + 40 || y < -20 || y > screenHeight + 20) {
+            continue;
+         }
+         int color = fuse <= 20 ? 0xFFFF5555 : 0xFFFFD23A;
+         graphics.fill(x - 3, y - 1, x + font.width(label) + 3, y + 9, 0x90000000);
+         graphics.text(font, label, x, y, color, true);
+      }
+   }
+
    private void extractCastleHealthBars(final GuiGraphicsExtractor graphics) {
       if (!CastleClientBridge.isHealthBarsEnabled() || this.minecraft.level == null || this.minecraft.player == null) {
          return;

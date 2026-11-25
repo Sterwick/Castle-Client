@@ -1107,15 +1107,15 @@
 					enabled: false,
 					onToggle: function (on) { setModFlag("comboCounter", on); } },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
-					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost. Right-click for strength.",
+					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost.",
 					enabled: false,
 					settings: [
-						{ key: "strength", label: "Blur strength", type: "range", min: 0.05, max: 0.95, step: 0.05, def: 0.5, format: "percent" }
+						{ key: "strength", label: "Blur strength", type: "range", min: 0.05, max: 0.95, step: 0.05, def: 0.35, format: "percent" }
 					],
 					onSettings: function (values) {
 						if (!window.CastleClient) window.CastleClient = {};
 						var strength = parseFloat(values.strength);
-						window.CastleClient.motionBlurStrength = isFinite(strength) ? Math.max(0.05, Math.min(0.95, strength)) : 0.5;
+						window.CastleClient.motionBlurStrength = isFinite(strength) ? Math.max(0.05, Math.min(0.95, strength)) : 0.35;
 					},
 					onToggle: function (on) { setModFlag("motionBlur", on); } },
 				{ id: "tnt-timer", name: "TNT Timer", flag: "tntTimer", category: "misc",
@@ -1251,7 +1251,7 @@
 					onToggle: function (on) { setModFlag("clearChat", on); } },
 				{ id: "custom-scoreboard", name: "Custom Scoreboard", flag: "customScoreboard", category: "gui",
 					description: "Moves and scales the server scoreboard. Right-click for horizontal and vertical offsets and scale.",
-					enabled: false,
+					enabled: true,
 					settings: [
 						{ key: "x", label: "Horizontal offset", type: "number", def: 0 },
 						{ key: "y", label: "Vertical offset", type: "number", def: 0 },
@@ -1879,7 +1879,7 @@
 			window.CastleClient.clearWeather = state["clear-weather"] === undefined ? false : !!state["clear-weather"];
 			window.CastleClient.autoSprint = state["auto-sprint"] === undefined ? false : !!state["auto-sprint"];
 			window.CastleClient.freelook = state.freelook === undefined ? true : !!state.freelook;
-			window.CastleClient.customScoreboard = state["custom-scoreboard"] === undefined ? false : !!state["custom-scoreboard"];
+			window.CastleClient.customScoreboard = state["custom-scoreboard"] === undefined ? true : !!state["custom-scoreboard"];
 			window.CastleClient.clearChat = state["clear-chat"] === undefined ? false : !!state["clear-chat"];
 			window.CastleClient.toggleSprint = state["toggle-sprint"] === undefined ? false : !!state["toggle-sprint"];
 			window.CastleClient.toggleCrouch = state["toggle-sneak"] === undefined ? false : !!state["toggle-sneak"];
@@ -1921,7 +1921,7 @@
 			window.CastleClient.elytraPitchIndicatorWidth = 5;
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
-			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.5;
+			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;
 			window.CastleClient.moreTooltips = state["more-tooltips"] === undefined ? false : !!state["more-tooltips"];
 			window.CastleClient.moreTooltipsDurability = state["more-tooltips.durability"] === undefined ? true : !!state["more-tooltips.durability"];
 			window.CastleClient.moreTooltipsFood = state["more-tooltips.food"] === undefined ? true : !!state["more-tooltips.food"];

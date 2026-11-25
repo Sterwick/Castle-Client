@@ -1534,8 +1534,15 @@ public class Hud {
       boolean castleCustom = CastleClientBridge.isCustomScoreboardEnabled();
       if (castleCustom) {
          float scale = CastleClientBridge.getCastleScoreboardScale();
+         float offsetX = CastleClientBridge.getCastleScoreboardX();
+         float offsetY = CastleClientBridge.getCastleScoreboardY();
+         if (net.minecraft.client.castle.scoreboard.CustomScoreboardLayout.useCastleSmpDefaults(this.minecraft)) {
+            scale = net.minecraft.client.castle.scoreboard.CustomScoreboardLayout.CASTLE_SMP_SCALE;
+            offsetX = net.minecraft.client.castle.scoreboard.CustomScoreboardLayout.CASTLE_SMP_X;
+            offsetY = net.minecraft.client.castle.scoreboard.CustomScoreboardLayout.CASTLE_SMP_Y;
+         }
          graphics.pose().pushMatrix();
-         graphics.pose().translate(CastleClientBridge.getCastleScoreboardX(), CastleClientBridge.getCastleScoreboardY());
+         graphics.pose().translate(offsetX, offsetY);
          graphics.pose().translate(graphics.guiWidth(), 0.0F);
          graphics.pose().scale(scale, scale);
          graphics.pose().translate(-graphics.guiWidth(), 0.0F);

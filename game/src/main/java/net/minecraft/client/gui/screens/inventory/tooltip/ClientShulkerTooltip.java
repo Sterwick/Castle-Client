@@ -22,24 +22,40 @@ public class ClientShulkerTooltip implements ClientTooltipComponent {
    private static final int SLOT_BORDER = 0xFF3C3C3C;
 
    private final NonNullList<ItemStack> slots;
+   private final boolean empty;
 
    public ClientShulkerTooltip(final ItemContainerContents contents) {
       this.slots = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
       contents.copyInto(this.slots);
+      boolean isEmpty = true;
+
+      for (ItemStack slot : this.slots) {
+         if (!slot.isEmpty()) {
+            isEmpty = false;
+            break;
+         }
+      }
+
+      this.empty = isEmpty;
    }
 
    @Override
    public int getHeight(final Font font) {
-      return ROWS * SLOT_SIZE + PADDING * 2;
+      return this.empty ? font.lineHeight : ROWS * SLOT_SIZE + PADDING * 2;
    }
 
    @Override
    public int getWidth(final Font font) {
-      return CONTENT_WIDTH + PADDING * 2;
+      return this.empty ? font.width("Empty") : CONTENT_WIDTH + PADDING * 2;
    }
 
    @Override
    public void extractImage(final Font font, final int x, final int y, final int w, final int h, final GuiGraphicsExtractor graphics) {
+      if (this.empty) {
+         graphics.text(font, "Empty", x + (w - font.width("Empty")) / 2, y, 0xFFAAAAAA, false);
+         return;
+      }
+
       int left = x + Math.max(PADDING, (w - CONTENT_WIDTH) / 2);
       int top = y + PADDING;
 

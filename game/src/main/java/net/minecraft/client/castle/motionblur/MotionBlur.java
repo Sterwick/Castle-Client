@@ -50,7 +50,7 @@ public final class MotionBlur {
          return;
       }
 
-      float strength = (float)CastleClientBridge.getCastleNumber("motionBlurStrength", 0.5);
+      float strength = (float)CastleClientBridge.getCastleNumber("motionBlurStrength", 0.35);
       strength = Math.max(0.0F, Math.min(0.95F, strength));
       if (strength <= 0.0F || main.getColorTexture() == null || main.getColorTextureView() == null) {
          this.hasHistory = false;

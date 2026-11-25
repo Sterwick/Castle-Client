@@ -254,6 +254,10 @@ public class CastleClientBridge {
 		return def;
 	}
 
+	public static String getCastleString(String name, String def) {
+		return def;
+	}
+
 	public static void storeCastleScreenshot(int width, int height, String rgba) {
 		// No browser gallery outside the browser client.
 	}

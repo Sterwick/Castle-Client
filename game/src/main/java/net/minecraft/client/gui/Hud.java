@@ -319,6 +319,7 @@ public class Hud {
             this.extractCastleClock(graphics);
             this.extractCastleComboCounter(graphics);
             this.extractCastleTntTimers(graphics);
+            net.minecraft.client.castle.elytra.ElytraPitch.INSTANCE.extractHud(graphics);
             this.extractCastleHealthBars(graphics);
             this.extractEffects(graphics, deltaTracker);
             this.extractBossOverlay(graphics, deltaTracker);

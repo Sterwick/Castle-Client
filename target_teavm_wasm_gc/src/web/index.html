@@ -982,6 +982,10 @@
 						window.CastleClient.betterTotemsOpacity = isFinite(opacity) ? Math.max(0.1, Math.min(1.0, opacity)) : 0.7;
 					},
 					onToggle: function (on) { setModFlag("betterTotems", on); } },
+				{ id: "mace-3d", name: "3D Mace", flag: "mace3d", category: "combat",
+					description: "Uses the Mace but 3D model while held, with the normal model in the GUI, ground and item frames.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("mace3d", on); } },
 				{ id: "health-bars", name: "Health Indicators", flag: "healthBars", category: "combat",
 					description: "Shows hearts above mobs and players for their current health. Some servers consider health indicators cheating; check their rules before using.",
 					enabled: false,
@@ -1149,6 +1153,53 @@
 						window.CastleClient.freelookInvert = !!values.invert;
 					},
 					onToggle: function (on) { setModFlag("freelook", on); } },
+				{ id: "elytra-pitch", name: "Elytra Pitch", flag: "elytraPitch", category: "gui",
+					description: "Shows glide pitch, optimal-angle brackets and optional flight stats. Right-click for the full HUD and keybind settings.",
+					enabled: false,
+					settings: [
+						{ key: "position", label: "HUD position", type: "select", def: "bottom",
+							options: [["bottom", "Bottom"], ["middle", "Middle"], ["top", "Top"]] },
+						{ key: "optimal", label: "Optimal angle brackets", type: "checkbox", def: true },
+						{ key: "color", label: "Text colour", type: "color", def: "#ffffff" },
+						{ key: "shadow", label: "Text shadow", type: "checkbox", def: true },
+						{ key: "delimiter", label: "Delimiter", type: "text", def: "" },
+						{ key: "yaw", label: "Show yaw", type: "checkbox", def: false },
+						{ key: "altitude", label: "Show altitude", type: "checkbox", def: false },
+						{ key: "speed", label: "Show speed", type: "checkbox", def: false },
+						{ key: "direction", label: "Show direction", type: "checkbox", def: false },
+						{ key: "durability", label: "Show elytra durability", type: "checkbox", def: false },
+						{ key: "durabilityPercent", label: "Durability as percent", type: "checkbox", def: true },
+						{ key: "item", label: "Show elytra icon", type: "checkbox", def: false },
+						{ key: "ascend", label: "Ascend angle", type: "number", def: -40 },
+						{ key: "descend", label: "Descend angle", type: "number", def: 40 },
+						{ key: "glide", label: "Glide angle", type: "number", def: 0 },
+						{ key: "indicatorWidth", label: "Indicator width", type: "number", def: 5 },
+						{ key: "toggleHud", label: "Toggle HUD key", type: "keybind", action: "elytraPitch.toggleHud", def: 72 },
+						{ key: "lock", label: "Lock pitch key", type: "keybind", action: "elytraPitch.lock", def: 0 },
+						{ key: "snapAscend", label: "Snap ascend key", type: "keybind", action: "elytraPitch.snapAscend", def: 0 },
+						{ key: "snapDescend", label: "Snap descend key", type: "keybind", action: "elytraPitch.snapDescend", def: 0 },
+						{ key: "snapGlide", label: "Snap glide key", type: "keybind", action: "elytraPitch.snapGlide", def: 0 }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.elytraPitchPosition = values.position === "middle" ? 1 : (values.position === "top" ? 2 : 0);
+						window.CastleClient.elytraPitchOptimal = !!values.optimal;
+						setModColor("elytraPitchColor", values.color);
+						window.CastleClient.elytraPitchShadow = !!values.shadow;
+						window.CastleClient.elytraPitchDelimiter = String(values.delimiter == null ? "" : values.delimiter);
+						window.CastleClient.elytraPitchYaw = !!values.yaw;
+						window.CastleClient.elytraPitchAltitude = !!values.altitude;
+						window.CastleClient.elytraPitchSpeed = !!values.speed;
+						window.CastleClient.elytraPitchDirection = !!values.direction;
+						window.CastleClient.elytraPitchDurability = !!values.durability;
+						window.CastleClient.elytraPitchDurabilityPercent = !!values.durabilityPercent;
+						window.CastleClient.elytraPitchItem = !!values.item;
+						window.CastleClient.elytraPitchAscend = parseFloat(values.ascend) || 0;
+						window.CastleClient.elytraPitchDescend = parseFloat(values.descend) || 0;
+						window.CastleClient.elytraPitchGlide = parseFloat(values.glide) || 0;
+						window.CastleClient.elytraPitchIndicatorWidth = parseFloat(values.indicatorWidth) || 0;
+					},
+					onToggle: function (on) { setModFlag("elytraPitch", on); } },
 				{ id: "chat-shrink", name: "Chat Shrink", flag: "chatShrink", category: "gui",
 					description: "Resizes chat with a size bar. Right-click for the slider.",
 					enabled: false,
@@ -1821,6 +1872,24 @@
 			window.CastleClient.betterTotemsSize = isFinite(totemSize) ? totemSize : 0.75;
 			window.CastleClient.betterTotemsOpacity = isFinite(totemOpacity) ? totemOpacity : 0.7;
 			window.CastleClient.autoRespawn = state["auto-respawn"] === undefined ? false : !!state["auto-respawn"];
+			window.CastleClient.mace3d = state["mace-3d"] === undefined ? false : !!state["mace-3d"];
+			window.CastleClient.elytraPitch = state["elytra-pitch"] === undefined ? false : !!state["elytra-pitch"];
+			window.CastleClient.elytraPitchPosition = 0;
+			window.CastleClient.elytraPitchOptimal = true;
+			window.CastleClient.elytraPitchColor = -1;
+			window.CastleClient.elytraPitchShadow = true;
+			window.CastleClient.elytraPitchDelimiter = "";
+			window.CastleClient.elytraPitchYaw = false;
+			window.CastleClient.elytraPitchAltitude = false;
+			window.CastleClient.elytraPitchSpeed = false;
+			window.CastleClient.elytraPitchDirection = false;
+			window.CastleClient.elytraPitchDurability = false;
+			window.CastleClient.elytraPitchDurabilityPercent = true;
+			window.CastleClient.elytraPitchItem = false;
+			window.CastleClient.elytraPitchAscend = -40;
+			window.CastleClient.elytraPitchDescend = 40;
+			window.CastleClient.elytraPitchGlide = 0;
+			window.CastleClient.elytraPitchIndicatorWidth = 5;
 			window.CastleClient.customMusic = state["custom-music"] === undefined ? false : !!state["custom-music"];
 			window.CastleClient.customMusicFrequency = state["custom-music.frequency"] || "constant";
 			var customVolume = parseFloat(state["custom-music.volume"]);

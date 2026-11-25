@@ -59,6 +59,9 @@ public class ItemModelResolver {
       final int seed
    ) {
       Identifier modelId = item.get(DataComponents.ITEM_MODEL);
+      if (net.minecraft.client.castle.mace.Mace3D.applies(item)) {
+         modelId = net.minecraft.client.castle.mace.Mace3D.MODEL;
+      }
       if (modelId != null) {
          output.setOversizedInGui(this.getItemProperties(modelId).oversizedInGui());
          this.getItemModel(modelId).update(output, item, this, displayContext, level instanceof ClientLevel clientLevel ? clientLevel : null, owner, seed);

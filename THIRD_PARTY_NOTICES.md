@@ -18,6 +18,15 @@ linking exception (see Incari's `LICENSE` and `LICENSE-EXCEPTION.txt`):
   glue for Incari's ADR 0022 draw-row/multi-draw path)
 
 They correspond to Incari's ADRs 0022 (terrain multi-draw), 0025 (memory diet)
-and 0030 (game-side optimizations). The Incari copyright and GPL notice apply to those files. If
+and 0030 (game-side optimizations).
+
+## Resource and mod ports
+
+- **Mace but 3D** resource pack (MIT): `game/src/main/resources/assets/castle/models/item/mace_in_hand.json`,
+  `game/src/main/resources/assets/castle/items/mace_3d.json`, and
+  `game/src/main/resources/assets/minecraft/textures/item/mace_in_hand.png` are adapted from
+  Volery39's Mace but 3D resource pack.
+- **Elytra Pitch** (MIT): `game/src/main/java/net/minecraft/client/castle/elytra/ElytraPitch.java`
+  is a Java port of kennethsible's Elytra Pitch HUD and settings. The Incari copyright and GPL notice apply to those files. If
 this repository is redistributed, Incari's license terms and the GPL's source
 requirements should be reviewed with that in mind.

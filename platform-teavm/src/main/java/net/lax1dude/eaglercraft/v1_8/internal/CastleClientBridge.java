@@ -376,6 +376,11 @@ public class CastleClientBridge {
 			+ " var v = window.CastleClient[name]; return (typeof v === \"number\" && isFinite(v)) ? v : def;")
 	public static native double getCastleNumber(String name, double def);
 
+	/** Reads a string shell setting (for example Elytra Pitch's HUD delimiter). */
+	@JSBody(params = { "name", "def" }, script = "if (typeof window === \"undefined\" || !window.CastleClient) return def;"
+			+ " var v = window.CastleClient[name]; return (typeof v === \"string\") ? v : def;")
+	public static native String getCastleString(String name, String def);
+
 	/** Stores one captured screenshot in the browser gallery. */
 	@JSBody(params = { "width", "height", "rgba" }, script = "if (typeof window !== \"undefined\""
 			+ " && window.CastleClient && window.CastleClient.storeScreenshot) {"

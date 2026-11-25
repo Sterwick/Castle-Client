@@ -957,6 +957,23 @@
 					description: "Lowers the first-person fire overlay so it covers less of the screen while you burn.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("lowFire", on); } },
+				{ id: "more-tooltips", name: "More Tooltips", flag: "moreTooltips", category: "gui",
+					description: "Adds durability, hunger/saturation, max stack size and repair cost lines to item tooltips. Right-click to choose which lines show.",
+					enabled: false,
+					settings: [
+						{ key: "durability", label: "Durability", type: "checkbox", def: true },
+						{ key: "food", label: "Hunger and saturation", type: "checkbox", def: true },
+						{ key: "stackSize", label: "Max stack size", type: "checkbox", def: true },
+						{ key: "repairCost", label: "Repair cost", type: "checkbox", def: true }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.moreTooltipsDurability = !!values.durability;
+						window.CastleClient.moreTooltipsFood = !!values.food;
+						window.CastleClient.moreTooltipsStackSize = !!values.stackSize;
+						window.CastleClient.moreTooltipsRepairCost = !!values.repairCost;
+					},
+					onToggle: function (on) { setModFlag("moreTooltips", on); } },
 				{ id: "shulker-tooltips", name: "Shulker Tooltips", flag: "shulkerTooltips", category: "gui",
 					description: "Shows the full 9x3 contents grid when you hover a shulker box.",
 					enabled: false,
@@ -1026,6 +1043,18 @@
 					description: "Counts consecutive hits on entities. The count clears after a short pause.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("comboCounter", on); } },
+				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
+					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost. Right-click for strength.",
+					enabled: false,
+					settings: [
+						{ key: "strength", label: "Blur strength", type: "range", min: 0.05, max: 0.95, step: 0.05, def: 0.5, format: "percent" }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var strength = parseFloat(values.strength);
+						window.CastleClient.motionBlurStrength = isFinite(strength) ? Math.max(0.05, Math.min(0.95, strength)) : 0.5;
+					},
+					onToggle: function (on) { setModFlag("motionBlur", on); } },
 				{ id: "tnt-timer", name: "TNT Timer", flag: "tntTimer", category: "misc",
 					description: "Shows each primed TNT's remaining fuse above it.",
 					enabled: false,
@@ -1827,6 +1856,15 @@
 			window.CastleClient.elytraPitchDescend = 40;
 			window.CastleClient.elytraPitchGlide = 0;
 			window.CastleClient.elytraPitchIndicatorWidth = 5;
+			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
+			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
+			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.5;
+			window.CastleClient.moreTooltips = state["more-tooltips"] === undefined ? false : !!state["more-tooltips"];
+			window.CastleClient.moreTooltipsDurability = state["more-tooltips.durability"] === undefined ? true : !!state["more-tooltips.durability"];
+			window.CastleClient.moreTooltipsFood = state["more-tooltips.food"] === undefined ? true : !!state["more-tooltips.food"];
+			window.CastleClient.moreTooltipsStackSize = state["more-tooltips.stackSize"] === undefined ? true : !!state["more-tooltips.stackSize"];
+			window.CastleClient.moreTooltipsRepairCost = state["more-tooltips.repairCost"] === undefined ? true : !!state["more-tooltips.repairCost"];
+
 			window.CastleClient.customMusic = state["custom-music"] === undefined ? false : !!state["custom-music"];
 			window.CastleClient.customMusicFrequency = state["custom-music.frequency"] || "constant";
 			var customVolume = parseFloat(state["custom-music.volume"]);

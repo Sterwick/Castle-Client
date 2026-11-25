@@ -235,10 +235,13 @@ public abstract class Screen extends AbstractContainerEventHandler implements Re
    }
 
    public static List<Component> getTooltipFromItem(final Minecraft minecraft, final ItemStack itemStack) {
-      return itemStack.getTooltipLines(
-         Item.TooltipContext.of(minecraft.level),
-         minecraft.player,
-         minecraft.options.advancedItemTooltips ? TooltipFlag.Default.ADVANCED : TooltipFlag.Default.NORMAL
+      return net.minecraft.client.castle.tooltip.MoreTooltips.append(
+         itemStack,
+         itemStack.getTooltipLines(
+            Item.TooltipContext.of(minecraft.level),
+            minecraft.player,
+            minecraft.options.advancedItemTooltips ? TooltipFlag.Default.ADVANCED : TooltipFlag.Default.NORMAL
+         )
       );
    }
 

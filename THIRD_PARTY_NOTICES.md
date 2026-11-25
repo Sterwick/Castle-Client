@@ -27,6 +27,15 @@ and 0030 (game-side optimizations).
   `game/src/main/resources/assets/minecraft/textures/item/mace_in_hand.png` are adapted from
   Volery39's Mace but 3D resource pack.
 - **Elytra Pitch** (MIT): `game/src/main/java/net/minecraft/client/castle/elytra/ElytraPitch.java`
-  is a Java port of kennethsible's Elytra Pitch HUD and settings. The Incari copyright and GPL notice apply to those files. If
+  is a Java port of kennethsible's Elytra Pitch HUD and settings.
+- **Motion Blur**: `game/src/main/java/net/minecraft/client/castle/motionblur/MotionBlur.java`
+  and `game/src/main/resources/assets/castle/shaders/core/motion_blur.fsh` are Castle's
+  own frame-blending implementation of the effect popularised by MotionBlur Plus.
+- **Visual Ping**: the numeric tab-list latency and colour thresholds in
+  `game/src/main/java/net/minecraft/client/castle/ping/VisualPing.java` follow the
+  behaviour of SpunkyInsaan's Visual Ping; the implementation is Castle's own.
+- **More Tooltips**: `game/src/main/java/net/minecraft/client/castle/tooltip/MoreTooltips.java`
+  implements the durability, hunger/saturation, stack-size and repair-cost lines
+  associated with More More Tooltips. The Incari copyright and GPL notice apply to those files. If
 this repository is redistributed, Incari's license terms and the GPL's source
 requirements should be reviewed with that in mind.

@@ -511,7 +511,7 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
 
   const newModToggles = await evaluate(cdp, `(() => {
-    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", "clear-chat": "clearChat", "toggle-sprint": "toggleSprint", "toggle-sneak": "toggleCrouch", "chat-shrink": "chatShrink", "easy-f3": "easyF3", "combo-counter": "comboCounter", "tnt-timer": "tntTimer", clock: "clock", "creamy-keys": "creamyKeys", "better-totems": "betterTotems", "auto-respawn": "autoRespawn", "custom-music": "customMusic", "mace-3d": "mace3d", "elytra-pitch": "elytraPitch", "motion-blur": "motionBlur", "more-tooltips": "moreTooltips", "auto-gg": "autoGG", "custom-font": "customFont" };
+    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", "clear-chat": "clearChat", "toggle-sprint": "toggleSprint", "toggle-sneak": "toggleCrouch", "chat-shrink": "chatShrink", "easy-f3": "easyF3", "combo-counter": "comboCounter", "tnt-timer": "tntTimer", clock: "clock", "creamy-keys": "creamyKeys", "better-totems": "betterTotems", "auto-respawn": "autoRespawn", "custom-music": "customMusic", "mace-3d": "mace3d", "elytra-pitch": "elytraPitch", "motion-blur": "motionBlur", "more-tooltips": "moreTooltips", "auto-gg": "autoGG" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -526,7 +526,7 @@ async function main() {
     });
     return out;
   })()`);
-  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "clear-chat", "toggle-sprint", "toggle-sneak", "chat-shrink", "easy-f3", "combo-counter", "tnt-timer", "clock", "creamy-keys", "better-totems", "auto-respawn", "custom-music", "mace-3d", "elytra-pitch", "motion-blur", "more-tooltips", "auto-gg", "custom-font"].forEach(function (id) {
+  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "clear-chat", "toggle-sprint", "toggle-sneak", "chat-shrink", "easy-f3", "combo-counter", "tnt-timer", "clock", "creamy-keys", "better-totems", "auto-respawn", "custom-music", "mace-3d", "elytra-pitch", "motion-blur", "more-tooltips", "auto-gg"].forEach(function (id) {
     check(id + " flips its flag", newModToggles[id].on === true && newModToggles[id].off === true,
       JSON.stringify(newModToggles[id]));
     check(id + " state persists", newModToggles[id].stored === false, JSON.stringify(newModToggles[id]));
@@ -614,6 +614,18 @@ async function main() {
   check("Custom Scoreboard is enabled by default and toggles",
     scoreboardDefault.before === true && scoreboardDefault.off === true && scoreboardDefault.on === true,
     JSON.stringify(scoreboardDefault));
+
+  const fontDefault = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="custom-font"]');
+    return {
+      flag: window.CastleClient.customFont === true,
+      name: window.CastleClient.customFontName,
+      rowOn: !!row && row.classList.contains("castle-on")
+    };
+  })()`);
+  check("Custom Font is enabled with Montserrat by default",
+    fontDefault.flag === true && fontDefault.name === "montserrat" && fontDefault.rowOn === true,
+    JSON.stringify(fontDefault));
 
   const freelookSettings = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="freelook"]');

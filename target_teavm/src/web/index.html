@@ -1058,15 +1058,15 @@
 					},
 					onToggle: function (on) { setModFlag("autoGG", on); } },
 				{ id: "custom-font", name: "Custom Font", flag: "customFont", category: "misc",
-					description: "Replaces the default text font with a pixel font. Right-click to choose one.",
-					enabled: false,
+					description: "Replaces the default text font with a bundled font. Right-click to choose one.",
+					enabled: true,
 					settings: [
-						{ key: "font", label: "Font", type: "select", def: "silkscreen",
-							options: [["silkscreen", "Silkscreen"], ["vt323", "VT323"], ["press_start", "Press Start 2P"], ["default", "Default"]] }
+						{ key: "font", label: "Font", type: "select", def: "montserrat",
+							options: [["montserrat", "Montserrat"], ["silkscreen", "Silkscreen"], ["vt323", "VT323"], ["press_start", "Press Start 2P"], ["vanilla", "Vanilla"]] }
 					],
 					onSettings: function (values) {
 						if (!window.CastleClient) window.CastleClient = {};
-						window.CastleClient.customFontName = values.font || "silkscreen";
+						window.CastleClient.customFontName = values.font || "montserrat";
 					},
 					onToggle: function (on) { setModFlag("customFont", on); } },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
@@ -1886,8 +1886,8 @@
 			window.CastleClient.autoGGMessage = state["auto-gg.message"] === undefined ? "gg" : String(state["auto-gg.message"]);
 			var autoGGDelay = parseFloat(state["auto-gg.delay"]);
 			window.CastleClient.autoGGDelay = isFinite(autoGGDelay) ? Math.max(0, Math.min(5, autoGGDelay)) : 1;
-			window.CastleClient.customFont = state["custom-font"] === undefined ? false : !!state["custom-font"];
-			window.CastleClient.customFontName = state["custom-font.font"] === undefined ? "silkscreen" : String(state["custom-font.font"]);
+			window.CastleClient.customFont = state["custom-font"] === undefined ? true : !!state["custom-font"];
+			window.CastleClient.customFontName = state["custom-font.font"] === undefined ? "montserrat" : String(state["custom-font.font"]);
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
 			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;

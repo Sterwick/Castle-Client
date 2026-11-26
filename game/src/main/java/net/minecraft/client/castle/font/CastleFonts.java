@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 /** Castle Client: picks the default text font from the shell's Custom Font card. */
 public final class CastleFonts {
 
+   public static final Identifier MONTSERRAT = Identifier.fromNamespaceAndPath("castle", "montserrat");
    public static final Identifier SILKSCREEN = Identifier.fromNamespaceAndPath("castle", "silkscreen");
    public static final Identifier VT323 = Identifier.fromNamespaceAndPath("castle", "vt323");
    public static final Identifier PRESS_START = Identifier.fromNamespaceAndPath("castle", "press_start");
@@ -17,12 +18,13 @@ public final class CastleFonts {
    public static void tick(final Minecraft minecraft) {
       Identifier font = Minecraft.DEFAULT_FONT;
       if (CastleClientBridge.getCastleBoolean("customFont")) {
-         String selected = CastleClientBridge.getCastleString("customFontName", "silkscreen");
+         String selected = CastleClientBridge.getCastleString("customFontName", "montserrat");
          font = switch (selected) {
+            case "silkscreen" -> SILKSCREEN;
             case "vt323" -> VT323;
             case "press_start" -> PRESS_START;
-            case "default" -> Minecraft.DEFAULT_FONT;
-            default -> SILKSCREEN;
+            case "default", "vanilla" -> Minecraft.DEFAULT_FONT;
+            default -> MONTSERRAT;
          };
       }
 

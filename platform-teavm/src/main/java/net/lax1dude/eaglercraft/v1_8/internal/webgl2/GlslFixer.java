@@ -240,7 +240,7 @@ public final class GlslFixer {
 			// 4a. uint expression with an integer literal next to it: i + 1 -> i + 1u
 			if ((msg.contains("left-hand operand of type 'highp uint'") || msg.contains("left-hand operand of type 'uint'"))
 				&& handled.add(idx + ":uintlit")) {
-				String u = fixed.replaceAll("([+\\-])\\s*(\\d+)\\b", "$1 $2u");
+				String u = fixed.replaceAll("(<=|>=|==|!=|[%*\\/<>])\\s*(\\d+)\\b", "$1 $2u");
 				if (!u.equals(fixed)) {
 					lines[idx] = u;
 					changed = true;

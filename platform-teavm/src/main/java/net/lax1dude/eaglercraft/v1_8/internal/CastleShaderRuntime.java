@@ -171,9 +171,18 @@ public final class CastleShaderRuntime {
 					String wrap = function.equals("texelFetch")
 						? "ivec3(" + coords + ", " + layer + ")"
 						: "vec3(" + coords + ", " + layer + ".0)";
-					StringBuilder replacement = new StringBuilder(function).append('(').append(newName).append(", ").append(wrap);
+					String call = function;
+					if (function.equals("textureGather") && newName.equals("castle_cloud_pack")) {
+						// ANGLE's GLES3 compiler rejects textureGather on the packed
+						// 2D array. A plain sample is sufficient for the cloud
+						// history min/max and keeps the link valid.
+						call = "texture";
+					}
+					StringBuilder replacement = new StringBuilder(call).append('(').append(newName).append(", ").append(wrap);
 					for (int i = 2; i < args.size(); i++) {
-						replacement.append(", ").append(args.get(i).trim());
+						if (call.equals("textureGather") || !function.equals("textureGather")) {
+							replacement.append(", ").append(args.get(i).trim());
+						}
 					}
 					replacement.append(')');
 					source = source.substring(0, at) + replacement + source.substring(close + 1);

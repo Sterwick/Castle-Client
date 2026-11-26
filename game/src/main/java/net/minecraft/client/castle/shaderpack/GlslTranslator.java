@@ -267,7 +267,7 @@ public final class GlslTranslator {
 		s = renameIdentifiers(s, version, out);
 		s = qualifiers(s, vertex, version);
 		s = flattenInterfaceBlocks(s);
-		s = flattenStructVaryings(s);
+		s = flattenStructVaryings(s, vertex);
 		s = convertArraysAndBraces(s);
 		s = autoFlatIntVaryings(s, vertex);
 		s = textureFunctions(s, version);
@@ -531,9 +531,9 @@ public final class GlslTranslator {
 		return res;
 	}
 
-	/** Flattens global struct varyings: ES 3.00 cannot pack struct varyings like desktop GLSL. */
-	static String flattenStructVaryings(final String s) {
-		if (!s.contains("struct ") || !s.contains("in ") && !s.contains("out ")) {
+	/** Flattens global struct varyings while keeping a local struct of the same name. */
+	static String flattenStructVaryings(final String s, final boolean vertex) {
+		if (!s.contains("struct ") || (!s.contains("in ") && !s.contains("out "))) {
 			return s;
 		}
 
@@ -573,7 +573,8 @@ public final class GlslTranslator {
 
 		List<int[]> spans = new ArrayList<>();
 		List<String> replacements = new ArrayList<>();
-		Map<String, String> renames = new LinkedHashMap<>();
+		List<String> init = new ArrayList<>();
+		List<String> export = new ArrayList<>();
 		Matcher vm = STRUCT_VARYING.matcher(s);
 		while (vm.find()) {
 			if (braceDepthAt(s, vm.start()) != 0) {
@@ -588,13 +589,18 @@ public final class GlslTranslator {
 			String dir = vm.group(2);
 			String var = vm.group(4);
 			StringBuilder flat = new StringBuilder();
+			flat.append(type).append(' ').append(var).append(";\n");
 			for (String[] member : members) {
 				String mQuals = member[3];
 				String combined = quals.isEmpty() ? mQuals : (mQuals.isEmpty() ? quals : quals + " " + mQuals);
 				String outName = var + "_" + member[1];
 				flat.append(combined.isEmpty() ? "" : combined + " ").append(dir).append(' ')
 					.append(member[0]).append(' ').append(outName).append(member[2]).append(";\n");
-				renames.put(var + "." + member[1], outName);
+				if (vertex) {
+					export.add(outName + " = " + var + "." + member[1] + ";");
+				} else {
+					init.add(var + "." + member[1] + " = " + outName + ";");
+				}
 			}
 			spans.add(new int[] { vm.start(), vm.end() });
 			replacements.add(flat.toString());
@@ -612,14 +618,42 @@ public final class GlslTranslator {
 		}
 		rebuilt.append(s, from, s.length());
 		String result = rebuilt.toString();
-		for (Map.Entry<String, String> e : renames.entrySet()) {
-			int dot = e.getKey().indexOf('.');
-			String var = e.getKey().substring(0, dot);
-			String member = e.getKey().substring(dot + 1);
-			result = Pattern.compile("\\b" + Pattern.quote(var) + "\\s*\\.\\s*" + Pattern.quote(member) + "\\b")
-				.matcher(result).replaceAll(e.getValue());
+		List<String> lines = vertex ? export : init;
+		if (!lines.isEmpty()) {
+			result = vertex ? insertIntoMain(result, lines, false) : insertIntoMain(result, lines, true);
 		}
 		return result;
+	}
+
+	/** Inserts statements at the start of main, or before its matching closing brace. */
+	private static String insertIntoMain(final String s, final List<String> statements, final boolean atStart) {
+		Matcher m = MAIN_DECL.matcher(s);
+		if (!m.find()) {
+			return s;
+		}
+		int open = s.indexOf('{', m.start());
+		if (open < 0) {
+			return s;
+		}
+		int insertAt = open + 1;
+		if (!atStart) {
+			int depth = 0;
+			for (int i = open; i < s.length(); i++) {
+				char c = s.charAt(i);
+				if (c == '{') {
+					depth++;
+				} else if (c == '}' && --depth == 0) {
+					insertAt = i;
+					break;
+				}
+			}
+		}
+		StringBuilder text = new StringBuilder();
+		text.append('\n');
+		for (String statement : statements) {
+			text.append("    ").append(statement).append('\n');
+		}
+		return s.substring(0, insertAt) + text + s.substring(insertAt);
 	}
 
 	private static String mergeQuals(final String a, final String b) {

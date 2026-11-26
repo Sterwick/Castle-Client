@@ -28,6 +28,7 @@ public final class ShaderPackManager {
    private static volatile boolean busy;
    private static volatile PackPrograms awaitingGpu;
    private static volatile String awaitingBaseStatus = "";
+   private static final java.util.Map<String, Integer> GPU_PROGRAMS = new java.util.HashMap<>();
 
    private ShaderPackManager() {
    }
@@ -44,10 +45,13 @@ public final class ShaderPackManager {
       }
 
       if (upload.startsWith("__clear__")) {
+         releaseGpuPrograms();
          status = "No shader pack loaded.";
          CastleClientBridge.setShaderPackStatus(status);
          return;
       }
+
+      releaseGpuPrograms();
 
       if (busy) {
          CastleClientBridge.setShaderPackStatus("Still loading the previous pack...");
@@ -81,11 +85,15 @@ public final class ShaderPackManager {
       for (PackPrograms.Program program : programs.programs) {
          if (!program.gpuTried) {
             program.gpuTried = true;
-            program.gpuProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.compileProgram(
-               program.name, program.vertex, program.fragment
-            );
+            program.gpuProgram = program.name.equals("final")
+               ? net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.compileFullscreen(program.name, program.fragment)
+               : net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.compileProgram(
+                  program.name, program.vertex, program.fragment
+               );
             if (program.gpuProgram == 0) {
                program.gpuError = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.programLog(0);
+            } else {
+               GPU_PROGRAMS.put(program.name, program.gpuProgram);
             }
             break;
          }
@@ -119,6 +127,19 @@ public final class ShaderPackManager {
       awaitingGpu = null;
       status = text.toString();
       CastleClientBridge.setShaderPackStatus(status);
+   }
+
+   public static int finalProgram() {
+      Integer program = GPU_PROGRAMS.get("final");
+      return program == null ? 0 : program;
+   }
+
+   private static void releaseGpuPrograms() {
+      awaitingGpu = null;
+      for (int program : GPU_PROGRAMS.values()) {
+         net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(program);
+      }
+      GPU_PROGRAMS.clear();
    }
 
    public static String status() {

@@ -324,7 +324,8 @@ appended to the same grid.
 `block.properties`, dimension folders and every enabled program, then
 preprocesses and translates the GLSL to ES 3.00, compiles and links each program
 on the real WebGL2 context, and reports the pass count, GPU links and errors in
-the card. The heavyweight option-file scan is temporarily skipped in this phase;
+the card. The card can also preview the pack's `final` full-screen pass over the
+world; terrain/water/shadows are still vanilla until the next stage. The heavyweight option-file scan is temporarily skipped in this phase;
 it is the next compiler task. This is the loader/compiler half of shader-pack support; the
 world renderer, shadow maps and composite pipeline are not wired up yet, so a
 loaded pack does not change the picture.

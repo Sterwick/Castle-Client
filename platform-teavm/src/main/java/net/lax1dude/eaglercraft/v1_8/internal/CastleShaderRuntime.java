@@ -2,7 +2,10 @@ package net.lax1dude.eaglercraft.v1_8.internal;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.mojang.blaze3d.textures.GpuTexture;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.GlApi;
+import net.lax1dude.eaglercraft.v1_8.internal.webgl2.WebGL2Texture;
+import org.teavm.jso.webgl.WebGLTexture;
 
 /**
  * Castle Client shader-pack GL bridge (phase three, step one). It compiles
@@ -18,6 +21,7 @@ public final class CastleShaderRuntime {
 	private static final int LINK_STATUS = 35714;
 	private static final int MAX_LOG = 4000;
 	private static final Map<Integer, String> LOGS = new HashMap<>();
+	private static int finalVao;
 	private static volatile String LAST_ERROR = "";
 
 	private CastleShaderRuntime() {
@@ -88,6 +92,80 @@ public final class CastleShaderRuntime {
 	}
 
 
+
+	private static final String FULLSCREEN_VERTEX =
+		"#version 300 es\n" +
+		"out vec2 uv;\n" +
+		"void main() {\n" +
+		"  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);\n" +
+		"  uv = p;\n" +
+		"  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n" +
+		"}\n";
+
+	/** Links a pack final-style fragment shader with a common fullscreen vertex shader. */
+	public static int compileFullscreen(String name, String fragment) {
+		return compileProgram(name, FULLSCREEN_VERTEX, fragment);
+	}
+
+	/**
+	 * Draws a pack's final pass from one render target into another. Other
+	 * samplers default to unit 0; the final program only needs colortex0.
+	 */
+	public static boolean drawFinal(Object inputObject, Object outputObject, int program,
+			int width, int height, float seconds) {
+		if (!available() || program == 0 || !(inputObject instanceof GpuTexture) || !(outputObject instanceof GpuTexture)) {
+			return false;
+		}
+		GpuTexture input = (GpuTexture)inputObject;
+		GpuTexture output = (GpuTexture)outputObject;
+		if (!(input instanceof WebGL2Texture) || !(output instanceof WebGL2Texture)) {
+			return false;
+		}
+
+		int inputTex = GlApi.registerExternalTexture(((WebGL2Texture)input).glId());
+		int outputTex = GlApi.registerExternalTexture(((WebGL2Texture)output).glId());
+		int fbo = GlApi.glGenFramebuffers();
+		try {
+			GlApi.glBindFramebuffer(36160, fbo);
+			GlApi.glFramebufferTexture2D(36160, 36064, 3553, outputTex, 0);
+			if (GlApi.glCheckFramebufferStatus(36160) != 36053) {
+				return false;
+			}
+			GlApi.glDrawBuffers(new int[] { 36064 });
+			GlApi.glViewport(0, 0, width, height);
+			GlApi.glDisable(3042);
+			GlApi.glDisable(2929);
+			GlApi.glUseProgram(program);
+
+			int loc = GlApi.glGetUniformLocation(program, "colortex0");
+			if (loc >= 0) GlApi.glUniform1i(loc, 0);
+			loc = GlApi.glGetUniformLocation(program, "viewHeight");
+			if (loc >= 0) GlApi.glUniform1f(loc, height);
+			loc = GlApi.glGetUniformLocation(program, "viewWidth");
+			if (loc >= 0) GlApi.glUniform1f(loc, width);
+			loc = GlApi.glGetUniformLocation(program, "view_res");
+			if (loc >= 0) GlApi.glUniform2f(loc, width, height);
+			loc = GlApi.glGetUniformLocation(program, "frameTimeCounter");
+			if (loc >= 0) GlApi.glUniform1f(loc, seconds);
+			loc = GlApi.glGetUniformLocation(program, "taa_offset");
+			if (loc >= 0) GlApi.glUniform2f(loc, 0.0F, 0.0F);
+
+			if (finalVao == 0) {
+				finalVao = GlApi.glGenVertexArrays();
+			}
+			GlApi.glBindVertexArray(finalVao);
+			GlApi.glActiveTexture(33984);
+			GlApi.glBindTexture(3553, inputTex);
+			GlApi.glDrawArrays(4, 0, 3);
+			GlApi.glBindVertexArray(0);
+			GlApi.glBindTexture(3553, 0);
+			GlApi.glUseProgram(0);
+			return true;
+		} finally {
+			GlApi.glBindFramebuffer(36160, 0);
+			GlApi.glDeleteFramebuffers(fbo);
+		}
+	}
 
 	public static String programLog(int program) {
 		if (program == 0) {

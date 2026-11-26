@@ -14,6 +14,14 @@ public final class CastleShaderRuntime {
 		return 0;
 	}
 
+	public static int compileFullscreen(String name, String fragment) {
+		return 0;
+	}
+
+	public static boolean drawFinal(Object input, Object output, int program, int width, int height, float seconds) {
+		return false;
+	}
+
 	public static String programLog(int program) {
 		return "";
 	}

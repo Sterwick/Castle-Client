@@ -970,6 +970,19 @@ public final class GlApi {
 		forgetMipRange(texture);
 		return texture;
 	}
+
+	/** Registers a texture owned by another layer (the game's render targets). */
+	private static final java.util.IdentityHashMap<WebGLTexture, Integer> EXTERNAL_TEXTURES = new java.util.IdentityHashMap<>();
+
+	public static int registerExternalTexture(final WebGLTexture texture) {
+		Integer known = EXTERNAL_TEXTURES.get(texture);
+		if (known != null) {
+			return known;
+		}
+		int handle = register(textures, texture);
+		EXTERNAL_TEXTURES.put(texture, handle);
+		return handle;
+	}
 	public static void glDeleteTextures(int texture) {
 		if (texture != 0) {
 			gl.deleteTexture(textures.get(texture));

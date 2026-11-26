@@ -1188,8 +1188,13 @@
 					enabled: false,
 					settings: [
 						{ key: "upload", label: "Shader pack (.zip)", type: "button", action: "uploadShaderPack", buttonLabel: "Choose..." },
-						{ key: "clear", label: "Loaded pack", type: "button", action: "clearShaderPack", buttonLabel: "Clear" }
+						{ key: "clear", label: "Loaded pack", type: "button", action: "clearShaderPack", buttonLabel: "Clear" },
+						{ key: "previewFinal", label: "Preview pack final pass", type: "checkbox", def: false }
 					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.shaderPackPreview = !!values.previewFinal;
+					},
 					onToggle: function (on) { setModFlag("shaderPacks", on); } },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
 					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost.",
@@ -2028,6 +2033,7 @@
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? false : !!state["shader-packs"];
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;
+			window.CastleClient.shaderPackPreview = false;
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
 			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;

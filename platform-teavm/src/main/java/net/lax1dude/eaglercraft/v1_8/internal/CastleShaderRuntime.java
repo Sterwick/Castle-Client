@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import com.mojang.blaze3d.textures.GpuTexture;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.GlApi;
+import net.lax1dude.eaglercraft.v1_8.internal.webgl2.GlslFixer;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.WebGL2Texture;
 import org.teavm.jso.webgl.WebGLTexture;
 
@@ -40,21 +41,13 @@ public final class CastleShaderRuntime {
 		int fs = 0;
 		int program = 0;
 		try {
-			vs = GlApi.glCreateShader(VERTEX_SHADER);
-			GlApi.glShaderSource(vs, vertex);
-			GlApi.glCompileShader(vs);
-			if (GlApi.glGetShaderi(vs, COMPILE_STATUS) == 0) {
-				LAST_ERROR = "vertex compile failed: " + trim(GlApi.glGetShaderInfoLog(vs));
-				LOGS.put(program, LAST_ERROR);
+			vs = compileShader(VERTEX_SHADER, vertex, "vertex");
+			if (vs == 0) {
 				return 0;
 			}
 
-			fs = GlApi.glCreateShader(FRAGMENT_SHADER);
-			GlApi.glShaderSource(fs, fragment);
-			GlApi.glCompileShader(fs);
-			if (GlApi.glGetShaderi(fs, COMPILE_STATUS) == 0) {
-				LAST_ERROR = "fragment compile failed: " + trim(GlApi.glGetShaderInfoLog(fs));
-				LOGS.put(program, LAST_ERROR);
+			fs = compileShader(FRAGMENT_SHADER, fragment, "fragment");
+			if (fs == 0) {
 				return 0;
 			}
 
@@ -91,10 +84,50 @@ public final class CastleShaderRuntime {
 		}
 	}
 
+	private static int compileShader(int type, String source, String what) {
+		for (int round = 0; round < 10; round++) {
+			int shader = GlApi.glCreateShader(type);
+			try {
+				GlApi.glShaderSourceRaw(shader, source);
+				GlApi.glCompileShader(shader);
+			} catch (Throwable throwable) {
+				GlApi.glDeleteShader(shader);
+				LAST_ERROR = what + ": " + firstLines(String.valueOf(throwable), 2);
+				return 0;
+			}
+			if (GlApi.glGetShaderi(shader, COMPILE_STATUS) != 0) {
+				return shader;
+			}
 
+			String log = GlApi.glGetShaderInfoLog(shader);
+			GlApi.glDeleteShader(shader);
+			String fixed = GlslFixer.fix(source, log);
+			if (fixed == null) {
+				LAST_ERROR = what + ": " + firstLines(log, 3);
+				return 0;
+			}
+			source = fixed;
+		}
+		LAST_ERROR = what + ": still failing after 10 fix-up rounds";
+		return 0;
+	}
+
+	private static String firstLines(String text, int count) {
+		if (text == null) {
+			return "";
+		}
+		String[] lines = text.trim().split("\n");
+		StringBuilder builder = new StringBuilder();
+		for (int i = 0; i < Math.min(count, lines.length); i++) {
+			builder.append(i > 0 ? " | " : "").append(lines[i].trim());
+		}
+		return builder.toString();
+	}
 
 	private static final String FULLSCREEN_VERTEX =
 		"#version 300 es\n" +
+		"precision highp float;\n" +
+		"precision highp int;\n" +
 		"out vec2 uv;\n" +
 		"void main() {\n" +
 		"  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);\n" +

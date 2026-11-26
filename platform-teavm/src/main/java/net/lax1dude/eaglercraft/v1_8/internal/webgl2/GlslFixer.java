@@ -1,6 +1,6 @@
 // minecraft-web by chiikabu (https://github.com/chiikabu)
 
-package net.minecraft.client.castle.shaderpack;
+package net.lax1dude.eaglercraft.v1_8.internal.webgl2;
 
 import java.util.ArrayList;
 import java.util.Arrays;

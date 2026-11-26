@@ -242,7 +242,8 @@ public final class GlslFixer {
 				String u = fixed;
 				int eq = topLevelAssignIndex(u);
 				boolean assignment = msg.contains("assign") && eq > 0 && u.indexOf(';', eq) > eq;
-				if (assignment && (msg.contains("to 'highp uint'") || msg.contains("to 'uint'"))) {
+				if (assignment && (msg.contains("to 'highp uint'") || msg.contains("to 'uint'")
+					|| msg.contains("to 'in highp uint'") || msg.contains("to 'in uint'"))) {
 					int end = u.indexOf(';', eq);
 					u = u.substring(0, eq + 1) + " uint(" + u.substring(eq + 1, end).trim() + ")" + u.substring(end);
 				} else {

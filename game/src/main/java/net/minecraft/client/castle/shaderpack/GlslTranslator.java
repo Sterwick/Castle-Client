@@ -147,6 +147,9 @@ public final class GlslTranslator {
 		+ "rgba32ui|rgba16ui|rgb10_a2ui|rgba8ui|rg32ui|rg16ui|rg8ui|r32ui|r16ui|r8ui)\\b");
 	private static final Pattern EMPTY_IN_OUT_STMT = Pattern.compile(
 		"(?m)^[ \\t]*(?:in\\s*;|out\\s+float\\s+gl_FragDepth\\s*;|in\\s+vec4\\s+gl_FragCoord\\s*;)");
+	private static final Pattern STRUCT_DEF = Pattern.compile("\\bstruct\\s+(\\w+)\\s*\\{([^}]*)\\}\\s*;");
+	private static final Pattern STRUCT_VARYING = Pattern.compile(
+		"(?m)^[ \\t]*((?:(?:flat|smooth|noperspective|centroid|invariant|highp|mediump|lowp)\\s+)*)(in|out)\\s+(\\w+)\\s+(\\w+)\\s*;");
 	private static final Pattern INTERFACE_BLOCK = Pattern.compile(
 		"(?:layout\\s*\\([^)]*\\)\\s*)?((?:(?:flat|smooth|noperspective|centroid|invariant)\\s+)*)(in|out)\\s+(\\w+)\\s*\\{([^}]*)\\}\\s*(\\w+)?\\s*;");
 	private static final Pattern MEMBER_DECL = Pattern.compile(
@@ -264,6 +267,7 @@ public final class GlslTranslator {
 		s = renameIdentifiers(s, version, out);
 		s = qualifiers(s, vertex, version);
 		s = flattenInterfaceBlocks(s);
+		s = flattenStructVaryings(s);
 		s = convertArraysAndBraces(s);
 		s = autoFlatIntVaryings(s, vertex);
 		s = textureFunctions(s, version);
@@ -525,6 +529,97 @@ public final class GlslTranslator {
 				.matcher(res).replaceAll(e.getValue());
 		}
 		return res;
+	}
+
+	/** Flattens global struct varyings: ES 3.00 cannot pack struct varyings like desktop GLSL. */
+	static String flattenStructVaryings(final String s) {
+		if (!s.contains("struct ") || !s.contains("in ") && !s.contains("out ")) {
+			return s;
+		}
+
+		Map<String, List<String[]>> structs = new LinkedHashMap<>();
+		Matcher sm = STRUCT_DEF.matcher(s);
+		while (sm.find()) {
+			List<String[]> members = new ArrayList<>();
+			for (String raw : sm.group(2).split(";")) {
+				String stmt = raw.trim();
+				if (stmt.isEmpty()) {
+					continue;
+				}
+				Matcher mm = MEMBER_DECL.matcher(stmt + ";");
+				if (!mm.matches()) {
+					continue;
+				}
+				String mQuals = mm.group(1) == null ? "" : mm.group(1).trim();
+				String mType = mm.group(2);
+				for (String item : splitTopLevel(mm.group(3), ',')) {
+					String decl = item.trim();
+					int br = decl.indexOf('[');
+					String name = (br >= 0 ? decl.substring(0, br) : decl).trim();
+					String arr = br >= 0 ? decl.substring(br) : "";
+					if (!name.isEmpty()) {
+						members.add(new String[] { mType, name, arr, mQuals });
+					}
+				}
+			}
+			if (!members.isEmpty()) {
+				structs.put(sm.group(1), members);
+			}
+		}
+
+		if (structs.isEmpty()) {
+			return s;
+		}
+
+		List<int[]> spans = new ArrayList<>();
+		List<String> replacements = new ArrayList<>();
+		Map<String, String> renames = new LinkedHashMap<>();
+		Matcher vm = STRUCT_VARYING.matcher(s);
+		while (vm.find()) {
+			if (braceDepthAt(s, vm.start()) != 0) {
+				continue;
+			}
+			String type = vm.group(3);
+			List<String[]> members = structs.get(type);
+			if (members == null) {
+				continue;
+			}
+			String quals = vm.group(1) == null ? "" : vm.group(1).trim();
+			String dir = vm.group(2);
+			String var = vm.group(4);
+			StringBuilder flat = new StringBuilder();
+			for (String[] member : members) {
+				String mQuals = member[3];
+				String combined = quals.isEmpty() ? mQuals : (mQuals.isEmpty() ? quals : quals + " " + mQuals);
+				String outName = var + "_" + member[1];
+				flat.append(combined.isEmpty() ? "" : combined + " ").append(dir).append(' ')
+					.append(member[0]).append(' ').append(outName).append(member[2]).append(";\n");
+				renames.put(var + "." + member[1], outName);
+			}
+			spans.add(new int[] { vm.start(), vm.end() });
+			replacements.add(flat.toString());
+		}
+
+		if (spans.isEmpty()) {
+			return s;
+		}
+
+		StringBuilder rebuilt = new StringBuilder(s.length());
+		int from = 0;
+		for (int i = 0; i < spans.size(); i++) {
+			rebuilt.append(s, from, spans.get(i)[0]).append(replacements.get(i));
+			from = spans.get(i)[1];
+		}
+		rebuilt.append(s, from, s.length());
+		String result = rebuilt.toString();
+		for (Map.Entry<String, String> e : renames.entrySet()) {
+			int dot = e.getKey().indexOf('.');
+			String var = e.getKey().substring(0, dot);
+			String member = e.getKey().substring(dot + 1);
+			result = Pattern.compile("\\b" + Pattern.quote(var) + "\\s*\\.\\s*" + Pattern.quote(member) + "\\b")
+				.matcher(result).replaceAll(e.getValue());
+		}
+		return result;
 	}
 
 	private static String mergeQuals(final String a, final String b) {

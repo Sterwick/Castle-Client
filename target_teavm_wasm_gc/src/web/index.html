@@ -2033,7 +2033,7 @@
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? false : !!state["shader-packs"];
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;
-			window.CastleClient.shaderPackPreview = false;
+			window.CastleClient.shaderPackPreview = state["shader-packs.previewFinal"] === undefined ? false : !!state["shader-packs.previewFinal"];
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
 			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;

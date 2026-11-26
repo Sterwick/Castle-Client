@@ -1043,6 +1043,32 @@
 					description: "Counts consecutive hits on entities. The count clears after a short pause.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("comboCounter", on); } },
+				{ id: "auto-gg", name: "AutoGG", flag: "autoGG", category: "misc",
+					description: "Sends a configurable message after common game-end messages. Right-click for the message and delay.",
+					enabled: false,
+					settings: [
+						{ key: "message", label: "Message", type: "text", def: "gg" },
+						{ key: "delay", label: "Delay (seconds)", type: "range", min: 0, max: 5, step: 0.5, def: 1 }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.autoGGMessage = String(values.message == null ? "gg" : values.message);
+						var delay = parseFloat(values.delay);
+						window.CastleClient.autoGGDelay = isFinite(delay) ? Math.max(0, Math.min(5, delay)) : 1;
+					},
+					onToggle: function (on) { setModFlag("autoGG", on); } },
+				{ id: "custom-font", name: "Custom Font", flag: "customFont", category: "misc",
+					description: "Replaces the default text font with a pixel font. Right-click to choose one.",
+					enabled: false,
+					settings: [
+						{ key: "font", label: "Font", type: "select", def: "silkscreen",
+							options: [["silkscreen", "Silkscreen"], ["vt323", "VT323"], ["press_start", "Press Start 2P"], ["default", "Default"]] }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.customFontName = values.font || "silkscreen";
+					},
+					onToggle: function (on) { setModFlag("customFont", on); } },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
 					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost.",
 					enabled: false,
@@ -1856,6 +1882,12 @@
 			window.CastleClient.elytraPitchDescend = 40;
 			window.CastleClient.elytraPitchGlide = 0;
 			window.CastleClient.elytraPitchIndicatorWidth = 5;
+			window.CastleClient.autoGG = state["auto-gg"] === undefined ? false : !!state["auto-gg"];
+			window.CastleClient.autoGGMessage = state["auto-gg.message"] === undefined ? "gg" : String(state["auto-gg.message"]);
+			var autoGGDelay = parseFloat(state["auto-gg.delay"]);
+			window.CastleClient.autoGGDelay = isFinite(autoGGDelay) ? Math.max(0, Math.min(5, autoGGDelay)) : 1;
+			window.CastleClient.customFont = state["custom-font"] === undefined ? false : !!state["custom-font"];
+			window.CastleClient.customFontName = state["custom-font.font"] === undefined ? "silkscreen" : String(state["custom-font.font"]);
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
 			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;

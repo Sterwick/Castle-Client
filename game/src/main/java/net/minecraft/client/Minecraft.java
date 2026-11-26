@@ -2046,6 +2046,8 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
       net.minecraft.client.castle.options.CastleOptionSync.tick(this);
       net.minecraft.client.castle.combo.ComboCounter.tick(this);
       net.minecraft.client.castle.killfeed.KillFeed.tick(this);
+      net.minecraft.client.castle.font.CastleFonts.tick(this);
+      net.minecraft.client.castle.autogg.AutoGG.tick(this);
       net.minecraft.client.castle.respawn.AutoRespawn.tick(this);
       net.minecraft.client.castle.elytra.ElytraPitch.INSTANCE.tick(this);
 
@@ -3101,6 +3103,10 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
 
    public ShaderManager getShaderManager() {
       return this.shaderManager;
+   }
+
+   public FontManager getFontManager() {
+      return this.fontManager;
    }
 
    public ResourceManager getResourceManager() {

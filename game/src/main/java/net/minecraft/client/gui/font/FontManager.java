@@ -66,6 +66,7 @@ public class FontManager implements AutoCloseable, PreparableReloadListener {
    private final AtlasManager atlasManager;
    private final Map<Identifier, AtlasGlyphProvider> atlasProviders = new HashMap<>();
    private final PlayerGlyphProvider playerProvider;
+   private Identifier castleDefaultFont = Minecraft.DEFAULT_FONT;
 
    public FontManager(final TextureManager textureManager, final AtlasManager atlasManager, final PlayerSkinRenderCache playerSkinRenderCache) {
       this.textureManager = textureManager;
@@ -229,6 +230,16 @@ public class FontManager implements AutoCloseable, PreparableReloadListener {
       }
    }
 
+   /** Castle Client: switches the font used by default text without a resource reload. */
+   public void setCastleDefaultFont(final Identifier id) {
+      if (!id.equals(this.castleDefaultFont)) {
+         this.castleDefaultFont = id;
+         this.anyGlyphs.invalidate();
+         this.nonFishyGlyphs.invalidate();
+         net.minecraft.client.castle.optimization.TextLayouts.clear();
+      }
+   }
+
    private static List<Pair<FontManager.BuilderId, GlyphProviderDefinition.Conditional>> loadResourceStack(
       final List<Resource> resourceStack, final Identifier fontName
    ) {
@@ -263,7 +274,17 @@ public class FontManager implements AutoCloseable, PreparableReloadListener {
    }
 
    private FontSet getFontSetRaw(final Identifier id) {
-      return this.fontSets.getOrDefault(id, this.missingFontSet);
+      Identifier requested = this.castleDefaultFont;
+      if (requested.equals(Minecraft.DEFAULT_FONT) || !id.equals(Minecraft.DEFAULT_FONT)) {
+         requested = id;
+      }
+
+      FontSet fontSet = this.fontSets.get(requested);
+      if (fontSet == null) {
+         fontSet = this.fontSets.get(id);
+      }
+
+      return fontSet == null ? this.missingFontSet : fontSet;
    }
 
    private GlyphSource getSpriteFont(final FontDescription.AtlasSprite contents) {

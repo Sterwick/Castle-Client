@@ -36,6 +36,10 @@ and 0030 (game-side optimizations).
   behaviour of SpunkyInsaan's Visual Ping; the implementation is Castle's own.
 - **More Tooltips**: `game/src/main/java/net/minecraft/client/castle/tooltip/MoreTooltips.java`
   implements the durability, hunger/saturation, stack-size and repair-cost lines
-  associated with More More Tooltips. The Incari copyright and GPL notice apply to those files. If
+  associated with More More Tooltips.
+- **Silkscreen**, **VT323** and **Press Start 2P** font atlases under
+  `game/src/main/resources/assets/castle/textures/font/` are generated from the
+  Google Fonts releases of those families, licensed under the SIL Open Font
+  License 1.1. The license texts are in `licenses/`. The Incari copyright and GPL notice apply to those files. If
 this repository is redistributed, Incari's license terms and the GPL's source
 requirements should be reviewed with that in mind.

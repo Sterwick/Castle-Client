@@ -228,6 +228,7 @@ function menuState(cdp) {
       moreTooltips: !!document.querySelector('.castle-mod-row[data-mod-id="more-tooltips"]'),
       autoGG: !!document.querySelector('.castle-mod-row[data-mod-id="auto-gg"]'),
       customFont: !!document.querySelector('.castle-mod-row[data-mod-id="custom-font"]'),
+      killMessage: !!document.querySelector('.castle-mod-row[data-mod-id="kill-message"]'),
       navItems: document.querySelectorAll(".castle-nav-item").length,
       navSelected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
       placeholders: document.querySelectorAll(".castle-mod-empty").length,
@@ -333,7 +334,7 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 47 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.clearChat && menu.customScoreboard && menu.toggleSprint && menu.toggleSneak && menu.chatShrink && menu.easyF3 && menu.comboCounter && menu.tntTimer && menu.clock && menu.creamyKeys && menu.betterTotems && menu.autoRespawn && menu.customMusic && menu.mace3d && menu.elytraPitch && menu.motionBlur && menu.moreTooltips && menu.autoGG && menu.customFont,
+    menu.rows === 48 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.clearChat && menu.customScoreboard && menu.toggleSprint && menu.toggleSneak && menu.chatShrink && menu.easyF3 && menu.comboCounter && menu.tntTimer && menu.clock && menu.creamyKeys && menu.betterTotems && menu.autoRespawn && menu.customMusic && menu.mace3d && menu.elytraPitch && menu.motionBlur && menu.moreTooltips && menu.autoGG && menu.customFont && menu.killMessage,
     JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, freelook: menu.freelook, clearChat: menu.clearChat, customScoreboard: menu.customScoreboard }));
   check("category sidebar has seven sections with All selected",
     menu.navItems === 7 && menu.navSelected === "All", JSON.stringify({ navItems: menu.navItems, navSelected: menu.navSelected }));
@@ -363,7 +364,7 @@ async function main() {
   })()`);
   check("search filters the mod list",
     searchFilter.filtered && searchFilter.filtered.length === 1 && searchFilter.filtered[0] === "fullbright"
-      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 47 && searchFilter.placeholders >= 8,
+      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 48 && searchFilter.placeholders >= 8,
     JSON.stringify(searchFilter));
 
   const categoryFilter = await evaluate(cdp, `(() => {
@@ -399,7 +400,7 @@ async function main() {
       && inCategory(categoryFilter.combat, "low-fire")
       && !inCategory(categoryFilter.combat, "fullbright")
       && !inCategory(categoryFilter.combat, "freelook")
-      && categoryFilter.restored === 47
+      && categoryFilter.restored === 48
       && categoryFilter.selectedAfterAll === "All",
     JSON.stringify(categoryFilter));
   check("Freelook is in Misc, Fullbright/Clear Chat/Chat Shrink/Easy F3 are in Gui, Toggle Sprint/Sneak are in Movement",
@@ -426,6 +427,7 @@ async function main() {
       && inCategory(categoryFilter.misc, "auto-gg")
       && inCategory(categoryFilter.misc, "custom-font")
       && inCategory(categoryFilter.gui, "more-tooltips")
+      && inCategory(categoryFilter.gui, "kill-message")
       && inCategory(categoryFilter.misc, "tnt-timer")
       && !inCategory(categoryFilter.combat, "tnt-timer"),
     JSON.stringify({ movement: categoryFilter.movement, misc: categoryFilter.misc, gui: categoryFilter.gui }));
@@ -626,6 +628,20 @@ async function main() {
   check("Custom Font is enabled with Montserrat by default",
     fontDefault.flag === true && fontDefault.name === "montserrat" && fontDefault.rowOn === true,
     JSON.stringify(fontDefault));
+
+  const killDefault = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="kill-message"]');
+    const button = row && row.querySelector(".castle-toggle");
+    const before = window.CastleClient.killMessage === true && !!row && row.classList.contains("castle-on");
+    if (button) button.click();
+    const off = window.CastleClient.killMessage === false;
+    if (button) button.click();
+    const on = window.CastleClient.killMessage === true;
+    return { before: before, off: off, on: on };
+  })()`);
+  check("Kill Message is enabled by default and toggles",
+    killDefault.before === true && killDefault.off === true && killDefault.on === true,
+    JSON.stringify(killDefault));
 
   const freelookSettings = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="freelook"]');

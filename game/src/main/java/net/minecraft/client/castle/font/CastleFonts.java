@@ -23,7 +23,7 @@ public final class CastleFonts {
             case "silkscreen" -> SILKSCREEN;
             case "vt323" -> VT323;
             case "press_start" -> PRESS_START;
-            case "default", "vanilla" -> Minecraft.DEFAULT_FONT;
+            case "vanilla" -> Minecraft.DEFAULT_FONT;
             default -> MONTSERRAT;
          };
       }

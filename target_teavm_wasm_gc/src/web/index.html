@@ -1037,6 +1037,10 @@
 						window.CastleClient.moreTooltipsRepairCost = !!values.repairCost;
 					},
 					onToggle: function (on) { setModFlag("moreTooltips", on); } },
+				{ id: "kill-message", name: "Kill Message", flag: "killMessage", category: "gui",
+					description: "Shows KILL! <player> above the hotbar when a player you hit dies within ten seconds. On by default.",
+					enabled: true,
+					onToggle: function (on) { setModFlag("killMessage", on); } },
 				{ id: "shulker-tooltips", name: "Shulker Tooltips", flag: "shulkerTooltips", category: "gui",
 					description: "Shows the full 9x3 contents grid when you hover a shulker box.",
 					enabled: false,
@@ -1950,7 +1954,14 @@
 			var autoGGDelay = parseFloat(state["auto-gg.delay"]);
 			window.CastleClient.autoGGDelay = isFinite(autoGGDelay) ? Math.max(0, Math.min(5, autoGGDelay)) : 1;
 			window.CastleClient.customFont = state["custom-font"] === undefined ? true : !!state["custom-font"];
-			window.CastleClient.customFontName = state["custom-font.font"] === undefined ? "montserrat" : String(state["custom-font.font"]);
+			var savedCustomFont = state["custom-font.font"];
+			if (savedCustomFont === undefined || savedCustomFont === "default" || savedCustomFont === "") {
+				savedCustomFont = "montserrat";
+				state["custom-font.font"] = savedCustomFont;
+				save();
+			}
+			window.CastleClient.customFontName = String(savedCustomFont);
+			window.CastleClient.killMessage = state["kill-message"] === undefined ? true : !!state["kill-message"];
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
 			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;

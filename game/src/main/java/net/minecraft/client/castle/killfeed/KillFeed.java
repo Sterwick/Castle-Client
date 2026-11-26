@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -40,6 +41,10 @@ public final class KillFeed {
    }
 
    public static void onAttack(final Entity target, final Player attacker) {
+      if (!CastleClientBridge.getCastleBoolean("killMessage")) {
+         return;
+      }
+
       if (target instanceof Player victim
          && victim != attacker
          && victim.isAlive()) {
@@ -48,6 +53,13 @@ public final class KillFeed {
    }
 
    public static void tick(final Minecraft minecraft) {
+      if (!CastleClientBridge.getCastleBoolean("killMessage")) {
+         attackedAt.clear();
+         message = null;
+         shownAt = 0L;
+         return;
+      }
+
       Level level = minecraft.level;
       if (level != lastLevel) {
          lastLevel = level;
@@ -97,7 +109,7 @@ public final class KillFeed {
    }
 
    public static void extractHud(final GuiGraphicsExtractor graphics) {
-      if (message == null) {
+      if (!CastleClientBridge.getCastleBoolean("killMessage") || message == null) {
          return;
       }
 

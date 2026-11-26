@@ -1,0 +1,152 @@
+package net.minecraft.client.castle.shaderpack;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Util;
+
+/**
+ * Castle Client phase two: the OptiFine/Iris shader-pack loader and GLSL compiler,
+ * without a world renderer yet. Packs are uploaded from the shell, unzipped,
+ * parsed and every enabled program is preprocessed and translated to GLSL ES
+ * 3.00. The settings card reports what loaded and any errors.
+ *
+ * <p>This uses the pure-Java pack reader and translator adapted from
+ * minecraft-web by chiikabu (Apache-2.0; see THIRD_PARTY_NOTICES.md).
+ */
+public final class ShaderPackManager {
+
+   private static volatile String status = "No shader pack loaded.";
+   private static volatile boolean busy;
+
+   private ShaderPackManager() {
+   }
+
+   public static void tick(final Minecraft minecraft) {
+      String upload = CastleClientBridge.takeShaderPackUpload();
+      if (upload == null || upload.isEmpty()) {
+         return;
+      }
+
+      if (upload.startsWith("__clear__")) {
+         status = "No shader pack loaded.";
+         CastleClientBridge.setShaderPackStatus(status);
+         return;
+      }
+
+      if (busy) {
+         CastleClientBridge.setShaderPackStatus("Still loading the previous pack...");
+         return;
+      }
+
+      busy = true;
+      status = "Reading pack...";
+      CastleClientBridge.setShaderPackStatus(status);
+      Util.backgroundExecutor().execute(() -> {
+         String result;
+         try {
+            result = load(upload);
+         } catch (Throwable throwable) {
+            result = "Shader pack failed: " + throwable;
+         }
+         status = result;
+         busy = false;
+         minecraft.execute(() -> CastleClientBridge.setShaderPackStatus(status));
+      });
+   }
+
+   public static String status() {
+      return status;
+   }
+
+   private static String load(final String payload) {
+      int tab = payload.indexOf('\t');
+      if (tab <= 0) {
+         return "Shader pack failed: malformed upload.";
+      }
+
+      String name = payload.substring(0, tab);
+      byte[] zip;
+      try {
+         zip = Base64.getDecoder().decode(payload.substring(tab + 1));
+      } catch (IllegalArgumentException exception) {
+         return "Shader pack failed: invalid upload data.";
+      }
+
+      Map<String, byte[]> entries;
+      try {
+         entries = unzip(zip);
+      } catch (IOException exception) {
+         return "Shader pack failed: " + exception.getMessage();
+      }
+
+      ShaderPack pack = ShaderPack.fromZipEntries(name, entries);
+      if (pack == null) {
+         return "Not a shader pack: no shaders/ folder in " + name;
+      }
+
+      PackOptions options = PackOptions.parse(pack);
+      PackPrograms programs = new PackPrograms(pack, "minecraft:overworld", new HashMap<>());
+      programs.packOptions = options;
+      programs.load();
+
+      int errors = 0;
+      for (PackPrograms.Program program : programs.programs) {
+         errors += program.errors.size();
+      }
+
+      StringBuilder text = new StringBuilder();
+      text.append(pack.name).append(" — ").append(programs.programs.size()).append(" passes, ")
+         .append(errors).append(errors == 1 ? " error" : " errors");
+      text.append('\n').append("dimension folder: ")
+         .append(programs.folder.isEmpty() ? "(root)" : programs.folder);
+      if (programs.terrain != null) {
+         text.append('\n').append("terrain: ").append(programs.terrain.name);
+      }
+      if (programs.water != null) {
+         text.append('\n').append("water: ").append(programs.water.name);
+      }
+      if (programs.shadow != null) {
+         text.append('\n').append("shadow: ").append(programs.shadow.name);
+      }
+      if (!programs.unsupported.isEmpty()) {
+         text.append('\n').append("not provided: ").append(String.join(", ", programs.unsupported));
+      }
+      for (PackPrograms.Program program : programs.programs) {
+         if (!program.errors.isEmpty()) {
+            text.append('\n').append(program.name).append(": ").append(program.errors.get(0));
+         }
+      }
+      text.append('\n').append("Rendering is not wired up yet; this phase validates the pack.");
+      return text.toString();
+   }
+
+   private static Map<String, byte[]> unzip(final byte[] zip) throws IOException {
+      Map<String, byte[]> entries = new HashMap<>();
+      try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(zip))) {
+         ZipEntry entry;
+         byte[] buffer = new byte[8192];
+         while ((entry = input.getNextEntry()) != null) {
+            if (entry.isDirectory()) {
+               continue;
+            }
+
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+               output.write(buffer, 0, read);
+            }
+            entries.put(entry.getName(), output.toByteArray());
+         }
+      }
+      return entries;
+   }
+}

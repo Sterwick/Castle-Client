@@ -758,8 +758,50 @@
 				applySettings(mod);
 				applyKeybinds();
 			}
+			function uploadShaderPackFile() {
+				var input = document.createElement("input");
+				input.type = "file";
+				input.accept = ".zip";
+				input.style.position = "fixed";
+				input.style.left = "-9999px";
+				document.body.appendChild(input);
+				input.addEventListener("change", function () {
+					var file = input.files && input.files[0];
+					if (!file) { input.remove(); return; }
+					var reader = new FileReader();
+					reader.onload = function () {
+						var result = String(reader.result || "");
+						var comma = result.indexOf(",");
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.shaderPackUpload = file.name + "\t" + (comma >= 0 ? result.slice(comma + 1) : result);
+						window.CastleClient.shaderPackStatus = "Queued: " + file.name;
+						refreshShaderPackInfo();
+						input.remove();
+					};
+					reader.onerror = function () { input.remove(); };
+					reader.readAsDataURL(file);
+				});
+				input.click();
+			}
+			function clearShaderPack() {
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.shaderPackUpload = "__clear__\t";
+				window.CastleClient.shaderPackStatus = "No shader pack loaded.";
+				refreshShaderPackInfo();
+			}
+			function refreshShaderPackInfo() {
+				if (!settingsBody) return;
+				var box = settingsBody.querySelector('[data-castle-info="shaderpack"]');
+				if (!box) return;
+				var status = String((window.CastleClient && window.CastleClient.shaderPackStatus) || "No shader pack loaded.");
+				box.innerHTML = status.split("\n").map(esc).join("<br>");
+			}
 			function runSettingAction(mod, setting) {
-				if (setting.action === "uploadMusic") {
+				if (setting.action === "uploadShaderPack") {
+					uploadShaderPackFile();
+				} else if (setting.action === "clearShaderPack") {
+					clearShaderPack();
+				} else if (setting.action === "uploadMusic") {
 					uploadMusicFile();
 				} else if (setting.action === "playMusic") {
 					playCustomMusic(true);
@@ -901,6 +943,7 @@
 				settingsRefreshTimer = setInterval(function () {
 					if (!settingsMod || settingsMod !== mod) { stopSettingsRefresh(); return; }
 					if (mod.id === "schematics") refreshSchematicInfo();
+					if (mod.id === "shader-packs") refreshShaderPackInfo();
 					if (mod.id === "waypoints") refreshWaypointList();
 				}, 600);
 			}
@@ -1140,6 +1183,14 @@
 						window.CastleClient.customFontName = values.font || "montserrat";
 					},
 					onToggle: function (on) { setModFlag("customFont", on); } },
+				{ id: "shader-packs", name: "Shader Packs", flag: "shaderPacks", category: "misc",
+					description: "Loads and validates OptiFine/Iris shader packs. World rendering is not wired up yet; right-click to add a pack and see its programs and errors.",
+					enabled: false,
+					settings: [
+						{ key: "upload", label: "Shader pack (.zip)", type: "button", action: "uploadShaderPack", buttonLabel: "Choose..." },
+						{ key: "clear", label: "Loaded pack", type: "button", action: "clearShaderPack", buttonLabel: "Clear" }
+					],
+					onToggle: function (on) { setModFlag("shaderPacks", on); } },
 				{ id: "simple-shaders", name: "Simple Shaders", flag: "simpleShaders", category: "misc",
 					description: "Adds exposure, saturation, contrast, vignette and sharpening to the world without a shader pack. Right-click for the controls.",
 					enabled: false,
@@ -1863,6 +1914,13 @@
 					settingsBody.appendChild(schematicInfo);
 					refreshSchematicInfo();
 				}
+				if (mod.id === "shader-packs") {
+					var shaderInfo = document.createElement("div");
+					shaderInfo.className = "castle-setting-info";
+					shaderInfo.setAttribute("data-castle-info", "shaderpack");
+					settingsBody.appendChild(shaderInfo);
+					refreshShaderPackInfo();
+				}
 				if (mod.id === "custom-music") {
 					var musicInfo = document.createElement("div");
 					musicInfo.className = "castle-setting-info";
@@ -1991,6 +2049,9 @@
 			window.CastleClient.customFontName = String(savedCustomFont);
 			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
 			window.CastleClient.killMessage = state["kill-message"] === undefined ? true : !!state["kill-message"];
+			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? false : !!state["shader-packs"];
+			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
+			window.CastleClient.shaderPackUpload = null;
 			window.CastleClient.simpleShaders = state["simple-shaders"] === undefined ? false : !!state["simple-shaders"];
 			var simpleExposure = parseFloat(state["simple-shaders.exposure"]);
 			var simpleSaturation = parseFloat(state["simple-shaders.saturation"]);

@@ -22,6 +22,16 @@ linking exception (see Incari's `LICENSE` and `LICENSE-EXCEPTION.txt`):
 They correspond to Incari's ADRs 0022 (terrain multi-draw), 0025 (memory diet)
 and 0030 (game-side optimizations).
 
+## minecraft-web shader pack compiler
+
+The shader-pack parser and GLSL compiler under
+`game/src/main/java/net/minecraft/client/castle/shaderpack/` are adapted from
+[chiikabu/minecraft-web](https://github.com/chiikabu/minecraft-web), Copyright
+2026 chiikabu, licensed under the Apache License 2.0. The adapted files are
+`ShaderPack`, `GlslPreprocessor`, `GlslTranslator`, `GlslFixer`, `PackOptions`,
+`PackExpression` and `PackPrograms`; they are used only to validate uploaded
+packs in this phase.
+
 ## Resource and mod ports
 
 - **Mace but 3D** resource pack (MIT): `game/src/main/resources/assets/castle/models/item/mace_in_hand.json`,

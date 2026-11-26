@@ -122,6 +122,20 @@ function report() {
 }
 
 const state = report();
+// A fast link only rebuilds the Wasm image. The page shell is copied by
+// deploy:web:fast; if that step was skipped, the browser gets yesterday's mod
+// list even though classes.wasm is new.
+try {
+  const sourceShell = path.join(repo, "target_teavm_wasm_gc", "src", "web", "index.html");
+  const builtShell = path.join(webDir, "index.html");
+  if (fs.existsSync(sourceShell) && fs.existsSync(builtShell)
+      && fs.statSync(sourceShell).mtimeMs > fs.statSync(builtShell).mtimeMs + 1000) {
+    console.warn("[serve-web] WARNING: the deployed page shell is older than target_teavm_wasm_gc/src/web/index.html.");
+    console.warn("[serve-web]          Run `npm run deploy:web:fast` (or deploy:web) before testing menu changes.");
+  }
+} catch {
+  // The readiness report above already covers missing files.
+}
 if (statusOnly) process.exit(state.ready ? 0 : 1);
 if (!state.ready) {
   console.error("[serve-web] ERROR: refusing to start a server with a broken site (the browser would 404).");

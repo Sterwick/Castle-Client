@@ -2049,6 +2049,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
       net.minecraft.client.castle.killfeed.KillFeed.tick(this);
       net.minecraft.client.castle.font.CastleFonts.tick(this);
       net.minecraft.client.castle.autogg.AutoGG.tick(this);
+      net.minecraft.client.castle.shaderpack.ShaderPackManager.tick(this);
       net.minecraft.client.castle.respawn.AutoRespawn.tick(this);
       net.minecraft.client.castle.elytra.ElytraPitch.INSTANCE.tick(this);
 

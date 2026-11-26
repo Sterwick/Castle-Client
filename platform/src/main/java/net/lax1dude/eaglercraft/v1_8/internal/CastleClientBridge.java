@@ -258,6 +258,14 @@ public class CastleClientBridge {
 		return def;
 	}
 
+	public static String takeShaderPackUpload() {
+		return null;
+	}
+
+	public static void setShaderPackStatus(String status) {
+		// No shader-pack panel outside the browser client.
+	}
+
 	public static void storeCastleScreenshot(int width, int height, String rgba) {
 		// No browser gallery outside the browser client.
 	}

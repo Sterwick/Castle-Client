@@ -381,6 +381,19 @@ public class CastleClientBridge {
 			+ " var v = window.CastleClient[name]; return (typeof v === \"number\" && isFinite(v)) ? v : def;")
 	public static native double getCastleNumber(String name, double def);
 
+	/** Takes the shader-pack upload queued by the shell (file name, tab, base64), or null. */
+	@JSBody(params = {}, script = "if (typeof window === \"undefined\" || !window.CastleClient) return null;"
+			+ " var v = window.CastleClient.shaderPackUpload;"
+			+ " if (typeof v !== \"string\" || v.length === 0) return null;"
+			+ " window.CastleClient.shaderPackUpload = null; return v;")
+	public static native String takeShaderPackUpload();
+
+	/** Publishes the shader-pack loader status to the shell's settings panel. */
+	@JSBody(params = { "status" }, script = "if (typeof window !== \"undefined\") {"
+			+ " if (!window.CastleClient) window.CastleClient = {};"
+			+ " window.CastleClient.shaderPackStatus = String(status); }")
+	public static native void setShaderPackStatus(String status);
+
 	/** Reads a string shell setting (for example Elytra Pitch's HUD delimiter). */
 	@JSBody(params = { "name", "def" }, script = "if (typeof window === \"undefined\" || !window.CastleClient) return def;"
 			+ " var v = window.CastleClient[name]; return (typeof v === \"string\") ? v : def;")

@@ -85,6 +85,9 @@ public final class CastleShaderRuntime {
 	}
 
 	private static int compileShader(int type, String source, String what) {
+		if (type == FRAGMENT_SHADER) {
+			source = packSamplers(source);
+		}
 		for (int round = 0; round < 10; round++) {
 			int shader = GlApi.glCreateShader(type);
 			try {
@@ -110,6 +113,96 @@ public final class CastleShaderRuntime {
 		}
 		LAST_ERROR = what + ": still failing after 10 fix-up rounds";
 		return 0;
+	}
+
+	/**
+	 * WebGL2 has 16 fragment texture units. Photon's deferred4 declares 18 in
+	 * two pairs (shadow depth+color, cloud history A+B). Each pair is packed into
+	 * a sampler2DArray, which counts once.
+	 */
+	private static String packSamplers(String source) {
+		if (source.contains("shadowtex0") && source.contains("shadowcolor0")) {
+			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+shadowtex0\\s*;",
+				"uniform highp sampler2DArray castle_shadow_pack;");
+			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+shadowcolor0\\s*;", "");
+			source = rewriteSamplerCalls(source, "shadowtex0", "castle_shadow_pack", "0");
+			source = rewriteSamplerCalls(source, "shadowcolor0", "castle_shadow_pack", "1");
+		}
+		if (source.contains("colortex11") && source.contains("colortex12")) {
+			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+colortex11\\s*;",
+				"uniform highp sampler2DArray castle_cloud_pack;");
+			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+colortex12\\s*;", "");
+			source = rewriteSamplerCalls(source, "colortex11", "castle_cloud_pack", "0");
+			source = rewriteSamplerCalls(source, "colortex12", "castle_cloud_pack", "1");
+		}
+		return source;
+	}
+
+	private static String rewriteSamplerCalls(String source, String oldName, String newName, String layer) {
+		String[] functions = { "texelFetch", "textureLod", "textureGather", "texture" };
+		for (String function : functions) {
+			String needle = function + "(" + oldName + ",";
+			int from = 0;
+			while (true) {
+				int at = source.indexOf(needle, from);
+				if (at < 0) {
+					break;
+				}
+				int open = at + function.length();
+				int close = matchingParen(source, open);
+				if (close < 0) {
+					break;
+				}
+				String inside = source.substring(open + 1, close);
+				java.util.List<String> args = splitArgs(inside);
+				if (args.size() >= 2) {
+					String coords = args.get(1).trim();
+					String wrap = function.equals("texelFetch") ? "ivec3(" + coords + ", " + layer + ")" : "vec3(" + coords + ", " + layer + ")";
+					StringBuilder replacement = new StringBuilder(function).append('(').append(newName).append(", ").append(wrap);
+					for (int i = 2; i < args.size(); i++) {
+						replacement.append(", ").append(args.get(i).trim());
+					}
+					replacement.append(')');
+					source = source.substring(0, at) + replacement + source.substring(close + 1);
+					from = at + replacement.length();
+					continue;
+				}
+				from = at + needle.length();
+			}
+		}
+		return source;
+	}
+
+	private static int matchingParen(String source, int open) {
+		int depth = 0;
+		for (int i = open; i < source.length(); i++) {
+			char c = source.charAt(i);
+			if (c == '(') {
+				depth++;
+			} else if (c == ')' && --depth == 0) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static java.util.List<String> splitArgs(String inside) {
+		java.util.List<String> out = new java.util.ArrayList<>();
+		int depth = 0;
+		int start = 0;
+		for (int i = 0; i < inside.length(); i++) {
+			char c = inside.charAt(i);
+			if (c == '(' || c == '[' || c == '{') {
+				depth++;
+			} else if (c == ')' || c == ']' || c == '}') {
+				depth--;
+			} else if (c == ',' && depth == 0) {
+				out.add(inside.substring(start, i));
+				start = i + 1;
+			}
+		}
+		out.add(inside.substring(start));
+		return out;
 	}
 
 	private static String firstLines(String text, int count) {

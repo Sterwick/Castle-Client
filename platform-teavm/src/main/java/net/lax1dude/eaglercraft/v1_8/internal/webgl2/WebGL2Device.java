@@ -86,6 +86,7 @@ public class WebGL2Device implements GpuDeviceBackend {
 	public WebGL2Device(final WebGL2RenderingContextExt gl, final ShaderSource defaultShaderSource, final GpuDebugOptions debugOptions) {
 		this.gl = gl;
 		this.defaultShaderSource = defaultShaderSource;
+		GlApi.init(gl);
 		this.vertexArrayCache = new WebGL2VertexArray(gl);
 
 		Set<String> enabledExtensions = new HashSet<>();

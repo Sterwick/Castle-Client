@@ -1,0 +1,23 @@
+package net.lax1dude.eaglercraft.v1_8.internal;
+
+/** Desktop placeholder for the browser shader-pack GL bridge. */
+public final class CastleShaderRuntime {
+
+	private CastleShaderRuntime() {
+	}
+
+	public static boolean available() {
+		return false;
+	}
+
+	public static int compileProgram(String name, String vertex, String fragment) {
+		return 0;
+	}
+
+	public static String programLog(int program) {
+		return "";
+	}
+
+	public static void deleteProgram(int program) {
+	}
+}

@@ -29,8 +29,9 @@ The shader-pack parser and GLSL compiler under
 [chiikabu/minecraft-web](https://github.com/chiikabu/minecraft-web), Copyright
 2026 chiikabu, licensed under the Apache License 2.0. The adapted files are
 `ShaderPack`, `GlslPreprocessor`, `GlslTranslator`, `GlslFixer`, `PackOptions`,
-`PackExpression` and `PackPrograms`; they are used only to validate uploaded
-packs in this phase.
+`PackExpression` and `PackPrograms`, plus the WebGL2 `GlApi` bridge, JSO
+extension interfaces and `CastleShaderRuntime`; they are used to validate and
+link uploaded packs in this phase.
 
 ## Resource and mod ports
 

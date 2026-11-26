@@ -26,11 +26,18 @@ public final class ShaderPackManager {
 
    private static volatile String status = "No shader pack loaded.";
    private static volatile boolean busy;
+   private static volatile PackPrograms awaitingGpu;
+   private static volatile String awaitingBaseStatus = "";
 
    private ShaderPackManager() {
    }
 
    public static void tick(final Minecraft minecraft) {
+      PackPrograms gpuPack = awaitingGpu;
+      if (gpuPack != null) {
+         compileOneGpuProgram(gpuPack);
+      }
+
       String upload = CastleClientBridge.takeShaderPackUpload();
       if (upload == null || upload.isEmpty()) {
          return;
@@ -61,6 +68,57 @@ public final class ShaderPackManager {
          busy = false;
          minecraft.execute(() -> CastleClientBridge.setShaderPackStatus(status));
       });
+   }
+
+   private static void compileOneGpuProgram(final PackPrograms programs) {
+      if (!net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.available()) {
+         awaitingGpu = null;
+         status = awaitingBaseStatus + "\nGPU bridge unavailable on this backend.";
+         CastleClientBridge.setShaderPackStatus(status);
+         return;
+      }
+
+      for (PackPrograms.Program program : programs.programs) {
+         if (!program.gpuTried) {
+            program.gpuTried = true;
+            program.gpuProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.compileProgram(
+               program.name, program.vertex, program.fragment
+            );
+            if (program.gpuProgram == 0) {
+               program.gpuError = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.programLog(0);
+            }
+            break;
+         }
+      }
+
+      int tried = 0;
+      int linked = 0;
+      for (PackPrograms.Program program : programs.programs) {
+         if (program.gpuTried) {
+            tried++;
+            if (program.gpuProgram != 0) {
+               linked++;
+            }
+         }
+      }
+
+      if (tried < programs.programs.size()) {
+         status = awaitingBaseStatus + "\nGPU links: " + linked + "/" + programs.programs.size() + "...";
+         CastleClientBridge.setShaderPackStatus(status);
+         return;
+      }
+
+      StringBuilder text = new StringBuilder(awaitingBaseStatus);
+      text.append('\n').append("GPU links: ").append(linked).append('/').append(programs.programs.size());
+      for (PackPrograms.Program program : programs.programs) {
+         if (program.gpuProgram == 0) {
+            text.append('\n').append(program.name).append(": ")
+               .append(program.gpuError.isEmpty() ? "link failed" : program.gpuError);
+         }
+      }
+      awaitingGpu = null;
+      status = text.toString();
+      CastleClientBridge.setShaderPackStatus(status);
    }
 
    public static String status() {
@@ -111,6 +169,7 @@ public final class ShaderPackManager {
          programs.loadStep();
       }
       System.out.println("[shaderpack] compile pass done");
+      awaitingGpu = programs;
 
       int errors = 0;
       for (PackPrograms.Program program : programs.programs) {
@@ -140,7 +199,7 @@ public final class ShaderPackManager {
          }
       }
       text.append('\n').append("Options scan is skipped in this phase.");
-      text.append('\n').append("Rendering is not wired up yet; this phase validates the pack.");
+      awaitingBaseStatus = text.toString();
       return text.toString();
    }
 

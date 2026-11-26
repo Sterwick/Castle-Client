@@ -47,6 +47,12 @@ public final class PackPrograms {
 		public String alphaTest;
 		/** Dynamic per-frame enable expression when {@code program.<name>.enabled} references runtime uniforms, or null. */
 		public PackExpression enabledExpr;
+		/** Phase-three GL handle from CastleShaderRuntime, or 0. */
+		public int gpuProgram;
+		/** True once the GPU bridge has attempted this program. */
+		public boolean gpuTried;
+		/** Link/compile failure from the GPU bridge, or empty. */
+		public String gpuError = "";
 
 		Program(final String name) {
 			this.name = name;

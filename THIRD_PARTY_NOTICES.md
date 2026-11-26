@@ -8,7 +8,7 @@ licensed under the GNU General Public License, version 3, with its Minecraft
 linking exception (see Incari's `LICENSE` and `LICENSE-EXCEPTION.txt`):
 
 - `game/src/main/java/net/minecraft/client/castle/optimization/TextLayouts.java`
-- `game/src/main/java/net/minecraft/client/castle/optimization/BlockStateSharing.java`
+- `game/src/main/java/net/minecraft/castle/optimization/BlockStateSharing.java`
 - `game/src/main/java/net/minecraft/client/castle/optimization/LazyDataFixer.java`
 - `game/src/main/java/com/mojang/blaze3d/vertex/VertexMath.java`
 - `platform-teavm/src/main/java/net/lax1dude/eaglercraft/v1_8/internal/webgl2/QuadIndices.java`

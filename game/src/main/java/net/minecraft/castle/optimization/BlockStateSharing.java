@@ -1,4 +1,4 @@
-package net.minecraft.client.castle.optimization;
+package net.minecraft.castle.optimization;
 
 import java.util.Arrays;
 import java.util.HashMap;

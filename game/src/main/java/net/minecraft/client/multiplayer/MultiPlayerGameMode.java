@@ -480,6 +480,7 @@ public class MultiPlayerGameMode {
 		  net.lax1dude.eaglercraft.v1_8.minecraft.EaglerClientPerf.attackSent(entity.getId());
       this.connection.send(new ServerboundAttackPacket(entity.getId()));
       net.minecraft.client.castle.combo.ComboCounter.onAttack(entity);
+      net.minecraft.client.castle.killfeed.KillFeed.onAttack(entity, player);
       player.attack(entity);
       player.resetAttackStrengthTicker();
 

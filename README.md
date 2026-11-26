@@ -329,6 +329,10 @@ appended to the same grid.
   itself off for that connection and vanilla signal bars return until you
   disconnect or join a new connection. It is read-only HUD information: no
   packets, no gameplay changes.
+- **Kill Message** shows `KILL! <player>` above the hotbar when a player you hit
+  dies within ten seconds. `KILL` is bold and uses the red gradient from
+  `#FF6666` to `#E2164C`; the player name is grey and not bold. The message stays
+  for three seconds and fades out over the last 0.75 s; another kill replaces it.
 - **Zoom** holds **Z** for a smooth FOV zoom.
 
 ## Always-on engine tuning

@@ -168,7 +168,9 @@ public final class CastleShaderRuntime {
 				java.util.List<String> args = splitArgs(inside);
 				if (args.size() >= 2) {
 					String coords = args.get(1).trim();
-					String wrap = function.equals("texelFetch") ? "ivec3(" + coords + ", " + layer + ")" : "vec3(" + coords + ", " + layer + ")";
+					String wrap = function.equals("texelFetch")
+						? "ivec3(" + coords + ", " + layer + ")"
+						: "vec3(" + coords + ", " + layer + ".0)";
 					StringBuilder replacement = new StringBuilder(function).append('(').append(newName).append(", ").append(wrap);
 					for (int i = 2; i < args.size(); i++) {
 						replacement.append(", ").append(args.get(i).trim());

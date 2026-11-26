@@ -1623,6 +1623,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
    public void resizeGui() {
       int guiScale = this.window.calculateScale(this.options.guiScale().get(), this.isEnforceUnicode());
       this.window.setGuiScale(guiScale);
+      net.minecraft.client.castle.font.CastleSmoothFont.guiScale(guiScale, this::updateFontOptions);
       if (this.gui.screen() != null) {
          this.gui.screen().resize(this.window.getGuiScaledWidth(), this.window.getGuiScaledHeight());
       }

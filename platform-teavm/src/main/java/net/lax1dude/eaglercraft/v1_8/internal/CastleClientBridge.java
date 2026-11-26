@@ -16,7 +16,12 @@
 
 package net.lax1dude.eaglercraft.v1_8.internal;
 
+import org.teavm.interop.Async;
+import org.teavm.interop.AsyncCallback;
 import org.teavm.jso.JSBody;
+import org.teavm.jso.JSFunctor;
+import org.teavm.jso.JSObject;
+import org.teavm.jso.typedarrays.Int8Array;
 
 /**
  * Web implementation of the Castle Client shell bridge. The overlay itself is
@@ -402,5 +407,139 @@ public class CastleClientBridge {
 			+ " if (!window.CastleClient) window.CastleClient = {};"
 			+ " window.CastleClient.typing = !!typing; }")
 	public static native void setCastleTyping(boolean typing);
+
+
+	/**
+	 * Loads a TrueType font into the page for Castle's smooth-font provider.
+	 * TeaVM suspends the resource-loading thread while the browser parses it.
+	 */
+	public static boolean loadSmoothFont(String name, byte[] data) {
+		if (smoothFontLoaded(name)) {
+			return true;
+		}
+
+		String error = loadSmoothFontAsync(name, Int8Array.fromJavaArray(data));
+		return error == null;
+	}
+
+	@Async
+	private static native String loadSmoothFontAsync(String name, Int8Array bytes);
+
+	private static void loadSmoothFontAsync(String name, Int8Array bytes, AsyncCallback<String> callback) {
+		loadSmoothFont0(name, bytes, () -> callback.complete(null), message -> callback.complete(message));
+	}
+
+	@JSFunctor
+	private interface SmoothFontLoaded extends JSObject {
+		void call();
+	}
+
+	@JSFunctor
+	private interface SmoothFontFailed extends JSObject {
+		void call(String message);
+	}
+
+	/** True in the browser, where TrueType text is drawn by the page's canvas. */
+	public static boolean isSmoothFontAvailable() {
+		return true;
+	}
+
+	@JSBody(params = { "name" }, script = "var f = globalThis.castleSmoothFonts; return !!(f && f[name]);")
+	private static native boolean smoothFontLoaded(String name);
+
+	@JSBody(params = { "name", "bytes", "loaded", "failed" }, script =
+			"try {"
+			+ " if (typeof FontFace === \'undefined\') { failed(\'FontFace is not available\'); return; }"
+			+ " var face = new FontFace(name, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));"
+			+ " face.load().then(function(f) {"
+			+ "  (typeof document !== \'undefined\' ? document.fonts : self.fonts).add(f);"
+			+ "  (globalThis.castleSmoothFonts = globalThis.castleSmoothFonts || {})[name] = true; loaded();"
+			+ " }, function(e) { failed(String(e)); });"
+			+ " } catch (e) { failed(String(e)); }")
+	private static native void loadSmoothFont0(String name, Int8Array bytes, SmoothFontLoaded loaded, SmoothFontFailed failed);
+
+	/**
+	 * Draws one glyph through a 2D canvas and returns its metrics and coverage:
+	 * big-endian advance bits (float), left, top, width, height, then width*height
+	 * alpha bytes. Returns null when the canvas can't be created.
+	 */
+	public static byte[] smoothFontGlyph(String name, float pixels, int codepoint) {
+		JSObject drawn = drawSmoothGlyph(pixels + "px \"" + name + "\"", new String(Character.toChars(codepoint)));
+		if (drawn == null) {
+			return null;
+		}
+
+		int width = smoothWidth(drawn);
+		int height = smoothHeight(drawn);
+		if (width < 0 || height < 0 || (long)width * height > 4_000_000L) {
+			return null;
+		}
+
+		byte[] out = new byte[20 + width * height];
+		putInt(out, 0, Float.floatToIntBits(smoothAdvance(drawn)));
+		putInt(out, 4, smoothLeft(drawn));
+		putInt(out, 8, smoothTop(drawn));
+		putInt(out, 12, width);
+		putInt(out, 16, height);
+		if (width > 0 && height > 0) {
+			byte[] alpha = smoothCoverage(drawn).copyToJavaArray();
+			System.arraycopy(alpha, 0, out, 20, Math.min(alpha.length, width * height));
+		}
+
+		return out;
+	}
+
+	private static void putInt(byte[] out, int at, int value) {
+		out[at] = (byte)(value >>> 24);
+		out[at + 1] = (byte)(value >>> 16);
+		out[at + 2] = (byte)(value >>> 8);
+		out[at + 3] = (byte)value;
+	}
+
+	@JSBody(params = { "css", "text" }, script =
+			"var g = globalThis.castleGlyphs;"
+			+ " if (!g) {"
+			+ "  var c = typeof OffscreenCanvas !== \'undefined\' ? new OffscreenCanvas(64, 64)"
+			+ "   : (typeof document !== \'undefined\' ? document.createElement(\'canvas\') : null);"
+			+ "  if (!c) return null;"
+			+ "  c.width = 64; c.height = 64;"
+			+ "  var cx = c.getContext(\'2d\', { willReadFrequently: true });"
+			+ "  if (!cx) return null;"
+			+ "  g = globalThis.castleGlyphs = { canvas: c, ctx: cx };"
+			+ " }"
+			+ " var ctx = g.ctx; ctx.font = css; var m = ctx.measureText(text);"
+			+ " var x0 = Math.floor(-m.actualBoundingBoxLeft) - 1, x1 = Math.ceil(m.actualBoundingBoxRight) + 1;"
+			+ " var up = Math.ceil(m.actualBoundingBoxAscent) + 1, down = Math.ceil(m.actualBoundingBoxDescent) + 1;"
+			+ " var w = Math.max(0, x1 - x0), h = Math.max(0, up + down);"
+			+ " var r = { advance: m.width, left: x0, top: up, width: w, height: h, alpha: null };"
+			+ " if (w === 0 || h === 0 || /^\\s$/.test(text)) { r.width = 0; r.height = 0; return r; }"
+			+ " if (g.canvas.width < w || g.canvas.height < h) {"
+			+ "  g.canvas.width = Math.max(g.canvas.width, w); g.canvas.height = Math.max(g.canvas.height, h);"
+			+ "  ctx = g.ctx; ctx.font = css;"
+			+ " }"
+			+ " ctx.clearRect(0, 0, w, h); ctx.fillStyle = \'#fff\'; ctx.textBaseline = \'alphabetic\';"
+			+ " ctx.fillText(text, -x0, up);"
+			+ " var px = ctx.getImageData(0, 0, w, h).data; var a = new Int8Array(w * h);"
+			+ " for (var i = 0; i < a.length; i++) a[i] = px[i * 4 + 3];"
+			+ " r.alpha = a; return r;")
+	private static native JSObject drawSmoothGlyph(String css, String text);
+
+	@JSBody(params = { "r" }, script = "return r.advance;")
+	private static native float smoothAdvance(JSObject r);
+
+	@JSBody(params = { "r" }, script = "return r.left;")
+	private static native int smoothLeft(JSObject r);
+
+	@JSBody(params = { "r" }, script = "return r.top;")
+	private static native int smoothTop(JSObject r);
+
+	@JSBody(params = { "r" }, script = "return r.width;")
+	private static native int smoothWidth(JSObject r);
+
+	@JSBody(params = { "r" }, script = "return r.height;")
+	private static native int smoothHeight(JSObject r);
+
+	@JSBody(params = { "r" }, script = "return r.alpha;")
+	private static native Int8Array smoothCoverage(JSObject r);
 
 }

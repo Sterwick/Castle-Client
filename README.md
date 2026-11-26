@@ -322,12 +322,16 @@ appended to the same grid.
 The **Custom Font** card (Misc, on by default) swaps the default
 `minecraft:default` font set at runtime; no resource reload is needed. The card's
 select offers **Montserrat** (the default), **Silkscreen**, **VT323**,
-**Press Start 2P** or **Vanilla**. Each face is a 128×48 bitmap atlas in
-`assets/castle/textures/font/` with the normal ASCII rows; unmapped characters
-fall through to the vanilla font and unifont providers, so chat, signs and server
-symbols keep working. The bitmap fonts are generated from the SIL Open Font
-License releases of Montserrat, Silkscreen, VT323 and Press Start 2P; the license
-texts are in `licenses/`.
+**Press Start 2P** or **Vanilla**. Montserrat loads as a real TrueType provider:
+the browser gives the font bytes to a `FontFace`, rasterizes each glyph on a 2D
+canvas at the current GUI scale, and uploads the anti-aliased coverage to the
+game's font atlas. That is the same approach Incari uses, so the default text is
+smooth rather than an 8×8 upscale. On a platform without canvas font support it
+falls back to a 128×48 bitmap atlas. The other faces remain bitmap atlases in
+`assets/castle/textures/font/`; unmapped characters fall through to the vanilla
+font and unifont providers, so chat, signs and server symbols keep working. The
+fonts are generated from the SIL Open Font License releases of Montserrat,
+Silkscreen, VT323 and Press Start 2P; the license texts are in `licenses/`.
 
 ## Always-on HUD features
 

@@ -16,6 +16,8 @@ linking exception (see Incari's `LICENSE` and `LICENSE-EXCEPTION.txt`):
 - `platform-teavm/src/main/java/net/lax1dude/eaglercraft/v1_8/internal/webgl2/WebGL2MultiDraw.java`
 - `game/src/main/java/net/minecraft/client/renderer/MultiDrawTerrain.java` (Castle's
   glue for Incari's ADR 0022 draw-row/multi-draw path)
+- `game/src/main/java/net/minecraft/client/castle/font/CastleSmoothFont.java` and
+  `CastleFontCmap.java` (smooth TrueType glyph provider and cmap reader)
 
 They correspond to Incari's ADRs 0022 (terrain multi-draw), 0025 (memory diet)
 and 0030 (game-side optimizations).

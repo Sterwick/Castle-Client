@@ -270,4 +270,18 @@ public class CastleClientBridge {
 		// No web shell outside the browser client.
 	}
 
+
+	public static boolean isSmoothFontAvailable() {
+		return false;
+	}
+
+	public static boolean loadSmoothFont(String name, byte[] data) {
+		// Desktop uses the game's FreeType TrueType provider.
+		return false;
+	}
+
+	public static byte[] smoothFontGlyph(String name, float pixels, int codepoint) {
+		return null;
+	}
+
 }

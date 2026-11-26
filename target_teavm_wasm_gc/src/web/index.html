@@ -1106,6 +1106,10 @@
 					description: "Turns the game's Sneak: Toggle setting on or off from here.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("toggleCrouch", on); } },
+				{ id: "cpvp-mode", name: "CPvP Mode", flag: "cpvpMode", category: "combat",
+					description: "Hides explosion particles, including the large blast, puffs, smoke and flash, for clearer crystal PvP. Client-side only.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("cpvpMode", on); } },
 				{ id: "combo-counter", name: "Combo Counter", flag: "comboCounter", category: "combat",
 					description: "Counts consecutive hits on entities. The count clears after a short pause.",
 					enabled: false,
@@ -1961,6 +1965,7 @@
 				save();
 			}
 			window.CastleClient.customFontName = String(savedCustomFont);
+			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
 			window.CastleClient.killMessage = state["kill-message"] === undefined ? true : !!state["kill-message"];
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);

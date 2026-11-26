@@ -321,9 +321,10 @@ appended to the same grid.
 
 **Shader Packs** is a Misc card for the next phase. Right-click it and choose a
 `.zip` OptiFine/Iris pack; Castle unzips it, reads `shaders.properties`,
-`block.properties`, dimension folders, options and every enabled program, then
+`block.properties`, dimension folders and every enabled program, then
 preprocesses and translates the GLSL to ES 3.00 and reports the pass count and
-errors in the card. This is the loader/compiler half of shader-pack support; the
+errors in the card. The heavyweight option-file scan is temporarily skipped in
+this phase; it is the next compiler task. This is the loader/compiler half of shader-pack support; the
 world renderer, shadow maps and composite pipeline are not wired up yet, so a
 loaded pack does not change the picture.
 

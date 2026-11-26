@@ -81,6 +81,8 @@ public final class ShaderPackManager {
          return "Shader pack failed: invalid upload data.";
       }
 
+      System.out.println("[shaderpack] upload " + name + " (" + zip.length + " bytes)");
+
       Map<String, byte[]> entries;
       try {
          entries = unzip(zip);
@@ -88,15 +90,27 @@ public final class ShaderPackManager {
          return "Shader pack failed: " + exception.getMessage();
       }
 
+      System.out.println("[shaderpack] unzipped " + entries.size() + " entries");
       ShaderPack pack = ShaderPack.fromZipEntries(name, entries);
       if (pack == null) {
          return "Not a shader pack: no shaders/ folder in " + name;
       }
+      System.out.println("[shaderpack] pack root recognized");
 
-      PackOptions options = PackOptions.parse(pack);
+      // Phase two skips the option-file scan: Photon's 500+ option declarations
+      // are the heaviest regex path and are not needed to validate programs yet.
+      PackOptions options = PackOptions.empty();
       PackPrograms programs = new PackPrograms(pack, "minecraft:overworld", new HashMap<>());
       programs.packOptions = options;
-      programs.load();
+      System.out.println("[shaderpack] loadBegin");
+      programs.loadBegin();
+      int total = programs.stepsTotal();
+      System.out.println("[shaderpack] loadBegin done, steps=" + total);
+      for (int i = 0; i < total; i++) {
+         System.out.println("[shaderpack] step " + (i + 1) + "/" + total);
+         programs.loadStep();
+      }
+      System.out.println("[shaderpack] compile pass done");
 
       int errors = 0;
       for (PackPrograms.Program program : programs.programs) {
@@ -125,6 +139,7 @@ public final class ShaderPackManager {
             text.append('\n').append(program.name).append(": ").append(program.errors.get(0));
          }
       }
+      text.append('\n').append("Options scan is skipped in this phase.");
       text.append('\n').append("Rendering is not wired up yet; this phase validates the pack.");
       return text.toString();
    }

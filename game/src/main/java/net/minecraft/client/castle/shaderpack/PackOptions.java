@@ -186,6 +186,11 @@ public final class PackOptions {
 	private PackOptions() {
 	}
 
+	/** An option set with no declarations: used by the phase-two compiler while option scanning is disabled. */
+	public static PackOptions empty() {
+		return new PackOptions();
+	}
+
 	// ---- discovery ----
 
 	/** One sighting of an option-shaped line. */

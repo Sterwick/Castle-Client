@@ -120,7 +120,18 @@ public final class CastleShaderRuntime {
 	 * two pairs (shadow depth+color, cloud history A+B). Each pair is packed into
 	 * a sampler2DArray, which counts once.
 	 */
+	private static final java.util.regex.Pattern SAMPLER_DECL = java.util.regex.Pattern.compile(
+		"\\buniform\\b[^;]*\\bsampler\\w*\\s+\\w+\\s*;");
+
 	private static String packSamplers(String source) {
+		int samplerCount = 0;
+		java.util.regex.Matcher countMatcher = SAMPLER_DECL.matcher(source);
+		while (countMatcher.find()) {
+			samplerCount++;
+		}
+		if (samplerCount <= 16) {
+			return source;
+		}
 		if (source.contains("shadowtex0") && source.contains("shadowcolor0")) {
 			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+shadowtex0\\s*;",
 				"uniform highp sampler2DArray castle_shadow_pack;");

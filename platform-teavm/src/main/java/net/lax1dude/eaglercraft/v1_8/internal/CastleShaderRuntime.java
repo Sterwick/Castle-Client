@@ -57,7 +57,6 @@ public final class CastleShaderRuntime {
 			program = GlApi.glCreateProgram();
 			GlApi.glAttachShader(program, vs);
 			GlApi.glAttachShader(program, fs);
-			bindWorldAttributes(program);
 			GlApi.glLinkProgram(program);
 			if (GlApi.glGetProgrami(program, LINK_STATUS) == 0) {
 				LAST_ERROR = "link failed: " + trim(GlApi.glGetProgramInfoLog(program));
@@ -88,12 +87,7 @@ public final class CastleShaderRuntime {
 		}
 	}
 
-	private static void bindWorldAttributes(int program) {
-		String[] names = { "vaPosition", "vaColor", "vaUV0", "vaUV1", "vaUV2", "vaNormal", "mc_Entity" };
-		for (int i = 0; i < names.length; i++) {
-			GlApi.glBindAttribLocation(program, i, names[i]);
-		}
-	}
+
 
 	public static String programLog(int program) {
 		if (program == 0) {

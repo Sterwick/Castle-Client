@@ -1128,30 +1128,6 @@
 						{ key: "clear", label: "Loaded pack", type: "button", action: "clearShaderPack", buttonLabel: "Clear" }
 					],
 					onToggle: function (on) { setModFlag("shaderPacks", on); } },
-				{ id: "simple-shaders", name: "Simple Shaders", flag: "simpleShaders", category: "misc",
-					description: "Adds exposure, saturation, contrast, vignette and sharpening to the world without a shader pack. Right-click for the controls.",
-					enabled: false,
-					settings: [
-						{ key: "exposure", label: "Exposure", type: "range", min: 0.5, max: 2.0, step: 0.05, def: 1.0 },
-						{ key: "saturation", label: "Saturation", type: "range", min: 0.0, max: 2.0, step: 0.05, def: 1.1 },
-						{ key: "contrast", label: "Contrast", type: "range", min: 0.5, max: 2.0, step: 0.05, def: 1.05 },
-						{ key: "vignette", label: "Vignette", type: "range", min: 0.0, max: 1.0, step: 0.05, def: 0.25, format: "percent" },
-						{ key: "sharpen", label: "Sharpen", type: "range", min: 0.0, max: 1.0, step: 0.05, def: 0.2, format: "percent" }
-					],
-					onSettings: function (values) {
-						if (!window.CastleClient) window.CastleClient = {};
-						var exposure = parseFloat(values.exposure);
-						var saturation = parseFloat(values.saturation);
-						var contrast = parseFloat(values.contrast);
-						var vignette = parseFloat(values.vignette);
-						var sharpen = parseFloat(values.sharpen);
-						window.CastleClient.simpleShadersExposure = isFinite(exposure) ? Math.max(0.5, Math.min(2, exposure)) : 1.0;
-						window.CastleClient.simpleShadersSaturation = isFinite(saturation) ? Math.max(0, Math.min(2, saturation)) : 1.1;
-						window.CastleClient.simpleShadersContrast = isFinite(contrast) ? Math.max(0.5, Math.min(2, contrast)) : 1.05;
-						window.CastleClient.simpleShadersVignette = isFinite(vignette) ? Math.max(0, Math.min(1, vignette)) : 0.25;
-						window.CastleClient.simpleShadersSharpen = isFinite(sharpen) ? Math.max(0, Math.min(1, sharpen)) : 0.2;
-					},
-					onToggle: function (on) { setModFlag("simpleShaders", on); } },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
 					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost.",
 					enabled: false,
@@ -1989,17 +1965,6 @@
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? false : !!state["shader-packs"];
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;
-			window.CastleClient.simpleShaders = state["simple-shaders"] === undefined ? false : !!state["simple-shaders"];
-			var simpleExposure = parseFloat(state["simple-shaders.exposure"]);
-			var simpleSaturation = parseFloat(state["simple-shaders.saturation"]);
-			var simpleContrast = parseFloat(state["simple-shaders.contrast"]);
-			var simpleVignette = parseFloat(state["simple-shaders.vignette"]);
-			var simpleSharpen = parseFloat(state["simple-shaders.sharpen"]);
-			window.CastleClient.simpleShadersExposure = isFinite(simpleExposure) ? Math.max(0.5, Math.min(2, simpleExposure)) : 1.0;
-			window.CastleClient.simpleShadersSaturation = isFinite(simpleSaturation) ? Math.max(0, Math.min(2, simpleSaturation)) : 1.1;
-			window.CastleClient.simpleShadersContrast = isFinite(simpleContrast) ? Math.max(0.5, Math.min(2, simpleContrast)) : 1.05;
-			window.CastleClient.simpleShadersVignette = isFinite(simpleVignette) ? Math.max(0, Math.min(1, simpleVignette)) : 0.25;
-			window.CastleClient.simpleShadersSharpen = isFinite(simpleSharpen) ? Math.max(0, Math.min(1, simpleSharpen)) : 0.2;
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
 			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;

@@ -230,7 +230,6 @@ function menuState(cdp) {
       customFont: !!document.querySelector('.castle-mod-row[data-mod-id="custom-font"]'),
       killMessage: !!document.querySelector('.castle-mod-row[data-mod-id="kill-message"]'),
       cpvpMode: !!document.querySelector('.castle-mod-row[data-mod-id="cpvp-mode"]'),
-      simpleShaders: !!document.querySelector('.castle-mod-row[data-mod-id="simple-shaders"]'),
       shaderPacks: !!document.querySelector('.castle-mod-row[data-mod-id="shader-packs"]'),
       navItems: document.querySelectorAll(".castle-nav-item").length,
       navSelected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
@@ -337,7 +336,7 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 51 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.clearChat && menu.customScoreboard && menu.toggleSprint && menu.toggleSneak && menu.chatShrink && menu.easyF3 && menu.comboCounter && menu.tntTimer && menu.clock && menu.creamyKeys && menu.betterTotems && menu.autoRespawn && menu.customMusic && menu.mace3d && menu.elytraPitch && menu.motionBlur && menu.moreTooltips && menu.autoGG && menu.customFont && menu.killMessage && menu.cpvpMode && menu.simpleShaders && menu.shaderPacks,
+    menu.rows === 51 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.clearChat && menu.customScoreboard && menu.toggleSprint && menu.toggleSneak && menu.chatShrink && menu.easyF3 && menu.comboCounter && menu.tntTimer && menu.clock && menu.creamyKeys && menu.betterTotems && menu.autoRespawn && menu.customMusic && menu.mace3d && menu.elytraPitch && menu.motionBlur && menu.moreTooltips && menu.autoGG && menu.customFont && menu.killMessage && menu.cpvpMode && menu.shaderPacks,
     JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, freelook: menu.freelook, clearChat: menu.clearChat, customScoreboard: menu.customScoreboard }));
   check("category sidebar has seven sections with All selected",
     menu.navItems === 7 && menu.navSelected === "All", JSON.stringify({ navItems: menu.navItems, navSelected: menu.navSelected }));
@@ -428,7 +427,6 @@ async function main() {
       && inCategory(categoryFilter.combat, "mace-3d")
       && inCategory(categoryFilter.gui, "elytra-pitch")
       && inCategory(categoryFilter.misc, "motion-blur")
-      && inCategory(categoryFilter.misc, "simple-shaders")
       && inCategory(categoryFilter.misc, "shader-packs")
       && inCategory(categoryFilter.misc, "auto-gg")
       && inCategory(categoryFilter.misc, "custom-font")
@@ -519,7 +517,7 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
 
   const newModToggles = await evaluate(cdp, `(() => {
-    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", "clear-chat": "clearChat", "toggle-sprint": "toggleSprint", "toggle-sneak": "toggleCrouch", "chat-shrink": "chatShrink", "easy-f3": "easyF3", "combo-counter": "comboCounter", "tnt-timer": "tntTimer", clock: "clock", "creamy-keys": "creamyKeys", "better-totems": "betterTotems", "auto-respawn": "autoRespawn", "custom-music": "customMusic", "mace-3d": "mace3d", "elytra-pitch": "elytraPitch", "motion-blur": "motionBlur", "more-tooltips": "moreTooltips", "auto-gg": "autoGG", "cpvp-mode": "cpvpMode", "simple-shaders": "simpleShaders", "shader-packs": "shaderPacks" };
+    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", "clear-chat": "clearChat", "toggle-sprint": "toggleSprint", "toggle-sneak": "toggleCrouch", "chat-shrink": "chatShrink", "easy-f3": "easyF3", "combo-counter": "comboCounter", "tnt-timer": "tntTimer", clock: "clock", "creamy-keys": "creamyKeys", "better-totems": "betterTotems", "auto-respawn": "autoRespawn", "custom-music": "customMusic", "mace-3d": "mace3d", "elytra-pitch": "elytraPitch", "motion-blur": "motionBlur", "more-tooltips": "moreTooltips", "auto-gg": "autoGG", "cpvp-mode": "cpvpMode", "shader-packs": "shaderPacks" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -534,7 +532,7 @@ async function main() {
     });
     return out;
   })()`);
-  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "clear-chat", "toggle-sprint", "toggle-sneak", "chat-shrink", "easy-f3", "combo-counter", "tnt-timer", "clock", "creamy-keys", "better-totems", "auto-respawn", "custom-music", "mace-3d", "elytra-pitch", "motion-blur", "more-tooltips", "auto-gg", "cpvp-mode", "simple-shaders", "shader-packs"].forEach(function (id) {
+  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "clear-chat", "toggle-sprint", "toggle-sneak", "chat-shrink", "easy-f3", "combo-counter", "tnt-timer", "clock", "creamy-keys", "better-totems", "auto-respawn", "custom-music", "mace-3d", "elytra-pitch", "motion-blur", "more-tooltips", "auto-gg", "cpvp-mode", "shader-packs"].forEach(function (id) {
     check(id + " flips its flag", newModToggles[id].on === true && newModToggles[id].off === true,
       JSON.stringify(newModToggles[id]));
     check(id + " state persists", newModToggles[id].stored === false, JSON.stringify(newModToggles[id]));

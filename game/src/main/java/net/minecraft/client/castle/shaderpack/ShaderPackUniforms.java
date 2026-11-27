@@ -54,6 +54,7 @@ public final class ShaderPackUniforms {
 	private Vec3 previousCameraPosition = Vec3.ZERO;
 	private long lastMillis;
 	private float frameTimeCounter;
+	private float smoothedWetness = -1.0F;
 	private int frameCounter;
 	private float frameTime = 0.05F;
 
@@ -249,7 +250,12 @@ public final class ShaderPackUniforms {
 		this.put("previousCameraPositionInt", prevIntX, prevIntY, prevIntZ);
 		this.put("previousCameraPositionFract", (float)(this.previousCameraPosition.x - prevIntX),
 			(float)(this.previousCameraPosition.y - prevIntY), (float)(this.previousCameraPosition.z - prevIntZ));
-		this.put("centerDepthSmooth", 1.0F);
+		float centerDepth = 1.0F;
+		if (minecraft.hitResult != null) {
+			double hitDistance = minecraft.hitResult.getLocation().distanceTo(camera.pos);
+			centerDepth = Mth.clamp((float)(hitDistance / Math.max(1.0, far)), 0.0F, 1.0F);
+		}
+		this.put("centerDepthSmooth", centerDepth);
 		this.put("playerMood", 0.0F);
 		this.put("colorModulator", 1.0F, 1.0F, 1.0F, 1.0F);
 		this.put("entityColor", 0.0F, 0.0F, 0.0F, 0.0F);
@@ -272,7 +278,14 @@ public final class ShaderPackUniforms {
 
 		float rain = minecraft.level == null ? 0.0F : minecraft.level.getRainLevel(partialTick);
 		this.put("rainStrength", rain);
-		this.put("wetness", rain);
+		float wetnessHalflife = this.pack.directives.constFloat("wetnessHalflife", 600.0F);
+		float drynessHalflife = this.pack.directives.constFloat("drynessHalflife", 200.0F);
+		if (this.smoothedWetness < 0.0F) {
+			this.smoothedWetness = rain;
+		}
+		this.smoothedWetness = halflifeStep(this.smoothedWetness, rain,
+			rain > this.smoothedWetness ? wetnessHalflife : drynessHalflife, this.frameTime);
+		this.put("wetness", this.smoothedWetness);
 		switch (camera.fogType) {
 			case WATER: this.put("isEyeInWater", 1.0F); break;
 			case LAVA: this.put("isEyeInWater", 2.0F); break;
@@ -408,6 +421,14 @@ public final class ShaderPackUniforms {
 		float[] values = new float[16];
 		matrix.get(values);
 		this.standard.put(name, values);
+	}
+
+	private static float halflifeStep(final float current, final float target, final float halflife,
+		final float deltaSeconds) {
+		if (halflife <= 0.0F || deltaSeconds <= 0.0F) {
+			return target;
+		}
+		return target + (current - target) * (float)Math.pow(0.5, deltaSeconds / halflife);
 	}
 
 	private static float[] color(final int argb, final float fallbackR, final float fallbackG, final float fallbackB) {

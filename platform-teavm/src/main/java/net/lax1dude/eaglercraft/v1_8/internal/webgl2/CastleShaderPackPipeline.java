@@ -494,6 +494,8 @@ public final class CastleShaderPackPipeline {
 			GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
 			this.copyToArrayLayer(clouds, 0, fbo);
 			this.copyToArrayLayer(data, 1, fbo);
+			GlApi.glBindTexture(GL_TEXTURE_2D_ARRAY, this.cloudPack);
+			GlApi.glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
 		} finally {
 			GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
 			GlApi.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
@@ -546,6 +548,11 @@ public final class CastleShaderPackPipeline {
 		this.drawFullscreen(this.linearizeProgram);
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		this.copyTarget(this.targets[0], backup);
+		if (this.targets[0].mipmap) {
+			GlApi.glBindTexture(GL_TEXTURE_2D, this.targets[0].texture);
+			GlApi.glGenerateMipmap(GL_TEXTURE_2D);
+			GlApi.glBindTexture(GL_TEXTURE_2D, 0);
+		}
 	}
 
 	private void copyDepthFrame(final int mainDepthTexture) {
@@ -598,6 +605,11 @@ public final class CastleShaderPackPipeline {
 		GlApi.glUniform1i(location, 2);
 		this.drawFullscreen(this.terrainProgram);
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		if (scene.mipmap) {
+			GlApi.glBindTexture(GL_TEXTURE_2D, scene.texture);
+			GlApi.glGenerateMipmap(GL_TEXTURE_2D);
+			GlApi.glBindTexture(GL_TEXTURE_2D, 0);
+		}
 	}
 
 	private void drawPass(final Pass pass, final Map<String, float[]> uniforms) {
@@ -649,6 +661,17 @@ public final class CastleShaderPackPipeline {
 		this.applyUniforms(pass.program, uniforms);
 		this.drawFullscreen(pass.program);
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		for (int buffer : buffers) {
+			if (buffer < 0) {
+				continue;
+			}
+			Target target = this.targets[buffer];
+			if (target != null && target.mipmap) {
+				GlApi.glBindTexture(GL_TEXTURE_2D, target.texture);
+				GlApi.glGenerateMipmap(GL_TEXTURE_2D);
+			}
+		}
+		GlApi.glBindTexture(GL_TEXTURE_2D, 0);
 	}
 
 	private void drawFinal(final int program, final int mainColorTexture, final Map<String, float[]> uniforms) {

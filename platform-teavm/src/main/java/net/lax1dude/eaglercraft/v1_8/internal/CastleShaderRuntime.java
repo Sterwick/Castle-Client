@@ -336,8 +336,8 @@ public final class CastleShaderRuntime {
 	}
 
 	/** Runs the pack's prepare/deferred passes over opaque terrain before translucents. */
-	public static boolean beforePackTranslucent() {
-		return available() && PACK_PIPELINE.beforeTranslucent();
+	public static boolean beforePackTranslucent(Object mainColor, int width, int height) {
+		return available() && PACK_PIPELINE.beforeTranslucent(mainColor, width, height);
 	}
 
 	/** Drops the beta pipeline's GL objects; call when a pack is unloaded or replaced. */

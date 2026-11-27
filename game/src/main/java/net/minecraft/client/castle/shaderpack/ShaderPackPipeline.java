@@ -32,6 +32,7 @@ public final class ShaderPackPipeline {
    private PackPrograms blockIdPack;
    private byte[] blockIdBytes;
    private int blockIdRows;
+   private RenderTarget mainTarget;
 
    private ShaderPackPipeline() {
    }
@@ -49,6 +50,7 @@ public final class ShaderPackPipeline {
          return false;
       }
       this.lastEnabled = true;
+      this.mainTarget = main;
       if (main.getColorTexture() == null || !CastleShaderRuntime.available()) {
          this.disableWorld();
          return false;
@@ -104,7 +106,9 @@ public final class ShaderPackPipeline {
 
    /** Called after opaque terrain, before translucent terrain, while a pack is shading the world. */
    public boolean beforeTranslucent() {
-      return this.worldStarted && CastleShaderRuntime.beforePackTranslucent();
+      return this.worldStarted && this.mainTarget != null
+         && CastleShaderRuntime.beforePackTranslucent(this.mainTarget.getColorTexture(),
+            this.mainTarget.width, this.mainTarget.height);
    }
 
    /** Called after the frame graph, before the held item, to keep entities for compositing. */

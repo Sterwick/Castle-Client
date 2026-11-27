@@ -141,22 +141,19 @@ public final class ShaderPackManager {
             out.add(program);
          }
       }
-      for (PackPrograms.Program program : programs.worldPrograms.values()) {
+      // Only the world programs this runtime currently draws. Entity/hand/etc.
+      // programs are still translated but not linked yet: Photon's versions use
+      // signed/unsigned comparisons GLSL ES rejects, and we composite vanilla
+      // entities over the pack scene instead.
+      String[] used = {
+         "gbuffers_terrain", "gbuffers_terrain_solid", "gbuffers_terrain_cutout",
+         "gbuffers_water", "shadow", "shadow_solid", "shadow_cutout"
+      };
+      for (String name : used) {
+         PackPrograms.Program program = programs.worldProgram(name);
          if (program != null && seen.add(program)) {
             out.add(program);
          }
-      }
-      if (programs.terrain != null && seen.add(programs.terrain)) {
-         out.add(programs.terrain);
-      }
-      if (programs.water != null && seen.add(programs.water)) {
-         out.add(programs.water);
-      }
-      if (programs.shadow != null && seen.add(programs.shadow)) {
-         out.add(programs.shadow);
-      }
-      if (programs.entities != null && seen.add(programs.entities)) {
-         out.add(programs.entities);
       }
       return out;
    }

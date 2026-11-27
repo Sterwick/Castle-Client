@@ -224,6 +224,8 @@ public final class CastleShaderPackPipeline {
 	private boolean worldActive;
 	private boolean worldCaptured;
 	private boolean worldDeferredDone;
+	private int debugWorldFrames;
+	private long worldDrawCalls;
 	private String[] worldChainPasses = new String[0];
 	private final Map<String, Integer> worldProgramByKind = new HashMap<>();
 	private final Map<String, int[]> worldBuffersByKind = new HashMap<>();
@@ -343,12 +345,18 @@ public final class CastleShaderPackPipeline {
 			if (!this.worldProgramByKind.containsKey("solid")) {
 				return false;
 			}
+			this.worldDrawCalls = 0;
 			this.createBlockIdTexture(blockIdTable, blockIdRows);
 			this.ensureWorldTargets();
 			this.clearWorldTargets();
 			this.worldCaptured = false;
 			this.worldDeferredDone = false;
 			this.worldActive = true;
+			if (this.debugWorldFrames == 0) {
+				System.out.println("[shaderpack] world start: kinds=" + this.worldProgramByKind.keySet()
+					+ " passes=" + this.worldChainPasses.length
+					+ " floatTargets=" + this.useFloatTargets);
+			}
 			return true;
 		} catch (Throwable throwable) {
 			System.err.println("[shaderpack] world begin failed: " + throwable);
@@ -786,11 +794,13 @@ public final class CastleShaderPackPipeline {
 	 * Runs the pack's prepare/deferred passes over the opaque G-buffer before
 	 * translucent terrain, matching Iris's ordering (water is then shaded once).
 	 */
-	public boolean beforeTranslucent() {
+	public boolean beforeTranslucent(final Object mainColorObject, final int frameWidth,
+			final int frameHeight) {
 		if (!this.worldActive || this.worldDeferredDone || this.worldChainPasses.length == 0) {
 			return false;
 		}
 		try {
+			this.seedSceneBase(mainColorObject);
 			for (Pass pass : this.parsePasses(this.worldChainPasses)) {
 				if (pass.program != 0 && isDeferredPass(pass.name)) {
 					this.drawPass(pass, this.worldUniforms);
@@ -806,6 +816,32 @@ public final class CastleShaderPackPipeline {
 			System.err.println("[shaderpack] deferred-before-translucent failed: " + throwable);
 			return false;
 		}
+	}
+
+	/**
+	 * Iris packs render the sky/entities into colortex0 before deferred. Castle
+	 * draws terrain into the pack's material target (Photon uses colortex1) and
+	 * skips the vanilla sky program, so seed colortex0 with the vanilla sky when
+	 * the terrain program does not write there. Without this, deferred reads a
+	 * cleared black scene and the frame stays black.
+	 */
+	private void seedSceneBase(final Object mainColorObject) {
+		if (!(mainColorObject instanceof WebGL2Texture)) {
+			return;
+		}
+		int[] solidBuffers = this.worldBuffersByKind.get("solid");
+		if (solidBuffers != null) {
+			for (int buffer : solidBuffers) {
+				if (buffer == 0) {
+					return;
+				}
+			}
+		}
+		if (this.linearizeProgram == 0 || this.targets[0] == null) {
+			return;
+		}
+		int texture = GlApi.registerExternalTexture(((WebGL2Texture)mainColorObject).glId());
+		this.linearizeFrame(texture);
 	}
 
 	private static boolean isDeferredPass(final String name) {
@@ -847,6 +883,10 @@ public final class CastleShaderPackPipeline {
 			}
 
 			this.compositeWorld(mainColorTexture, mainDepthTexture, frameWidth, frameHeight);
+			if (this.debugWorldFrames < 6) {
+				this.debugWorldFrames++;
+				this.printWorldSample();
+			}
 			GlApi.glUseProgram(0);
 			GlApi.glBindVertexArray(0);
 			GlApi.glActiveTexture(GL_TEXTURE0);
@@ -896,6 +936,38 @@ public final class CastleShaderPackPipeline {
 		GlApi.glActiveTexture(GL_TEXTURE0 + unit);
 		GlApi.glBindTexture(GL_TEXTURE_2D, texture);
 		GlApi.glUniform1i(location, unit);
+	}
+
+	private void printWorldSample() {
+		if (!this.useFloatTargets) {
+			return;
+		}
+		try {
+			int x = this.width / 2;
+			int y = Math.max(1, this.height / 3);
+			System.out.println("[shaderpack] world sample draws=" + this.worldDrawCalls
+				+ " c0=" + readTarget(this.targets[0], x, y)
+				+ " c1=" + readTarget(this.targets[1], x, y)
+				+ " result=" + readTarget(this.worldResult, x, y));
+		} catch (Throwable throwable) {
+			System.out.println("[shaderpack] world sample failed: " + throwable);
+		}
+	}
+
+	private String readTarget(final Target target, final int x, final int y) {
+		if (target == null) {
+			return "null";
+		}
+		float[] pixel = new float[4];
+		GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, target.framebuffer);
+		GlApi.glReadBuffer(GL_COLOR_ATTACHMENT0);
+		GlApi.glReadPixels(x, y, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+		GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+		return "(" + pixel[0] + "," + pixel[1] + "," + pixel[2] + "," + pixel[3] + ")";
+	}
+
+	public void noteDrawGroup(final int count) {
+		this.worldDrawCalls += count;
 	}
 
 	private boolean ensureTargets(final int frameWidth, final int frameHeight, final String spec) {		if (this.initialized && this.width == frameWidth && this.height == frameHeight) {
@@ -1916,6 +1988,8 @@ public final class CastleShaderPackPipeline {
 			this.worldFbo = 0;
 		}
 		this.worldActive = false;
+		this.debugWorldFrames = 0;
+		this.worldDrawCalls = 0;
 		this.initialized = false;
 		this.width = 0;
 		this.height = 0;

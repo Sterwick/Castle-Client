@@ -50,7 +50,7 @@ public final class CastleShaderRuntime {
 		return false;
 	}
 
-	public static boolean beforePackTranslucent() {
+	public static boolean beforePackTranslucent(Object mainColor, int width, int height) {
 		return false;
 	}
 

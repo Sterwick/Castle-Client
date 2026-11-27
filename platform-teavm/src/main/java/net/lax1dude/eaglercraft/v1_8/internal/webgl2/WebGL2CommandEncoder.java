@@ -702,6 +702,7 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 			this.gl.bindSampler(pack.worldLightmapUnit(), lightmapView.sampler().getId());
 		}
 		pack.setWorldChunk(kind);
+		pack.noteDrawGroup(draws.size());
 		int mode = WebGL2Const.toGl(renderPass.pipeline.info().getPrimitiveTopology());
 		for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
 			IndexType indexType = draw.indexType() == null ? defaultIndexType : draw.indexType();

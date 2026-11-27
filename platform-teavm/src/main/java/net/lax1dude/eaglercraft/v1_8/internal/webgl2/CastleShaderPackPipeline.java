@@ -211,6 +211,7 @@ public final class CastleShaderPackPipeline {
 	private int cloudPack;
 	private int cloudPackWidth;
 	private int cloudPackHeight;
+	private boolean cloudPackReady;
 
 	private int linearizeProgram;
 	private int terrainProgram;
@@ -370,6 +371,7 @@ public final class CastleShaderPackPipeline {
 				return false;
 			}
 			this.worldDrawCalls = 0;
+			this.cloudPackReady = false;
 			this.createBlockIdTexture(blockIdTable, blockIdRows);
 			this.ensureWorldTargets();
 			this.clearWorldTargets();
@@ -1401,10 +1403,16 @@ public final class CastleShaderPackPipeline {
 	}
 
 	private void ensureCloudPack() {
+		if (this.cloudPackReady) {
+			return;
+		}
+		this.cloudPackReady = true;
 		Target clouds = this.targets[11];
 		Target data = this.targets[12];
-		int w = this.width;
-		int h = this.height;
+		// Half-resolution packed cloud array: the pack samples it with normalized
+		// UVs, and this saves three quarters of the array's VRAM.
+		int w = Math.max(1, (this.width + 1) / 2);
+		int h = Math.max(1, (this.height + 1) / 2);
 		if (this.cloudPack == 0 || this.cloudPackWidth != w || this.cloudPackHeight != h) {
 			if (this.cloudPack != 0) {
 				GlApi.glDeleteTextures(this.cloudPack);

@@ -19,6 +19,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
+import org.joml.Vector4f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -172,12 +173,60 @@ public final class ShaderPackUniforms {
 			(float)this.previousCameraPosition.y, (float)this.previousCameraPosition.z);
 		this.put("relativeEyePosition", 0.0F, 0.0F, 0.0F);
 
-		float sunAngle = sky.sunAngle;
+		// Vanilla sky.sunAngle is radians; Iris sunAngle is 0.25 at noon, 0.75 at
+		// midnight. Derive the celestial angle and the sun/moon view positions the
+		// same way the reference ShaderUniforms does.
+		boolean hasSun = sky.skybox == net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD;
+		float celestial = hasSun ? (float)(sky.sunAngle / (Math.PI * 2.0)) : 0.0F;
+		celestial -= (float)Math.floor(celestial);
+		float sunAngle = celestial < 0.75F ? celestial + 0.25F : celestial - 0.75F;
+		float shadowAngle = sunAngle <= 0.5F ? sunAngle : sunAngle - 0.5F;
 		this.put("sunAngle", sunAngle);
-		this.put("shadowAngle", sunAngle);
+		this.put("shadowAngle", shadowAngle);
 		this.put("moonPhase", sky.moonPhase.index());
-		this.put("worldTime", sunAngle * 24000.0F);
-		this.put("worldDay", minecraft.level == null ? 0.0F : (float)(minecraft.level.getGameTime() / 24000L));
+		long clock = minecraft.level == null ? 6000L : minecraft.level.getDefaultClockTime();
+		this.put("worldTime", (float)Math.floorMod(clock, 24000L));
+		this.put("worldDay", (float)Math.floorDiv(clock, 24000L));
+
+		float sunPathRotation = this.pack.directives.constFloat("sunPathRotation", 0.0F);
+		Matrix4f celestialMatrix = new Matrix4f(modelView)
+			.rotateY((float)Math.toRadians(-90.0))
+			.rotateZ((float)Math.toRadians(sunPathRotation))
+			.rotateX(celestial * (float)(Math.PI * 2.0));
+		Vector4f sunView = celestialMatrix.transform(new Vector4f(0.0F, 100.0F, 0.0F, 0.0F));
+		Vector4f moonView = celestialMatrix.transform(new Vector4f(0.0F, -100.0F, 0.0F, 0.0F));
+		Vector4f upView = modelView.transform(new Vector4f(0.0F, 100.0F, 0.0F, 0.0F));
+		this.put("sunPosition", sunView.x, sunView.y, sunView.z);
+		this.put("moonPosition", moonView.x, moonView.y, moonView.z);
+		this.put("upPosition", upView.x, upView.y, upView.z);
+		Vector4f light = sunAngle <= 0.5F ? sunView : moonView;
+		this.put("shadowLightPosition", light.x, light.y, light.z);
+
+		float shadowDistance = this.pack.directives.constFloat("shadowDistance", 160.0F);
+		float shadowHalfDepth = Math.max(128.0F, shadowDistance * 1.25F);
+		shadowProjection.setOrthoSymmetric(shadowDistance * 2.0F, shadowDistance * 2.0F, 0.05F,
+			shadowHalfDepth * 2.0F);
+		float skyAngle = shadowAngle - 0.25F;
+		if (skyAngle < 0.0F) {
+			skyAngle += 1.0F;
+		}
+		shadowModelView.identity()
+			.translate(0.0F, 0.0F, -shadowHalfDepth)
+			.rotateX((float)(Math.PI / 2.0))
+			.rotateZ(-skyAngle * (float)(Math.PI * 2.0))
+			.rotateX((float)Math.toRadians(sunPathRotation));
+		float shadowInterval = this.pack.directives.constFloat("shadowIntervalSize", 2.0F);
+		if (shadowInterval > 0.0F) {
+			double div = shadowInterval;
+			float mx = (float)(camera.pos.x - Math.floor(camera.pos.x / div) * div) - shadowInterval * 0.5F;
+			float my = (float)(camera.pos.y - Math.floor(camera.pos.y / div) * div) - shadowInterval * 0.5F;
+			float mz = (float)(camera.pos.z - Math.floor(camera.pos.z / div) * div) - shadowInterval * 0.5F;
+			shadowModelView.translate(mx, my, mz);
+		}
+		this.putMatrix("shadowModelView", shadowModelView);
+		this.putMatrix("shadowModelViewInverse", new Matrix4f(shadowModelView).invert());
+		this.putMatrix("shadowProjection", shadowProjection);
+		this.putMatrix("shadowProjectionInverse", new Matrix4f(shadowProjection).invert());
 
 		float[] sunColor = color(sky.skyColor, 0.5F, 0.7F, 1.0F);
 		this.put("skyColor", sunColor[0], sunColor[1], sunColor[2]);
@@ -185,8 +234,8 @@ public final class ShaderPackUniforms {
 		this.put("fogStart", camera.fogData.renderDistanceStart);
 		this.put("fogEnd", camera.fogData.renderDistanceEnd);
 		this.put("fogDensity", 0.0F);
-		this.put("fogShape", 0.0F);
-		this.put("fogMode", 0.0F);
+		this.put("fogShape", 1.0F);
+		this.put("fogMode", 9729.0F);
 		this.put("thunderStrength", minecraft.level == null ? 0.0F : minecraft.level.getThunderLevel(partialTick));
 		float camIntX = (float)Math.floor(camera.pos.x);
 		float camIntY = (float)Math.floor(camera.pos.y);
@@ -217,17 +266,6 @@ public final class ShaderPackUniforms {
 		this.put("wetnessHalflife", this.pack.directives.constFloat("wetnessHalflife", 600.0F));
 		this.put("drynessHalflife", this.pack.directives.constFloat("drynessHalflife", 200.0F));
 
-		float angle = sunAngle * (float)(Math.PI * 2.0);
-		Vector3f sunWorld = new Vector3f((float)Math.cos(angle), (float)Math.sin(angle), 0.0F);
-		Vector3f moonWorld = new Vector3f(-sunWorld.x, -sunWorld.y, 0.0F);
-		Vector3f sunView = modelView.transformDirection(new Vector3f(sunWorld));
-		Vector3f moonView = modelView.transformDirection(new Vector3f(moonWorld));
-		Vector3f upView = modelView.transformDirection(new Vector3f(0.0F, 1.0F, 0.0F));
-		Vector3f lightWorld = sunAngle < 0.5F ? sunWorld : moonWorld;
-		this.put("sunPosition", sunView.x, sunView.y, sunView.z);
-		this.put("moonPosition", moonView.x, moonView.y, moonView.z);
-		this.put("upPosition", upView.x, upView.y, upView.z);
-		this.put("shadowLightPosition", lightWorld.x, lightWorld.y, lightWorld.z);
 		this.put("lightningBoltPosition", 0.0F, 0.0F, 0.0F, 0.0F);
 		this.put("endFlashIntensity", sky.endFlashIntensity);
 		this.put("endFlashPosition", 0.0F, 0.0F, 0.0F);
@@ -235,6 +273,12 @@ public final class ShaderPackUniforms {
 		float rain = minecraft.level == null ? 0.0F : minecraft.level.getRainLevel(partialTick);
 		this.put("rainStrength", rain);
 		this.put("wetness", rain);
+		switch (camera.fogType) {
+			case WATER: this.put("isEyeInWater", 1.0F); break;
+			case LAVA: this.put("isEyeInWater", 2.0F); break;
+			case POWDER_SNOW: this.put("isEyeInWater", 3.0F); break;
+			default: this.put("isEyeInWater", 0.0F); break;
+		}
 		this.put("clouds_offset", 0.0F, 0.0F);
 		this.put("cloudHeight", state.levelRenderState.cloudHeight);
 		this.put("heightLimit", 320.0F);
@@ -296,7 +340,6 @@ public final class ShaderPackUniforms {
 			this.put("eyeBrightness", blockLight, skyLight);
 			this.put("eyeBrightnessSmooth", blockLight, skyLight);
 			this.put("eyeAltitude", (float)eye.y);
-			this.put("isEyeInWater", player.isEyeInFluid(FluidTags.WATER) ? 1.0F : 0.0F);
 			this.put("nightVision", player.getEffectBlendFactor(MobEffects.NIGHT_VISION, partialTick));
 			this.put("blindness", player.getEffectBlendFactor(MobEffects.BLINDNESS, partialTick));
 			this.put("darknessFactor", player.getEffectBlendFactor(MobEffects.DARKNESS, partialTick));

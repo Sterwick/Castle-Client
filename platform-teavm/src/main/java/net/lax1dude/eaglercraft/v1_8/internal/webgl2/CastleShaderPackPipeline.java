@@ -90,6 +90,14 @@ public final class CastleShaderPackPipeline {
 	private static final int STAGE_TERRAIN_CUTOUT = 10;
 	private static final int STAGE_TERRAIN_TRANSLUCENT = 17;
 
+	private static final String SCALE_COPY_FRAGMENT =
+		"#version 300 es\n" +
+		"precision highp float;\n" +
+		"in vec2 uv;\n" +
+		"uniform sampler2D castle_source;\n" +
+		"out vec4 castle_copy;\n" +
+		"void main() { castle_copy = texture(castle_source, uv); }\n";
+
 	private static final String COPY_FRAGMENT =
 		"#version 300 es\n" +
 		"precision highp float;\n" +
@@ -217,6 +225,7 @@ public final class CastleShaderPackPipeline {
 	private int linearizeProgram;
 	private int terrainProgram;
 	private int copyProgram;
+	private int scaleCopyProgram;
 	private int compositeProgram;
 	private int depthFlipProgram;
 	private int packVao;
@@ -359,7 +368,8 @@ public final class CastleShaderPackPipeline {
 			}
 			this.uploadImages(textures);
 			this.ensureHelpers();
-			if (this.copyProgram == 0 || this.compositeProgram == 0 || this.linearizeProgram == 0) {
+			if (this.copyProgram == 0 || this.scaleCopyProgram == 0 || this.compositeProgram == 0
+					|| this.linearizeProgram == 0) {
 				System.out.println("[shaderpack] helper programs: copy=" + this.copyProgram
 					+ " composite=" + this.compositeProgram + " linearize=" + this.linearizeProgram
 					+ " log=" + net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.programLog(0));
@@ -827,12 +837,13 @@ public final class CastleShaderPackPipeline {
 		GlApi.glDisable(GL_DEPTH_TEST);
 		GlApi.glDisable(GL_CULL_FACE);
 		GlApi.glDisable(GL_SCISSOR_TEST);
-		GlApi.glUseProgram(this.copyProgram);
-		int location = this.location(this.copyProgram, "castle_source");
+		int program = this.scaleCopyProgram != 0 ? this.scaleCopyProgram : this.copyProgram;
+		GlApi.glUseProgram(program);
+		int location = this.location(program, "castle_source");
 		GlApi.glActiveTexture(GL_TEXTURE0);
 		GlApi.glBindTexture(GL_TEXTURE_2D, sourceTexture);
 		GlApi.glUniform1i(location, 0);
-		this.drawFullscreen(this.copyProgram);
+		this.drawFullscreen(program);
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	}
 
@@ -1335,6 +1346,10 @@ public final class CastleShaderPackPipeline {
 			this.copyProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
 				.compileProgram("castle_copy", FULLSCREEN_VERTEX, COPY_FRAGMENT);
 		}
+		if (this.scaleCopyProgram == 0) {
+			this.scaleCopyProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
+				.compileProgram("castle_scale_copy", FULLSCREEN_VERTEX, SCALE_COPY_FRAGMENT);
+		}
 		if (this.compositeProgram == 0) {
 			this.compositeProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
 				.compileProgram("castle_composite", FULLSCREEN_VERTEX, COMPOSITE_FRAGMENT);
@@ -1474,13 +1489,26 @@ public final class CastleShaderPackPipeline {
 		if (source == null) {
 			return;
 		}
-		GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, source.framebuffer);
-		GlApi.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, targetFbo);
-		GlApi.glFramebufferTextureLayer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, this.cloudPack, 0, layer);
-		if (GlApi.glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
-			GlApi.glBlitFramebuffer(0, 0, source.width, source.height, 0, 0, this.cloudPackWidth,
-				this.cloudPackHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, targetFbo);
+		GlApi.glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, this.cloudPack, 0, layer);
+		if (GlApi.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			return;
 		}
+		GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
+		GlApi.glViewport(0, 0, this.cloudPackWidth, this.cloudPackHeight);
+		GlApi.glDisable(GL_BLEND);
+		GlApi.glDisable(GL_DEPTH_TEST);
+		GlApi.glDisable(GL_CULL_FACE);
+		GlApi.glDisable(GL_SCISSOR_TEST);
+		int program = this.scaleCopyProgram != 0 ? this.scaleCopyProgram : this.copyProgram;
+		GlApi.glUseProgram(program);
+		int location = this.location(program, "castle_source");
+		GlApi.glActiveTexture(GL_TEXTURE0);
+		GlApi.glBindTexture(GL_TEXTURE_2D, source.texture);
+		GlApi.glUniform1i(location, 0);
+		this.drawFullscreen(program);
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	}
 
 	private void clearTargets() {
@@ -2180,6 +2208,10 @@ public final class CastleShaderPackPipeline {
 		if (this.copyProgram != 0) {
 			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.copyProgram);
 			this.copyProgram = 0;
+		}
+		if (this.scaleCopyProgram != 0) {
+			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.scaleCopyProgram);
+			this.scaleCopyProgram = 0;
 		}
 		if (this.compositeProgram != 0) {
 			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.compositeProgram);

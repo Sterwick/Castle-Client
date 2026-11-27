@@ -136,6 +136,8 @@ public final class PackPrograms {
 	public ShaderPack.Properties properties = new ShaderPack.Properties();
 	/** block.properties after preprocessing ({@code block.<id>} -> entries), empty without one. */
 	public Map<String, String> blockProperties = new HashMap<>();
+	/** Image bytes referenced by {@code texture.*}, retained after the raw pack is released. */
+	public final Map<String, byte[]> textureFiles = new HashMap<>();
 	/** prepare*, deferred*, composite*, final, in run order. Disabled and missing ones left out. */
 	public final List<Program> programs = new ArrayList<>();
 	public final List<String> log = new ArrayList<>();
@@ -297,6 +299,7 @@ public final class PackPrograms {
 			this.properties = ShaderPack.parseProperties(pp.process("/shaders.properties").code.toString());
 		}
 		this.parsePackProperties();
+		this.extractTextureFiles();
 		// Adjust MC_OLD_LIGHTING / MC_OLD_HAND_LIGHT according to shaders.properties
 		if (Boolean.FALSE.equals(this.directives.oldLighting)) {
 			this.macros.remove("MC_OLD_LIGHTING");
@@ -427,6 +430,31 @@ public final class PackPrograms {
 		}
 		// Final step: re-apply shaders.properties buffer overrides so they win over shader consts
 		this.steps.add(this::applyPropertyBufferOverrides);
+	}
+
+	private void extractTextureFiles() {
+		for (Map.Entry<String, String> e : this.properties.asMap().entrySet()) {
+			if (!e.getKey().startsWith("texture.")) {
+				continue;
+			}
+			String value = e.getValue().trim();
+			if (value.isEmpty()) {
+				continue;
+			}
+			String[] tokens = value.split("\\s+");
+			String path = tokens[0];
+			if (path.startsWith("minecraft:")) {
+				continue;
+			}
+			String absolute = path.startsWith("/") ? path : "/" + path;
+			if (this.textureFiles.containsKey(absolute)) {
+				continue;
+			}
+			byte[] data = this.pack.bytes(absolute);
+			if (data != null) {
+				this.textureFiles.put(absolute, data);
+			}
+		}
 	}
 
 	private boolean hasProgramFiles(final String name) {

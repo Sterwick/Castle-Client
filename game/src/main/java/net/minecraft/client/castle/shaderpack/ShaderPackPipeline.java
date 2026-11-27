@@ -363,7 +363,11 @@ public final class ShaderPackPipeline {
          if (path.startsWith("minecraft:")) {
             continue;
          }
-         byte[] data = pack.pack.bytes(path.startsWith("/") ? path : "/" + path);
+         String absolute = path.startsWith("/") ? path : "/" + path;
+         byte[] data = pack.textureFiles.get(absolute);
+         if (data == null) {
+            data = pack.pack.bytes(absolute);
+         }
          if (data == null) {
             continue;
          }

@@ -136,6 +136,14 @@ public final class ShaderPackManager {
             program.fragment = null;
          }
       }
+      // World programs we do not link yet (entities/hand/particles/...) would
+      // otherwise keep their large translated sources for the whole session.
+      for (PackPrograms.Program program : programs.worldPrograms.values()) {
+         if (program != null) {
+            program.vertex = null;
+            program.fragment = null;
+         }
+      }
       status = text.toString();
       CastleClientBridge.setShaderPackStatus(status);
    }
@@ -234,6 +242,7 @@ public final class ShaderPackManager {
       }
       System.out.println("[shaderpack] compile pass done");
       pack.releaseTextCache();
+      pack.releaseFiles();
       awaitingGpu = programs;
       activePack = programs;
 

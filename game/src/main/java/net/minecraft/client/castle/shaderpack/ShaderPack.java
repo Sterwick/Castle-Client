@@ -33,6 +33,13 @@ public final class ShaderPack {
 		this.textCache.clear();
 	}
 
+	/** Drop the raw archive after the pack has been translated (keeps only extracted textures). */
+	public void releaseFiles() {
+		this.files.clear();
+		this.lowerPaths.clear();
+		this.textCache.clear();
+	}
+
 	private ShaderPack(final String name, final Map<String, byte[]> files) {
 		this.name = name;
 		this.files = files;

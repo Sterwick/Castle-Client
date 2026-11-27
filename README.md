@@ -325,13 +325,21 @@ appended to the same grid.
 preprocesses and translates the GLSL to ES 3.00, compiles and links each program
 on the real WebGL2 context, and reports the pass count, GPU links and errors in
 the card. The card can also preview the pack's `final` full-screen pass over the
-world; terrain/water/shadows are still vanilla until the next stage. When a pass
-declares more varying vectors than the WebGL2 minimum, the bridge packs its
-float varyings into tightly packed `vec4` arrays and rebuilds them in the
-fragment shader, so heavy packs such as Photon can link all of their passes. The heavyweight option-file scan is temporarily skipped in this phase;
+world. When a pass declares more varying vectors than the WebGL2 minimum, the
+bridge packs its float varyings into tightly packed `vec4` arrays and rebuilds
+them in the fragment shader, so heavy packs such as Photon can link all of their
+passes. The heavyweight option-file scan is temporarily skipped in this phase;
 it is the next compiler task. This is the loader/compiler half of shader-pack support; the
-world renderer, shadow maps and composite pipeline are not wired up yet, so a
-loaded pack does not change the picture.
+**Apply pack pipeline (beta)** runs the pack's `prepare`, `deferred`, cloud,
+`composite` and `final` passes over the vanilla colour and depth buffers. It
+loads the pack's custom noise, atmosphere-LUT and 3D worley textures, supplies
+the Iris camera/time/weather/biome uniforms, and uses the same
+`shaders.properties` uniform expressions for `sun_dir`, `day_diff` and the other
+derived values. The pack's sky, atmosphere, clouds, fog, bloom and colour
+grading are applied; terrain pixels are restored from the vanilla frame after
+the pack's deferred sky shading so lighting is not double-applied. The pack's
+own G-buffer terrain, water and shadow passes are the next stage, so this beta
+does not yet use the pack's block materials or real shadow maps.
 
 The pack reader, GLSL translator and GL bridge are adapted from
 [chiikabu/minecraft-web](https://github.com/chiikabu/minecraft-web)

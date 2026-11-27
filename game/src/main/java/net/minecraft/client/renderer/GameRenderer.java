@@ -491,7 +491,9 @@ public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
             }
          }
 
-         net.minecraft.client.castle.shaderpack.ShaderPackPreview.INSTANCE.apply(this.mainRenderTarget);
+         if (!net.minecraft.client.castle.shaderpack.ShaderPackPipeline.INSTANCE.apply(this.mainRenderTarget)) {
+            net.minecraft.client.castle.shaderpack.ShaderPackPreview.INSTANCE.apply(this.mainRenderTarget);
+         }
          net.minecraft.client.castle.motionblur.MotionBlur.INSTANCE.apply(this.mainRenderTarget);
          profiler.pop();
       }

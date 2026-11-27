@@ -26,6 +26,15 @@ public final class CastleShaderRuntime {
 		return false;
 	}
 
+	public static boolean renderPack(Object mainColor, Object mainDepth, int width, int height,
+			String targetSpec, String[] passSpecs, java.util.Map<String, float[]> uniforms,
+			java.util.Map<String, byte[]> textures) {
+		return false;
+	}
+
+	public static void resetPackPipeline() {
+	}
+
 	public static String programLog(int program) {
 		return "";
 	}

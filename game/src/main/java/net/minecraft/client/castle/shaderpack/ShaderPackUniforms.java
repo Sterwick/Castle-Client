@@ -1,0 +1,303 @@
+package net.minecraft.client.castle.shaderpack;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.state.GameRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.SkyRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/**
+ * Builds the Iris uniform map for the beta post-processing pipeline. The pack's
+ * shaders.properties uniform/variable expressions are evaluated with the same
+ * PackExpression language the pack loader already uses, so custom uniforms such
+ * as sun_dir, light_dir, day_factor and the biome flags follow Photon exactly.
+ */
+public final class ShaderPackUniforms {
+
+	private static final class ExprDef {
+		final String name;
+		final PackExpression expression;
+
+		ExprDef(final String name, final PackExpression expression) {
+			this.name = name;
+			this.expression = expression;
+		}
+	}
+
+	private final Map<String, ExprDef> expressions = new HashMap<>();
+	private final List<String> uniformNames = new ArrayList<>();
+	private final Map<String, float[]> computed = new HashMap<>();
+	private final Set<String> evaluating = new HashSet<>();
+	private final PackExpression.Context context = new PackExpression.Context();
+	private final Map<String, float[]> standard = new HashMap<>();
+	private final PackPrograms pack;
+
+	private Matrix4f previousModelView = new Matrix4f();
+	private Matrix4f previousProjection = new Matrix4f();
+	private Vec3 previousCameraPosition = Vec3.ZERO;
+	private long lastMillis;
+	private float frameTimeCounter;
+	private int frameCounter;
+	private float frameTime = 0.05F;
+
+	public ShaderPackUniforms(final PackPrograms pack) {
+		this.pack = pack;
+		this.context.scope = this::resolve;
+		this.parseExpressions();
+		this.context.frameTime = this.frameTime;
+	}
+
+	private void parseExpressions() {
+		for (Map.Entry<String, String> entry : this.pack.properties.asMap().entrySet()) {
+			String key = entry.getKey();
+			if (!key.startsWith("uniform.") && !key.startsWith("variable.")) {
+				continue;
+			}
+			String[] parts = key.split("\\.", 3);
+			if (parts.length < 3) {
+				continue;
+			}
+			String name = parts[2];
+			try {
+				PackExpression expression = PackExpression.parse(entry.getValue());
+				this.expressions.put(name, new ExprDef(name, expression));
+				if (parts[0].equals("uniform")) {
+					this.uniformNames.add(name);
+				}
+			} catch (RuntimeException ignored) {
+				// unsupported expression: the shader will see its default value
+			}
+		}
+	}
+
+	public Map<String, float[]> build(final Minecraft minecraft, final GameRenderer renderer, final int width,
+			final int height, final float partialTick) {
+		this.standard.clear();
+		this.computed.clear();
+		this.evaluating.clear();
+
+		GameRenderState state = renderer.gameRenderState();
+		CameraRenderState camera = state.levelRenderState.cameraRenderState;
+		SkyRenderState sky = state.levelRenderState.skyRenderState;
+		Player player = minecraft.player;
+
+		long now = System.currentTimeMillis();
+		if (this.lastMillis != 0L) {
+			this.frameTime = Mth.clamp((now - this.lastMillis) / 1000.0F, 0.001F, 0.25F);
+		}
+		this.lastMillis = now;
+		this.frameTimeCounter += this.frameTime;
+		this.frameCounter++;
+		this.context.frameTime = this.frameTimeCounter;
+
+		Matrix4f modelView = new Matrix4f(camera.viewRotationMatrix);
+		Matrix4f modelViewInverse = new Matrix4f(modelView).invert();
+		Matrix4f projection = new Matrix4f(camera.projectionMatrix);
+		Matrix4f projectionInverse = new Matrix4f(projection).invert();
+		Matrix4f shadowModelView = new Matrix4f();
+		Matrix4f shadowProjection = new Matrix4f();
+
+		float far = camera.depthFar > 0.0F ? camera.depthFar
+			: Math.max(32.0F, minecraft.options.getEffectiveRenderDistance() * 16.0F * 1.5F);
+		float near = 0.05F;
+		float aspect = height == 0 ? 1.0F : (float)width / (float)height;
+
+		this.put("viewWidth", width);
+		this.put("viewHeight", height);
+		this.put("aspectRatio", aspect);
+		this.put("near", near);
+		this.put("far", far);
+		this.put("dhRenderDistance", far);
+		this.put("frameCounter", this.frameCounter);
+		this.put("frameTime", this.frameTime);
+		this.put("frameTimeCounter", this.frameTimeCounter);
+		this.put("taa_offset", 0.0F, 0.0F);
+		this.put("view_pixel_size", 1.0F / Math.max(1, width), 1.0F / Math.max(1, height));
+
+		this.putMatrix("gbufferModelView", modelView);
+		this.putMatrix("gbufferModelViewInverse", modelViewInverse);
+		this.putMatrix("gbufferProjection", projection);
+		this.putMatrix("gbufferProjectionInverse", projectionInverse);
+		this.putMatrix("gbufferPreviousModelView", this.previousModelView);
+		this.putMatrix("gbufferPreviousProjection", this.previousProjection);
+		this.putMatrix("shadowModelView", shadowModelView);
+		this.putMatrix("shadowModelViewInverse", new Matrix4f(shadowModelView).invert());
+		this.putMatrix("shadowProjection", shadowProjection);
+		this.putMatrix("shadowProjectionInverse", new Matrix4f(shadowProjection).invert());
+
+		this.put("cameraPosition", (float)camera.pos.x, (float)camera.pos.y, (float)camera.pos.z);
+		this.put("previousCameraPosition", (float)this.previousCameraPosition.x,
+			(float)this.previousCameraPosition.y, (float)this.previousCameraPosition.z);
+		this.put("relativeEyePosition", 0.0F, 0.0F, 0.0F);
+
+		float sunAngle = sky.sunAngle;
+		this.put("sunAngle", sunAngle);
+		this.put("shadowAngle", sunAngle);
+		this.put("moonPhase", sky.moonPhase.index());
+		this.put("worldTime", sunAngle * 24000.0F);
+		this.put("worldDay", minecraft.level == null ? 0.0F : (float)(minecraft.level.getGameTime() / 24000L));
+
+		float[] sunColor = color(sky.skyColor, 0.5F, 0.7F, 1.0F);
+		this.put("skyColor", sunColor[0], sunColor[1], sunColor[2]);
+		this.put("fogColor", camera.fogData.color.x, camera.fogData.color.y, camera.fogData.color.z);
+
+		float angle = sunAngle * (float)(Math.PI * 2.0);
+		Vector3f sunWorld = new Vector3f((float)Math.cos(angle), (float)Math.sin(angle), 0.0F);
+		Vector3f moonWorld = new Vector3f(-sunWorld.x, -sunWorld.y, 0.0F);
+		Vector3f sunView = modelView.transformDirection(new Vector3f(sunWorld));
+		Vector3f moonView = modelView.transformDirection(new Vector3f(moonWorld));
+		Vector3f upView = modelView.transformDirection(new Vector3f(0.0F, 1.0F, 0.0F));
+		Vector3f lightWorld = sunAngle < 0.5F ? sunWorld : moonWorld;
+		this.put("sunPosition", sunView.x, sunView.y, sunView.z);
+		this.put("moonPosition", moonView.x, moonView.y, moonView.z);
+		this.put("upPosition", upView.x, upView.y, upView.z);
+		this.put("shadowLightPosition", lightWorld.x, lightWorld.y, lightWorld.z);
+		this.put("lightningBoltPosition", 0.0F, 0.0F, 0.0F, 0.0F);
+		this.put("endFlashIntensity", sky.endFlashIntensity);
+		this.put("endFlashPosition", 0.0F, 0.0F, 0.0F);
+
+		float rain = minecraft.level == null ? 0.0F : minecraft.level.getRainLevel(partialTick);
+		this.put("rainStrength", rain);
+		this.put("wetness", rain);
+		this.put("clouds_offset", 0.0F, 0.0F);
+		this.put("cloudHeight", state.levelRenderState.cloudHeight);
+		this.put("heightLimit", 320.0F);
+		this.put("logicalHeightLimit", 256.0F);
+		this.put("bedrockLevel", 0.0F);
+		this.put("hasSkylight", 1.0F);
+		this.put("hasCeiling", 0.0F);
+		this.put("renderStage", 0.0F);
+		this.put("atlasSize", 1024.0F, 1024.0F);
+
+		double gamma = minecraft.options.gamma().get();
+		this.put("screenBrightness", Mth.clamp((float)((gamma + 0.5) / 2.0), 0.0F, 1.0F));
+		this.put("nightVision", 0.0F);
+		this.put("blindness", 0.0F);
+		this.put("darknessFactor", 0.0F);
+		this.put("darknessLightFactor", 0.0F);
+
+		// Keep the custom biome expressions on the temperate default. Photon then
+		// picks the normal atmosphere/fog branch without needing a full biome scan.
+		this.put("biome", -1.0F);
+		this.put("biome_category", 0.0F);
+		this.put("biome_precipitation", 0.0F);
+		this.put("temperature", 0.5F);
+		this.put("rainfall", 0.5F);
+		this.put("BIOME_PALE_GARDEN", 0.0F);
+		this.put("heldItemId", 0.0F);
+		this.put("heldItemId2", 0.0F);
+		this.put("heldBlockLightValue", 0.0F);
+		this.put("heldBlockLightValue2", 0.0F);
+
+		for (Map.Entry<String, String> macro : PackPrograms.standardMacros("minecraft:overworld").entrySet()) {
+			try {
+				this.put(macro.getKey(), Float.parseFloat(macro.getValue()));
+			} catch (NumberFormatException ignored) {
+				// string macros are only used by the preprocessor
+			}
+		}
+
+		if (minecraft.level != null && player != null) {
+			Vec3 eye = player.getEyePosition(partialTick);
+			Vec3 relative = eye.subtract(camera.pos);
+			this.put("relativeEyePosition", (float)relative.x, (float)relative.y, (float)relative.z);
+			BlockPos pos = BlockPos.containing(eye.x, eye.y, eye.z);
+			float blockLight = minecraft.level.getBrightness(LightLayer.BLOCK, pos) * 16.0F;
+			float skyLight = minecraft.level.getBrightness(LightLayer.SKY, pos) * 16.0F;
+			this.put("eyeBrightness", blockLight, skyLight);
+			this.put("eyeBrightnessSmooth", blockLight, skyLight);
+			this.put("eyeAltitude", (float)eye.y);
+			this.put("isEyeInWater", player.isEyeInFluid(FluidTags.WATER) ? 1.0F : 0.0F);
+			this.put("nightVision", player.getEffectBlendFactor(MobEffects.NIGHT_VISION, partialTick));
+			this.put("blindness", player.getEffectBlendFactor(MobEffects.BLINDNESS, partialTick));
+			this.put("darknessFactor", player.getEffectBlendFactor(MobEffects.DARKNESS, partialTick));
+
+			this.put("is_on_ground", player.onGround() ? 1.0F : 0.0F);
+			this.put("is_sneaking", player.isShiftKeyDown() ? 1.0F : 0.0F);
+			this.put("is_sprinting", player.isSprinting() ? 1.0F : 0.0F);
+			this.put("is_burning", player.isOnFire() ? 1.0F : 0.0F);
+			this.put("is_invisible", player.isInvisible() ? 1.0F : 0.0F);
+			this.put("is_hurt", player.hurtTime > 0 ? 1.0F : 0.0F);
+			this.put("is_alive", player.isAlive() ? 1.0F : 0.0F);
+			this.put("is_in_water", player.isInWater() ? 1.0F : 0.0F);
+			this.put("isElytraFlying", player.isFallFlying() ? 1.0F : 0.0F);
+			this.put("currentPlayerHealth", player.getHealth());
+			this.put("maxPlayerHealth", player.getMaxHealth());
+			this.put("currentPlayerHunger", player.getFoodData().getFoodLevel());
+			this.put("currentPlayerAir", player.getAirSupply());
+			Vec3 look = player.getViewVector(partialTick);
+			this.put("playerLookVector", (float)look.x, (float)look.y, (float)look.z);
+		}
+
+		Map<String, float[]> result = new HashMap<>(this.standard);
+		for (String name : this.uniformNames) {
+			float[] value = this.resolve(name);
+			if (value != null) {
+				result.put(name, value);
+			}
+		}
+
+		this.previousModelView = modelView;
+		this.previousProjection = projection;
+		this.previousCameraPosition = camera.pos;
+		return result;
+	}
+
+	private float[] resolve(final String name) {
+		float[] cached = this.computed.get(name);
+		if (cached != null) {
+			return cached;
+		}
+		ExprDef definition = this.expressions.get(name);
+		if (definition == null) {
+			return this.standard.get(name);
+		}
+		if (!this.evaluating.add(name)) {
+			return new float[] { 0.0F };
+		}
+		float[] value;
+		try {
+			value = definition.expression.eval(this.context);
+		} finally {
+			this.evaluating.remove(name);
+		}
+		if (value == null || value.length == 0) {
+			value = new float[] { 0.0F };
+		}
+		this.computed.put(name, value);
+		return value;
+	}
+
+	private void put(final String name, final float... values) {
+		this.standard.put(name, values);
+	}
+
+	private void putMatrix(final String name, final Matrix4f matrix) {
+		float[] values = new float[16];
+		matrix.get(values);
+		this.standard.put(name, values);
+	}
+
+	private static float[] color(final int argb, final float fallbackR, final float fallbackG, final float fallbackB) {
+		if (argb == 0) {
+			return new float[] { fallbackR, fallbackG, fallbackB };
+		}
+		return new float[] { ((argb >> 16) & 0xFF) / 255.0F, ((argb >> 8) & 0xFF) / 255.0F,
+			(argb & 0xFF) / 255.0F };
+	}
+}

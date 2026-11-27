@@ -1121,16 +1121,18 @@
 					},
 					onToggle: function (on) { setModFlag("customFont", on); } },
 				{ id: "shader-packs", name: "Shader Packs", flag: "shaderPacks", category: "misc",
-					description: "Loads and validates OptiFine/Iris shader packs. World rendering is not wired up yet; right-click to add a pack and see its programs and errors.",
+					description: "Loads and validates OptiFine/Iris shader packs. Beta post-processing runs the pack's sky, atmosphere, clouds, fog, bloom and colour grading over the vanilla scene; full G-buffer terrain lighting is still being wired.",
 					enabled: false,
 					settings: [
 						{ key: "upload", label: "Shader pack (.zip)", type: "button", action: "uploadShaderPack", buttonLabel: "Choose..." },
 						{ key: "clear", label: "Loaded pack", type: "button", action: "clearShaderPack", buttonLabel: "Clear" },
+						{ key: "applyPipeline", label: "Apply pack pipeline (beta)", type: "checkbox", def: false },
 						{ key: "previewFinal", label: "Preview pack final pass", type: "checkbox", def: false }
 					],
 					onSettings: function (values) {
 						if (!window.CastleClient) window.CastleClient = {};
 						window.CastleClient.shaderPackPreview = !!values.previewFinal;
+						window.CastleClient.shaderPackPipeline = !!values.applyPipeline;
 					},
 					onToggle: function (on) { setModFlag("shaderPacks", on); } },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
@@ -1971,6 +1973,7 @@
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;
 			window.CastleClient.shaderPackPreview = state["shader-packs.previewFinal"] === undefined ? false : !!state["shader-packs.previewFinal"];
+			window.CastleClient.shaderPackPipeline = state["shader-packs.applyPipeline"] === undefined ? false : !!state["shader-packs.applyPipeline"];
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
 			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;

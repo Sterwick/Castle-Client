@@ -1271,6 +1271,13 @@ public final class GlApi {
 	public static void glFramebufferTexture2D(int target, int attachment, int textarget, int texture, int level) {
 		gl.framebufferTexture2D(target, attachment, textarget, texture == 0 ? null : textures.get(texture), level);
 	}
+
+	public static void glFramebufferTextureLayer(int target, int attachment, int texture, int level, int layer) {
+		jsFramebufferTextureLayer(gl, target, attachment, texture == 0 ? null : textures.get(texture), level, layer);
+	}
+
+	@org.teavm.jso.JSBody(params = { "ctx", "target", "attachment", "texture", "level", "layer" }, script = "ctx.framebufferTextureLayer(target, attachment, texture, level, layer);")
+	private static native void jsFramebufferTextureLayer(org.teavm.jso.webgl.WebGL2RenderingContext ctx, int target, int attachment, org.teavm.jso.webgl.WebGLTexture texture, int level, int layer);
 	public static void glBlitFramebuffer(int srcX0, int srcY0, int srcX1, int srcY1, int dstX0, int dstY0, int dstX1, int dstY1, int mask, int filter) {
 		gl.blitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
 		if (DEBUG_GL_ERRORS) probe("glBlitFramebuffer(" + srcX0 + "," + srcY0 + "," + srcX1 + "," + srcY1 + " -> " + dstX0 + "," + dstY0 + "," + dstX1 + "," + dstY1 + ")");

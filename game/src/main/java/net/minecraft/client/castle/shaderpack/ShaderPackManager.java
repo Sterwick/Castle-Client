@@ -29,6 +29,7 @@ public final class ShaderPackManager {
    private static volatile PackPrograms awaitingGpu;
    private static volatile String awaitingBaseStatus = "";
    private static final java.util.Map<String, Integer> GPU_PROGRAMS = new java.util.HashMap<>();
+   private static volatile PackPrograms activePack;
 
    private ShaderPackManager() {
    }
@@ -134,8 +135,14 @@ public final class ShaderPackManager {
       return program == null ? 0 : program;
    }
 
+   public static PackPrograms activePack() {
+      return activePack;
+   }
+
    private static void releaseGpuPrograms() {
       awaitingGpu = null;
+      activePack = null;
+      net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.resetPackPipeline();
       for (int program : GPU_PROGRAMS.values()) {
          net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(program);
       }
@@ -191,6 +198,7 @@ public final class ShaderPackManager {
       }
       System.out.println("[shaderpack] compile pass done");
       awaitingGpu = programs;
+      activePack = programs;
 
       int errors = 0;
       for (PackPrograms.Program program : programs.programs) {

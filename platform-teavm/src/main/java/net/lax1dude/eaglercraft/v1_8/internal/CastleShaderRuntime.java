@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import com.mojang.blaze3d.textures.GpuTexture;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.GlApi;
+import net.lax1dude.eaglercraft.v1_8.internal.webgl2.CastleShaderPackPipeline;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.GlslFixer;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.ShaderVaryingPacker;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.WebGL2Texture;
@@ -271,6 +272,24 @@ public final class CastleShaderRuntime {
 	/** Links a pack final-style fragment shader with a common fullscreen vertex shader. */
 	public static int compileFullscreen(String name, String fragment) {
 		return compileProgram(name, FULLSCREEN_VERTEX, fragment);
+	}
+
+	private static final CastleShaderPackPipeline PACK_PIPELINE = new CastleShaderPackPipeline();
+
+	/** Runs the pack's post-processing chain over the vanilla scene (beta). */
+	public static boolean renderPack(Object mainColor, Object mainDepth, int width, int height,
+			String targetSpec, String[] passSpecs, Map<String, float[]> uniforms,
+			Map<String, byte[]> textures) {
+		if (!available()) {
+			return false;
+		}
+		return PACK_PIPELINE.render(mainColor, mainDepth, width, height, targetSpec, passSpecs, uniforms,
+			textures);
+	}
+
+	/** Drops the beta pipeline's GL objects; call when a pack is unloaded or replaced. */
+	public static void resetPackPipeline() {
+		PACK_PIPELINE.release();
 	}
 
 	/**

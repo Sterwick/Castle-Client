@@ -378,9 +378,9 @@ public final class CastleShaderPackPipeline {
 			this.white2D = this.createSolidTexture2D(255, 255, 255, 255);
 			this.black2D = this.createSolidTexture2D(0, 0, 0, 255);
 			this.white3D = this.createSolidTexture3D(255, 255, 255, 255);
-			this.shadowDepth = this.createDepthTexture1x1(false);
+			this.shadowDepth = this.createSolidTexture2D(2048, 255, 255, 255, 255);
 			this.shadowCompare = this.createDepthTexture1x1(true);
-			this.shadowColor = this.createSolidTexture2D(0, 0, 0, 255);
+			this.shadowColor = this.createSolidTexture2D(2048, 0, 0, 0, 255);
 			this.shadowPack = this.createShadowPack();
 			this.cloudPack = 0;
 		}
@@ -395,11 +395,20 @@ public final class CastleShaderPackPipeline {
 	}
 
 	private int createSolidTexture2D(final int r, final int g, final int b, final int a) {
+		return this.createSolidTexture2D(1, r, g, b, a);
+	}
+
+	private int createSolidTexture2D(final int size, final int r, final int g, final int b, final int a) {
 		int texture = GlApi.glGenTextures();
 		GlApi.glBindTexture(GL_TEXTURE_2D, texture);
-		ByteBuffer data = ByteBuffer.allocateDirect(4);
-		data.put((byte)r).put((byte)g).put((byte)b).put((byte)a).flip();
-		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+		int length = Math.max(1, size * size * 4);
+		ByteBuffer data = ByteBuffer.allocateDirect(length);
+		for (int i = 0; i < length; i += 4) {
+			data.put((byte)r).put((byte)g).put((byte)b).put((byte)a);
+		}
+		data.flip();
+		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, Math.max(1, size), Math.max(1, size), 0, GL_RGBA,
+			GL_UNSIGNED_BYTE, data);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -767,7 +776,7 @@ public final class CastleShaderPackPipeline {
 			return this.shadowDepth;
 		}
 		if (sampler.equals("shadowtex1")) {
-			return this.shadowCompare;
+			return samplerType == 35682 ? this.shadowCompare : this.shadowDepth;
 		}
 		if (sampler.equals("shadowcolor0")) {
 			return this.shadowColor;

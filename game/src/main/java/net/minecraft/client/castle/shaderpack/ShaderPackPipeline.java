@@ -67,7 +67,6 @@ public final class ShaderPackPipeline {
       }
       if (!this.prepare(active)) {
          this.reportWorld("world: post programs not linked");
-         this.disableWorld();
          return false;
       }
 
@@ -88,7 +87,6 @@ public final class ShaderPackPipeline {
       if (!terrainLinked || !hasFinal) {
          this.reportWorld(!terrainLinked ? "world: no terrain program"
             : "world: no final pass");
-         this.disableWorld();
          return false;
       }
 
@@ -299,13 +297,15 @@ public final class ShaderPackPipeline {
          boolean clear = Boolean.TRUE.equals(pack.directives.clear[i]);
          boolean mipmap = pack.directives.mipmap[i];
          boolean nearest = pack.directives.nearest[i];
+         String format = pack.directives.formats[i];
          out.append(i).append(',')
             .append(width).append(',')
             .append(height).append(',')
             .append(relative ? 1 : 0).append(',')
             .append(clear ? 1 : 0).append(',')
             .append(mipmap ? 1 : 0).append(',')
-            .append(nearest ? 1 : 0).append(';');
+            .append(nearest ? 1 : 0).append(',')
+            .append(format == null || format.isEmpty() ? "RGBA16F" : format).append(';');
       }
       return out.toString();
    }

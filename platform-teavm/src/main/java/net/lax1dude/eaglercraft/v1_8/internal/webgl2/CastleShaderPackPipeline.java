@@ -27,6 +27,12 @@ public final class CastleShaderPackPipeline {
 	private static final int GL_RGBA8 = 32856;
 	private static final int GL_RGBA16F = 34842;
 	private static final int GL_R8 = 33321;
+	private static final int GL_RG8 = 33323;
+	private static final int GL_R16F = 33325;
+	private static final int GL_R32F = 33326;
+	private static final int GL_RG16F = 33327;
+	private static final int GL_R11F_G11F_B10F = 35898;
+	private static final int GL_RG = 33319;
 	private static final int GL_HALF_FLOAT = 5131;
 	private static final int GL_UNSIGNED_BYTE = 5121;
 	private static final int GL_FLOAT = 5126;
@@ -107,7 +113,6 @@ public final class CastleShaderPackPipeline {
 		"#version 300 es\n" +
 		"precision highp float;\n" +
 		"in vec2 uv;\n" +
-		"uniform sampler2D castle_pack;\n" +
 		"uniform sampler2D castle_world;\n" +
 		"uniform sampler2D castle_current;\n" +
 		"uniform sampler2D castle_pack_depth;\n" +
@@ -116,20 +121,19 @@ public final class CastleShaderPackPipeline {
 		"out vec4 castle_composite;\n" +
 		"void main() {\n" +
 		"  ivec2 p = ivec2(gl_FragCoord.xy);\n" +
-		"  vec3 pack = texelFetch(castle_pack, p, 0).rgb;\n" +
 		"  vec3 world = texelFetch(castle_world, p, 0).rgb;\n" +
 		"  vec3 current = texelFetch(castle_current, p, 0).rgb;\n" +
 		"  float pd = texelFetch(castle_pack_depth, p, 0).x;\n" +
 		"  float wd = texelFetch(castle_world_depth, p, 0).x;\n" +
 		"  float hd = texelFetch(castle_hand_depth, p, 0).x;\n" +
-		"  vec3 color = pack;\n" +
-		"  // Reverse-Z: larger is closer. Keep entities/particles that are in front\n" +
-		"  // of the pack terrain, and the held item (its pass clears depth to 0 then\n" +
-		"  // writes the hand), which the pack never renders.\n" +
+		"  vec3 color = vec3(0.0);\n" +
+		"  float alpha = 0.0;\n" +
+		"  // Reverse-Z: larger is closer. Overlay entities/particles in front of the\n" +
+		"  // pack terrain and the held item, which the pack never renders.\n" +
 		"  float wdNormal = 1.0 - wd;\n" +
-		"  if (wdNormal < pd - 1.0e-4) color = world;\n" +
-		"  if (hd > 1.0e-6) color = current;\n" +
-		"  castle_composite = vec4(color, 1.0);\n" +
+		"  if (wdNormal < pd - 1.0e-4) { color = world; alpha = 1.0; }\n" +
+		"  if (hd > 1.0e-6) { color = current; alpha = 1.0; }\n" +
+		"  castle_composite = vec4(color, alpha);\n" +
 		"}\n";
 
 	private static final int MAX_TARGETS = 16;
@@ -183,6 +187,7 @@ public final class CastleShaderPackPipeline {
 		boolean mipmap;
 		boolean nearest;
 		boolean clear;
+		String format = "RGBA16F";
 		Target scratch;
 	}
 
@@ -240,7 +245,6 @@ public final class CastleShaderPackPipeline {
 	private byte[] blockIdLastBytes;
 	private int worldAtlasUnit = -1;
 	private int worldLightmapUnit = -1;
-	private Target worldResult;
 	private Target worldCurrent;
 	private int vanillaDepthTexture;
 	private int vanillaDepthFramebuffer;
@@ -338,6 +342,9 @@ public final class CastleShaderPackPipeline {
 			this.uploadImages(textures);
 			this.ensureHelpers();
 			if (this.copyProgram == 0 || this.compositeProgram == 0 || this.linearizeProgram == 0) {
+				System.out.println("[shaderpack] helper programs: copy=" + this.copyProgram
+					+ " composite=" + this.compositeProgram + " linearize=" + this.linearizeProgram
+					+ " log=" + net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.programLog(0));
 				return false;
 			}
 			this.worldUniforms = uniforms == null ? new HashMap<>() : uniforms;
@@ -468,15 +475,10 @@ public final class CastleShaderPackPipeline {
 		if (this.worldFbo == 0) {
 			this.worldFbo = GlApi.glGenFramebuffers();
 		}
-		if (this.worldResult == null || this.worldResult.width != this.width
-			|| this.worldResult.height != this.height) {
-			this.destroyTarget(this.worldResult);
-			this.worldResult = this.createColorTarget(-3, this.width, this.height, false, false);
-		}
 		if (this.worldCurrent == null || this.worldCurrent.width != this.width
 			|| this.worldCurrent.height != this.height) {
 			this.destroyTarget(this.worldCurrent);
-			this.worldCurrent = this.createColorTarget(-4, this.width, this.height, false, false);
+			this.worldCurrent = this.createColorTarget(-4, this.width, this.height, false, false, "RGBA8");
 		}
 		if (this.vanillaDepthTexture == 0) {
 			this.vanillaDepthTexture = GlApi.glGenTextures();
@@ -863,8 +865,7 @@ public final class CastleShaderPackPipeline {
 	/** Runs the pack's deferred/composite/final chain over the G-buffer, then composites. */
 	public boolean renderWorld(final Object mainColorObject, final Object mainDepthObject,
 			final int frameWidth, final int frameHeight) {
-		if (!this.worldActive || this.failed || !(mainColorObject instanceof WebGL2Texture)
-			|| this.worldResult == null) {
+		if (!this.worldActive || this.failed || !(mainColorObject instanceof WebGL2Texture)) {
 			return false;
 		}
 		try {
@@ -886,7 +887,7 @@ public final class CastleShaderPackPipeline {
 					continue;
 				}
 				if ("final".equals(pass.name)) {
-					this.drawFinal(pass.program, this.worldResult.texture, this.worldUniforms);
+					this.drawFinal(pass.program, mainColorTexture, this.worldUniforms);
 				} else if (this.worldDeferredDone && isDeferredPass(pass.name)) {
 					// already shaded over the opaque G-buffer before translucents
 				} else {
@@ -925,18 +926,23 @@ public final class CastleShaderPackPipeline {
 				mainColorTexture, 0);
 			GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
 			GlApi.glViewport(0, 0, w, h);
-			GlApi.glDisable(GL_BLEND);
 			GlApi.glDisable(GL_DEPTH_TEST);
 			GlApi.glDisable(GL_CULL_FACE);
 			GlApi.glDisable(GL_SCISSOR_TEST);
+			// The pack final already wrote the scene to the main target. Overlay
+			// vanilla entities/hand only where the composite shader selects them;
+			// alpha 0 keeps the pack pixel, so no extra full-res result buffer.
+			GlApi.glEnable(GL_BLEND);
+			GlApi.glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+			GlApi.glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 			GlApi.glUseProgram(this.compositeProgram);
-			this.bindCompositeTexture("castle_pack", this.worldResult.texture, 0);
-			this.bindCompositeTexture("castle_world", this.sceneBackup.texture, 1);
-			this.bindCompositeTexture("castle_current", this.worldCurrent.texture, 2);
-			this.bindCompositeTexture("castle_pack_depth", this.depthTexture, 3);
-			this.bindCompositeTexture("castle_world_depth", this.vanillaDepthTexture, 4);
-			this.bindCompositeTexture("castle_hand_depth", mainDepthTexture, 5);
+			this.bindCompositeTexture("castle_world", this.sceneBackup.texture, 0);
+			this.bindCompositeTexture("castle_current", this.worldCurrent.texture, 1);
+			this.bindCompositeTexture("castle_pack_depth", this.depthTexture, 2);
+			this.bindCompositeTexture("castle_world_depth", this.vanillaDepthTexture, 3);
+			this.bindCompositeTexture("castle_hand_depth", mainDepthTexture, 4);
 			this.drawFullscreen(this.compositeProgram);
+			GlApi.glDisable(GL_BLEND);
 		} finally {
 			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 			GlApi.glDeleteFramebuffers(fbo);
@@ -960,8 +966,7 @@ public final class CastleShaderPackPipeline {
 			int y = Math.max(1, this.height / 3);
 			this.debugStatus = "world: draws=" + this.worldDrawCalls
 				+ " c0=" + readTarget(this.targets[0], x, y)
-				+ " c1=" + readTarget(this.targets[1], x, y)
-				+ " result=" + readTarget(this.worldResult, x, y);
+				+ " c1=" + readTarget(this.targets[1], x, y);
 			System.out.println("[shaderpack] " + this.debugStatus);
 		} catch (Throwable throwable) {
 			this.debugStatus = "world: sample failed " + throwable;
@@ -989,7 +994,8 @@ public final class CastleShaderPackPipeline {
 		this.worldDrawCalls += count;
 	}
 
-	private boolean ensureTargets(final int frameWidth, final int frameHeight, final String spec) {		if (this.initialized && this.width == frameWidth && this.height == frameHeight) {
+	private boolean ensureTargets(final int frameWidth, final int frameHeight, final String spec) {
+		if (this.initialized && this.width == frameWidth && this.height == frameHeight) {
 			return true;
 		}
 		this.release();
@@ -1027,6 +1033,7 @@ public final class CastleShaderPackPipeline {
 			boolean clear;
 			boolean mipmap;
 			boolean nearest;
+			String format = f.length >= 8 ? f[7].trim() : "RGBA16F";
 			try {
 				index = Integer.parseInt(f[0].trim());
 				sizeW = Float.parseFloat(f[1].trim());
@@ -1043,7 +1050,7 @@ public final class CastleShaderPackPipeline {
 			}
 			int w = relative ? Math.max(1, Math.round(this.width * sizeW)) : Math.max(1, (int)sizeW);
 			int h = relative ? Math.max(1, Math.round(this.height * sizeH)) : Math.max(1, (int)sizeH);
-			Target target = this.createColorTarget(index, w, h, mipmap, nearest);
+			Target target = this.createColorTarget(index, w, h, mipmap, nearest, format);
 			if (target == null) {
 				return false;
 			}
@@ -1051,12 +1058,14 @@ public final class CastleShaderPackPipeline {
 			this.targets[index] = target;
 		}
 		if (this.targets[0] == null) {
-			this.targets[0] = this.createColorTarget(0, this.width, this.height, false, false);
+			this.targets[0] = this.createColorTarget(0, this.width, this.height, false, false, "RGBA16F");
 			if (this.targets[0] == null) {
 				return false;
 			}
 		}
-		this.sceneBackup = this.createColorTarget(-1, this.targets[0].width, this.targets[0].height, false, false);
+		// Same format as colortex0 so linearizeFrame's blit is format-compatible.
+		this.sceneBackup = this.createColorTarget(-1, this.targets[0].width, this.targets[0].height, false, false,
+			this.targets[0].format);
 		if (this.sceneBackup == null) {
 			return false;
 		}
@@ -1065,11 +1074,18 @@ public final class CastleShaderPackPipeline {
 
 	private Target createColorTarget(final int index, final int w, final int h, final boolean mipmap,
 			final boolean nearest) {
+		return this.createColorTarget(index, w, h, mipmap, nearest, "RGBA16F");
+	}
+
+	private Target createColorTarget(final int index, final int w, final int h, final boolean mipmap,
+			final boolean nearest, final String formatName) {
+		int internal = this.internalFormat(formatName);
+		int format = this.pixelFormat(internal);
+		int type = this.pixelType(internal);
 		int texture = GlApi.glGenTextures();
 		int framebuffer = GlApi.glGenFramebuffers();
 		GlApi.glBindTexture(GL_TEXTURE_2D, texture);
-		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, this.useFloatTargets ? GL_RGBA16F : GL_RGBA8, w, h, 0, GL_RGBA,
-			this.useFloatTargets ? GL_HALF_FLOAT : GL_UNSIGNED_BYTE, (ByteBuffer)null);
+		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, internal, w, h, 0, format, type, (ByteBuffer)null);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -1090,9 +1106,53 @@ public final class CastleShaderPackPipeline {
 		target.height = h;
 		target.texture = texture;
 		target.framebuffer = framebuffer;
+		target.format = formatName;
 		target.mipmap = mipmap;
 		target.nearest = nearest;
 		return target;
+	}
+
+	private int internalFormat(final String name) {
+		if (!this.useFloatTargets) {
+			return GL_RGBA8;
+		}
+		if (name == null) {
+			return GL_RGBA16F;
+		}
+		switch (name) {
+			case "R11F_G11F_B10F": return GL_R11F_G11F_B10F;
+			case "RGBA8": case "RGB8": return GL_RGBA8;
+			case "R8": return GL_R8;
+			case "RG8": return GL_RG8;
+			case "R16F": return GL_R16F;
+			case "R32F": return GL_R32F;
+			case "RG16F": return GL_RG16F;
+			case "RGB16F": case "RGBA16F": case "RGBA16": case "RGB16": return GL_RGBA16F;
+			default: return GL_RGBA16F;
+		}
+	}
+
+	private int pixelFormat(final int internal) {
+		if (!this.useFloatTargets) {
+			return GL_RGBA;
+		}
+		switch (internal) {
+			case GL_R8: case GL_R16F: case GL_R32F: return GL_RED;
+			case GL_RG8: case GL_RG16F: return GL_RG;
+			case GL_R11F_G11F_B10F: return GL_RGB;
+			default: return GL_RGBA;
+		}
+	}
+
+	private int pixelType(final int internal) {
+		if (!this.useFloatTargets) {
+			return GL_UNSIGNED_BYTE;
+		}
+		switch (internal) {
+			case GL_R8: case GL_RG8: case GL_RGBA8: return GL_UNSIGNED_BYTE;
+			case GL_R32F: return GL_FLOAT;
+			default: return GL_HALF_FLOAT;
+		}
 	}
 
 	private boolean createDepthTarget() {
@@ -1413,17 +1473,21 @@ public final class CastleShaderPackPipeline {
 		if (this.programUsesSampler(pass.program, "castle_cloud_pack")) {
 			this.ensureCloudPack();
 		}
+		// Only targets this pass both writes and samples need a scratch copy.
+		// Allocating one for every written buffer doubled the pack's VRAM and
+		// caused an OutOfMemoryError on the web build.
 		for (int buffer : buffers) {
-			if (buffer >= 0) {
-				Target target = this.targets[buffer];
-				if (target != null && target.scratch != null) {
-					this.copyTarget(target.scratch, target);
-				} else if (target != null) {
-					this.ensureScratch(target);
-					if (target.scratch != null) {
-						this.copyTarget(target.scratch, target);
-					}
-				}
+			if (buffer < 0) {
+				continue;
+			}
+			Target target = this.targets[buffer];
+			if (target == null
+					|| !this.programUsesSampler(pass.program, "colortex" + buffer)) {
+				continue;
+			}
+			this.ensureScratch(target);
+			if (target.scratch != null) {
+				this.copyTarget(target.scratch, target);
 			}
 		}
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, first.framebuffer);
@@ -1793,7 +1857,7 @@ public final class CastleShaderPackPipeline {
 		if (target == null || target.scratch != null) {
 			return;
 		}
-		target.scratch = this.createColorTarget(-2, target.width, target.height, false, false);
+		target.scratch = this.createColorTarget(-2, target.width, target.height, false, false, target.format);
 	}
 
 	private void copyTarget(final Target destination, final Target source) {
@@ -1990,8 +2054,6 @@ public final class CastleShaderPackPipeline {
 			GlApi.glDeleteTextures(this.blockIdTexture);
 			this.blockIdTexture = 0;
 		}
-		this.destroyTarget(this.worldResult);
-		this.worldResult = null;
 		this.destroyTarget(this.worldCurrent);
 		this.worldCurrent = null;
 		if (this.vanillaDepthTexture != 0) {

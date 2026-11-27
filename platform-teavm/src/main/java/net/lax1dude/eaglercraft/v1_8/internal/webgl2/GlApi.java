@@ -1106,10 +1106,26 @@ public final class GlApi {
 	}
 	private static int proxyProbeWidth;
 
+	/** Pack texture uploads are tightly packed; clear row-length/skip state left by copies. */
+	private static void resetUnpackState() {
+		gl.pixelStorei(3317, 4);   // GL_UNPACK_ALIGNMENT
+		gl.pixelStorei(3410, 0);   // GL_UNPACK_ROW_LENGTH
+		gl.pixelStorei(32878, 0);  // GL_UNPACK_IMAGE_HEIGHT
+		gl.pixelStorei(3314, 0);   // GL_UNPACK_SKIP_ROWS
+		gl.pixelStorei(3315, 0);   // GL_UNPACK_SKIP_PIXELS
+		gl.pixelStorei(32876, 0);  // GL_UNPACK_SKIP_IMAGES
+		unpackAlignmentShadow = 4;
+		unpackSkipPixelsShadow = 0;
+		unpackImageHeightShadow = 0;
+	}
+
 	public static void glTexImage2D(int target, int level, int internalformat, int width, int height, int border, int format, int type, ByteBuffer pixels) {
 		if (target == 32868) {
 			proxyProbeWidth = width;
 			return;
+		}
+		if (pixels != null) {
+			resetUnpackState();
 		}
 		gl.texImage2D(target, level, internalformat, width, height, border, format, type, pixels == null ? null : copyToJsPixels(pixels, type));
 		if (DEBUG_GL_ERRORS) probe("glTexImage2D(" + width + "x" + height + ", internal=" + internalformat + ", format=" + format + ", type=" + type + ")");
@@ -1118,9 +1134,13 @@ public final class GlApi {
 		throw unsupported("glTexImage2D(IntBuffer)");
 	}
 	public static void glTexImage3D(int target, int level, int internalformat, int width, int height, int depth, int border, int format, int type, ByteBuffer pixels) {
+		if (pixels != null) {
+			resetUnpackState();
+		}
 		gl.texImage3D(target, level, internalformat, width, height, depth, border, format, type, pixels == null ? null : copyToJsPixels(pixels, type));
 	}
 	public static void glTexSubImage2D(int target, int level, int xoffset, int yoffset, int width, int height, int format, int type, ByteBuffer pixels) {
+		resetUnpackState();
 		gl.texSubImage2D(target, level, xoffset, yoffset, width, height, format, type, copyToJsPixels(pixels, type));
 		if (DEBUG_GL_ERRORS) probe("glTexSubImage2D(ByteBuffer)");
 	}

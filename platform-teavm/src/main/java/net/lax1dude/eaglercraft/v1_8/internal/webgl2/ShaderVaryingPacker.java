@@ -348,7 +348,7 @@ public final class ShaderVaryingPacker {
 				depth--;
 			}
 		}
-		return depth == 0;
+		return depth == 0 && !lineComment && !blockComment && !string;
 	}
 
 	private static int estimateRows(final List<Varying> varyings) {

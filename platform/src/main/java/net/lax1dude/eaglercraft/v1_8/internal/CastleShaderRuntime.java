@@ -22,6 +22,10 @@ public final class CastleShaderRuntime {
 		return false;
 	}
 
+	public static boolean linearizeForPreview(Object input, Object output, int width, int height) {
+		return false;
+	}
+
 	public static String programLog(int program) {
 		return "";
 	}

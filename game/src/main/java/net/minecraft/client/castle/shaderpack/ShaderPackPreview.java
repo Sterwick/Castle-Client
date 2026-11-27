@@ -50,9 +50,16 @@ public final class ShaderPackPreview {
          .createCommandEncoder()
          .copyTextureToTexture(main.getColorTexture(), this.input.getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
 
-      boolean drawn = CastleShaderRuntime.drawFinal(
+      boolean linearized = CastleShaderRuntime.linearizeForPreview(
          this.input.getColorTexture(),
          this.output.getColorTexture(),
+         main.width,
+         main.height
+      );
+
+      boolean drawn = linearized && CastleShaderRuntime.drawFinal(
+         this.output.getColorTexture(),
+         this.input.getColorTexture(),
          program,
          main.width,
          main.height,
@@ -62,7 +69,7 @@ public final class ShaderPackPreview {
       if (drawn) {
          RenderSystem.getDevice()
             .createCommandEncoder()
-            .copyTextureToTexture(this.output.getColorTexture(), main.getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
+            .copyTextureToTexture(this.input.getColorTexture(), main.getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
       }
    }
 }

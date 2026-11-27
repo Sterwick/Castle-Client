@@ -274,6 +274,80 @@ public final class CastleShaderRuntime {
 	}
 
 	/**
+	 * The preview feeds the pack's final pass the vanilla colour buffer, which is
+	 * already display-referred. Packs expect linear HDR there and convert linear
+	 * to sRGB themselves, so the preview first applies the inverse sRGB curve.
+	 */
+	private static final String LINEARIZE_FRAGMENT =
+		"#version 300 es\n" +
+		"precision highp float;\n" +
+		"precision highp int;\n" +
+		"in vec2 uv;\n" +
+		"uniform sampler2D colortex0;\n" +
+		"out vec4 castle_linear_color;\n" +
+		"vec3 castle_srgb_eotf_inv(vec3 srgb) {\n" +
+		"  return srgb * (srgb * (srgb * 0.305306011 + 0.682171111) + 0.012522878);\n" +
+		"}\n" +
+		"void main() {\n" +
+		"  castle_linear_color = vec4(castle_srgb_eotf_inv(texture(colortex0, uv).rgb), 1.0);\n" +
+		"}\n";
+
+	private static int previewLinearizeProgram;
+
+	/** Converts the preview's sRGB input to linear before the pack final pass. */
+	public static boolean linearizeForPreview(Object inputObject, Object outputObject, int width, int height) {
+		if (!available() || !(inputObject instanceof GpuTexture) || !(outputObject instanceof GpuTexture)) {
+			return false;
+		}
+		GpuTexture input = (GpuTexture)inputObject;
+		GpuTexture output = (GpuTexture)outputObject;
+		if (!(input instanceof WebGL2Texture) || !(output instanceof WebGL2Texture)) {
+			return false;
+		}
+		if (previewLinearizeProgram == 0) {
+			previewLinearizeProgram = compileProgram("castle_preview_linearize", FULLSCREEN_VERTEX,
+				LINEARIZE_FRAGMENT);
+		}
+		if (previewLinearizeProgram == 0) {
+			return false;
+		}
+
+		int inputTex = GlApi.registerExternalTexture(((WebGL2Texture)input).glId());
+		int outputTex = GlApi.registerExternalTexture(((WebGL2Texture)output).glId());
+		int fbo = GlApi.glGenFramebuffers();
+		try {
+			GlApi.glBindFramebuffer(36160, fbo);
+			GlApi.glFramebufferTexture2D(36160, 36064, 3553, outputTex, 0);
+			if (GlApi.glCheckFramebufferStatus(36160) != 36053) {
+				return false;
+			}
+			GlApi.glDrawBuffers(new int[] { 36064 });
+			GlApi.glViewport(0, 0, width, height);
+			GlApi.glDisable(3042);
+			GlApi.glDisable(2929);
+			GlApi.glUseProgram(previewLinearizeProgram);
+
+			int loc = GlApi.glGetUniformLocation(previewLinearizeProgram, "colortex0");
+			if (loc >= 0) GlApi.glUniform1i(loc, 0);
+
+			if (finalVao == 0) {
+				finalVao = GlApi.glGenVertexArrays();
+			}
+			GlApi.glBindVertexArray(finalVao);
+			GlApi.glActiveTexture(33984);
+			GlApi.glBindTexture(3553, inputTex);
+			GlApi.glDrawArrays(4, 0, 3);
+			GlApi.glBindVertexArray(0);
+			GlApi.glBindTexture(3553, 0);
+			GlApi.glUseProgram(0);
+			return true;
+		} finally {
+			GlApi.glBindFramebuffer(36160, 0);
+			GlApi.glDeleteFramebuffers(fbo);
+		}
+	}
+
+	/**
 	 * Draws a pack's final pass from one render target into another. Other
 	 * samplers default to unit 0; the final program only needs colortex0.
 	 */

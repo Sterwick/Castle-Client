@@ -147,6 +147,8 @@ public final class ShaderPackUniforms {
 		this.putMatrix("iris_ModelViewMatrix", new Matrix4f());
 		this.putMatrix("iris_ProjectionMatrix", new Matrix4f().setOrtho(0.0F, 1.0F, 0.0F, 1.0F, 0.0F, 1.0F));
 		this.putMatrix("iris_ModelViewMatrixInverse", new Matrix4f());
+		this.putMatrix("dhProjection", projection);
+		this.putMatrix("dhProjectionInverse", projectionInverse);
 		this.putMatrix("iris_TextureMatrix0", new Matrix4f());
 		this.putMatrix("iris_TextureMatrix1", new Matrix4f().scaling(1.0F / 256.0F).translate(8.0F, 8.0F, 8.0F));
 		this.putMatrix("iris_TextureMatrix2", new Matrix4f().scaling(1.0F / 256.0F).translate(8.0F, 8.0F, 8.0F));
@@ -180,6 +182,40 @@ public final class ShaderPackUniforms {
 		float[] sunColor = color(sky.skyColor, 0.5F, 0.7F, 1.0F);
 		this.put("skyColor", sunColor[0], sunColor[1], sunColor[2]);
 		this.put("fogColor", camera.fogData.color.x, camera.fogData.color.y, camera.fogData.color.z);
+		this.put("fogStart", camera.fogData.renderDistanceStart);
+		this.put("fogEnd", camera.fogData.renderDistanceEnd);
+		this.put("fogDensity", 0.0F);
+		this.put("fogShape", 0.0F);
+		this.put("fogMode", 0.0F);
+		this.put("thunderStrength", minecraft.level == null ? 0.0F : minecraft.level.getThunderLevel(partialTick));
+		float camIntX = (float)Math.floor(camera.pos.x);
+		float camIntY = (float)Math.floor(camera.pos.y);
+		float camIntZ = (float)Math.floor(camera.pos.z);
+		this.put("cameraPositionInt", camIntX, camIntY, camIntZ);
+		this.put("cameraPositionFract", (float)(camera.pos.x - camIntX), (float)(camera.pos.y - camIntY),
+			(float)(camera.pos.z - camIntZ));
+		float prevIntX = (float)Math.floor(this.previousCameraPosition.x);
+		float prevIntY = (float)Math.floor(this.previousCameraPosition.y);
+		float prevIntZ = (float)Math.floor(this.previousCameraPosition.z);
+		this.put("previousCameraPositionInt", prevIntX, prevIntY, prevIntZ);
+		this.put("previousCameraPositionFract", (float)(this.previousCameraPosition.x - prevIntX),
+			(float)(this.previousCameraPosition.y - prevIntY), (float)(this.previousCameraPosition.z - prevIntZ));
+		this.put("centerDepthSmooth", 1.0F);
+		this.put("playerMood", 0.0F);
+		this.put("colorModulator", 1.0F, 1.0F, 1.0F, 1.0F);
+		this.put("entityColor", 0.0F, 0.0F, 0.0F, 0.0F);
+		this.put("entityId", 0.0F);
+		this.put("blockEntityId", -1.0F);
+		this.put("currentRenderedItemId", -1.0F);
+		this.put("dhNearPlane", near);
+		this.put("dhFarPlane", far);
+		this.put("shadowDistance", this.pack.directives.constFloat("shadowDistance", 160.0F));
+		this.put("shadowIntervalSize", this.pack.directives.constFloat("shadowIntervalSize", 2.0F));
+		this.put("sunPathRotation", this.pack.directives.constFloat("sunPathRotation", 0.0F));
+		this.put("eyeBrightnessHalflife", this.pack.directives.constFloat("eyeBrightnessHalflife", 10.0F));
+		this.put("centerDepthHalflife", this.pack.directives.constFloat("centerDepthHalflife", 1.0F));
+		this.put("wetnessHalflife", this.pack.directives.constFloat("wetnessHalflife", 600.0F));
+		this.put("drynessHalflife", this.pack.directives.constFloat("drynessHalflife", 200.0F));
 
 		float angle = sunAngle * (float)(Math.PI * 2.0);
 		Vector3f sunWorld = new Vector3f((float)Math.cos(angle), (float)Math.sin(angle), 0.0F);
@@ -253,6 +289,7 @@ public final class ShaderPackUniforms {
 			Vec3 eye = player.getEyePosition(partialTick);
 			Vec3 relative = eye.subtract(camera.pos);
 			this.put("relativeEyePosition", (float)relative.x, (float)relative.y, (float)relative.z);
+			this.put("eyePosition", (float)eye.x, (float)eye.y, (float)eye.z);
 			BlockPos pos = BlockPos.containing(eye.x, eye.y, eye.z);
 			float blockLight = minecraft.level.getBrightness(LightLayer.BLOCK, pos) * 16.0F;
 			float skyLight = minecraft.level.getBrightness(LightLayer.SKY, pos) * 16.0F;

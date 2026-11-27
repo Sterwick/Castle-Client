@@ -239,6 +239,8 @@ public final class CastleShaderPackPipeline {
 	private final Map<String, Float> worldScaleByKind = new HashMap<>();
 	private final Map<String, String> worldAlphaTestByKind = new HashMap<>();
 	private Map<String, float[]> worldUniforms = new HashMap<>();
+	private final java.util.Set<Integer> worldUniformsApplied = new java.util.HashSet<>();
+	private boolean worldStartReported;
 	private int worldFbo;
 	private int blockIdTexture;
 	private int blockIdTextureRows;
@@ -352,6 +354,7 @@ public final class CastleShaderPackPipeline {
 				return false;
 			}
 			this.worldUniforms = uniforms == null ? new HashMap<>() : uniforms;
+			this.worldUniformsApplied.clear();
 			this.worldChainPasses = passSpecs == null ? new String[0] : passSpecs;
 			this.parseWorldSpecs(worldSpecs);
 			if (!this.worldProgramByKind.containsKey("solid")) {
@@ -366,16 +369,17 @@ public final class CastleShaderPackPipeline {
 			this.worldActive = true;
 			this.debugStatus = "world: active kinds=" + this.worldProgramByKind.keySet()
 				+ " passes=" + this.worldChainPasses.length;
-			Integer solid = this.worldProgramByKind.get("solid");
-			if (solid != null) {
-				System.out.println("[shaderpack] solid attribs pos="
-					+ GlApi.glGetAttribLocation(solid, "iris_Position")
-					+ " color=" + GlApi.glGetAttribLocation(solid, "iris_Color")
-					+ " uv0=" + GlApi.glGetAttribLocation(solid, "iris_UV0")
-					+ " uv2=" + GlApi.glGetAttribLocation(solid, "iris_UV2i")
-					+ " normal=" + GlApi.glGetAttribLocation(solid, "iris_Normal"));
-			}
-			if (this.debugWorldFrames == 0) {
+			if (!this.worldStartReported) {
+				this.worldStartReported = true;
+				Integer solid = this.worldProgramByKind.get("solid");
+				if (solid != null) {
+					System.out.println("[shaderpack] solid attribs pos="
+						+ GlApi.glGetAttribLocation(solid, "iris_Position")
+						+ " color=" + GlApi.glGetAttribLocation(solid, "iris_Color")
+						+ " uv0=" + GlApi.glGetAttribLocation(solid, "iris_UV0")
+						+ " uv2=" + GlApi.glGetAttribLocation(solid, "iris_UV2i")
+						+ " normal=" + GlApi.glGetAttribLocation(solid, "iris_Normal"));
+				}
 				System.out.println("[shaderpack] world start: kinds=" + this.worldProgramByKind.keySet()
 					+ " passes=" + this.worldChainPasses.length
 					+ " floatTargets=" + this.useFloatTargets);
@@ -576,7 +580,12 @@ public final class CastleShaderPackPipeline {
 		this.mapWorldUbo(program, vanillaProgram, "iris_Globals", "Globals");
 		this.mapWorldUbo(program, vanillaProgram, "iris_ChunkSection", "ChunkSection");
 		this.bindWorldSamplers(program, atlasTexture, lightmapTexture, buffers);
-		this.applyUniforms(program, this.worldUniforms);
+		// Uniform values are program state and survive useProgram switches, so
+		// applying the per-frame set once per program avoids hundreds of calls per
+		// section group (64 groups/frame on a normal view).
+		if (this.worldUniformsApplied.add(program)) {
+			this.applyUniforms(program, this.worldUniforms);
+		}
 		String alpha = this.worldAlphaTestByKind.get(kind);
 		float alphaRef = water || "cutout".equals(kind) ? 0.1F : 0.0F;
 		if (alpha != null && !alpha.isEmpty()) {
@@ -710,6 +719,12 @@ public final class CastleShaderPackPipeline {
 
 	private int resolveWorldTexture(final int program, final String sampler, final int samplerType,
 			final int[] writtenBuffers, final int atlasTexture, final int lightmapTexture) {
+		if (sampler.startsWith("colortex") || sampler.startsWith("depthtex")
+				|| sampler.startsWith("gaux")) {
+			// These alias the pack FBO/depth while terrain is being drawn. Binding
+			// them creates a framebuffer feedback loop; white is a safe stand-in.
+			return 0;
+		}
 		switch (sampler) {
 			case "gtexture":
 			case "texture":
@@ -1501,7 +1516,10 @@ public final class CastleShaderPackPipeline {
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, first.framebuffer);
 		int[] attachments = new int[buffers.length];
 		for (int i = 0; i < buffers.length; i++) {
-			attachments[i] = buffers[i] < 0 ? 0 : GL_COLOR_ATTACHMENT0 + buffers[i];
+			// glDrawBuffers wants the attachment slot (output location i), not the
+			// colortex index. Using the index broke multi-output passes and left
+			// colortex0 full of NaNs.
+			attachments[i] = buffers[i] < 0 ? 0 : GL_COLOR_ATTACHMENT0 + i;
 			if (buffers[i] >= 0) {
 				Target target = this.targets[buffers[i]];
 				if (target != null) {
@@ -1644,8 +1662,10 @@ public final class CastleShaderPackPipeline {
 				if (index >= 0 && index < MAX_TARGETS) {
 					Target target = this.targets[index];
 					if (target != null) {
-						if (writtenBuffers != null && contains(writtenBuffers, index) && target.scratch != null) {
-							return target.scratch.texture;
+						if (writtenBuffers != null && contains(writtenBuffers, index)) {
+							// Reading a target this pass writes needs the scratch copy.
+							// Without one, bind white instead of creating a feedback loop.
+							return target.scratch != null ? target.scratch.texture : 0;
 						}
 						return target.texture;
 					}
@@ -2077,7 +2097,6 @@ public final class CastleShaderPackPipeline {
 			this.worldFbo = 0;
 		}
 		this.worldActive = false;
-		this.debugWorldFrames = 0;
 		this.worldDrawCalls = 0;
 		this.initialized = false;
 		this.width = 0;

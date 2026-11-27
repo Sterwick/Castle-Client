@@ -47,6 +47,7 @@ public final class CastleShaderPackPipeline {
 	private static final int GL_TEXTURE_WRAP_R = 32882;
 	private static final int GL_NEAREST = 9728;
 	private static final int GL_LINEAR = 9729;
+	private static final int GL_LINEAR_MIPMAP_LINEAR = 9987;
 	private static final int GL_CLAMP_TO_EDGE = 33071;
 	private static final int GL_REPEAT = 10497;
 	private static final int GL_TEXTURE_COMPARE_MODE = 34892;
@@ -230,6 +231,7 @@ public final class CastleShaderPackPipeline {
 	private boolean worldActive;
 	private boolean worldCaptured;
 	private boolean worldFailed;
+	private int worldBeginFailures;
 	private String[] targetBuildLines;
 	private int targetBuildIndex;
 	private boolean targetBuildActive;
@@ -399,6 +401,13 @@ public final class CastleShaderPackPipeline {
 		} catch (Throwable throwable) {
 			System.err.println("[shaderpack] world begin failed: " + throwable);
 			this.worldActive = false;
+			// Do not retry a failing target/helper build every frame; that turns a
+			// transient OOM into a permanent stall loop.
+			if (++this.worldBeginFailures >= 3) {
+				this.failed = true;
+				this.debugStatus = "world: disabled after repeated begin failures";
+				System.out.println("[shaderpack] " + this.debugStatus);
+			}
 			return false;
 		}
 	}
@@ -1175,7 +1184,8 @@ public final class CastleShaderPackPipeline {
 		int framebuffer = GlApi.glGenFramebuffers();
 		GlApi.glBindTexture(GL_TEXTURE_2D, texture);
 		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, internal, w, h, 0, format, type, (ByteBuffer)null);
-		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+			mipmap ? GL_LINEAR_MIPMAP_LINEAR : (nearest ? GL_NEAREST : GL_LINEAR));
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, nearest ? GL_NEAREST : GL_LINEAR);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -2182,6 +2192,7 @@ public final class CastleShaderPackPipeline {
 		}
 		this.worldActive = false;
 		this.worldFailed = false;
+		this.worldBeginFailures = 0;
 		this.worldDrawCalls = 0;
 		this.targetBuildLines = null;
 		this.targetBuildIndex = 0;

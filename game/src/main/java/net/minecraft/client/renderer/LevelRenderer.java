@@ -277,7 +277,8 @@ public class LevelRenderer implements AutoCloseable {
       }
 
       CloudStatus cloudStatus = this.optionsRenderState.cloudStatus;
-      if (cloudStatus != CloudStatus.OFF && ARGB.alpha(this.levelRenderState.cloudColor) > 0) {
+      boolean packWorld = net.minecraft.client.castle.shaderpack.ShaderPackPipeline.INSTANCE.worldThisFrame();
+      if (!packWorld && cloudStatus != CloudStatus.OFF && ARGB.alpha(this.levelRenderState.cloudColor) > 0) {
          this.addCloudsPass(
             frame,
             cloudStatus,

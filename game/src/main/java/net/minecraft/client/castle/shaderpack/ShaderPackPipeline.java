@@ -34,6 +34,7 @@ public final class ShaderPackPipeline {
    private int blockIdRows;
    private RenderTarget mainTarget;
    private String lastWorldLine = "";
+   private boolean worldThisFrame;
 
    private ShaderPackPipeline() {
    }
@@ -44,6 +45,7 @@ public final class ShaderPackPipeline {
     * redirected into the pack's G-buffer for this frame.
     */
    public boolean beginWorld(final RenderTarget main) {
+      this.worldThisFrame = false;
       boolean enabled = CastleClientBridge.getCastleBoolean("shaderPackPipeline");
       if (!enabled) {
          this.reportWorld("world: pipeline off");
@@ -106,9 +108,14 @@ public final class ShaderPackPipeline {
          main.width, main.height, this.targetSpec, this.passSpecs, this.worldSpecs, values, this.textures,
          blockIds, blockRows
       );
+      this.worldThisFrame = this.worldStarted;
       this.reportWorld(this.worldStarted ? CastleShaderRuntime.packWorldStatus()
          : "world: targets/helpers unavailable");
       return this.worldStarted;
+   }
+
+   public boolean worldThisFrame() {
+      return this.worldThisFrame;
    }
 
    /** Called after opaque terrain, before translucent terrain, while a pack is shading the world. */

@@ -226,6 +226,7 @@ public final class CastleShaderPackPipeline {
 	private boolean worldDeferredDone;
 	private int debugWorldFrames;
 	private long worldDrawCalls;
+	private String debugStatus = "";
 	private String[] worldChainPasses = new String[0];
 	private final Map<String, Integer> worldProgramByKind = new HashMap<>();
 	private final Map<String, int[]> worldBuffersByKind = new HashMap<>();
@@ -352,6 +353,17 @@ public final class CastleShaderPackPipeline {
 			this.worldCaptured = false;
 			this.worldDeferredDone = false;
 			this.worldActive = true;
+			this.debugStatus = "world: active kinds=" + this.worldProgramByKind.keySet()
+				+ " passes=" + this.worldChainPasses.length;
+			Integer solid = this.worldProgramByKind.get("solid");
+			if (solid != null) {
+				System.out.println("[shaderpack] solid attribs pos="
+					+ GlApi.glGetAttribLocation(solid, "iris_Position")
+					+ " color=" + GlApi.glGetAttribLocation(solid, "iris_Color")
+					+ " uv0=" + GlApi.glGetAttribLocation(solid, "iris_UV0")
+					+ " uv2=" + GlApi.glGetAttribLocation(solid, "iris_UV2i")
+					+ " normal=" + GlApi.glGetAttribLocation(solid, "iris_Normal"));
+			}
 			if (this.debugWorldFrames == 0) {
 				System.out.println("[shaderpack] world start: kinds=" + this.worldProgramByKind.keySet()
 					+ " passes=" + this.worldChainPasses.length
@@ -940,18 +952,25 @@ public final class CastleShaderPackPipeline {
 
 	private void printWorldSample() {
 		if (!this.useFloatTargets) {
+			this.debugStatus = "world: draws=" + this.worldDrawCalls + " (RGBA8 targets)";
 			return;
 		}
 		try {
 			int x = this.width / 2;
 			int y = Math.max(1, this.height / 3);
-			System.out.println("[shaderpack] world sample draws=" + this.worldDrawCalls
+			this.debugStatus = "world: draws=" + this.worldDrawCalls
 				+ " c0=" + readTarget(this.targets[0], x, y)
 				+ " c1=" + readTarget(this.targets[1], x, y)
-				+ " result=" + readTarget(this.worldResult, x, y));
+				+ " result=" + readTarget(this.worldResult, x, y);
+			System.out.println("[shaderpack] " + this.debugStatus);
 		} catch (Throwable throwable) {
-			System.out.println("[shaderpack] world sample failed: " + throwable);
+			this.debugStatus = "world: sample failed " + throwable;
+			System.out.println("[shaderpack] " + this.debugStatus);
 		}
+	}
+
+	public String debugStatus() {
+		return this.debugStatus;
 	}
 
 	private String readTarget(final Target target, final int x, final int y) {

@@ -335,6 +335,10 @@ public final class CastleShaderRuntime {
 		return available() && PACK_PIPELINE.worldActive();
 	}
 
+	public static String packWorldStatus() {
+		return PACK_PIPELINE.debugStatus();
+	}
+
 	/** Runs the pack's prepare/deferred passes over opaque terrain before translucents. */
 	public static boolean beforePackTranslucent(Object mainColor, int width, int height) {
 		return available() && PACK_PIPELINE.beforeTranslucent(mainColor, width, height);

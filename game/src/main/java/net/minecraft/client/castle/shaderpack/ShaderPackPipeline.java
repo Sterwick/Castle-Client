@@ -33,6 +33,7 @@ public final class ShaderPackPipeline {
    private byte[] blockIdBytes;
    private int blockIdRows;
    private RenderTarget mainTarget;
+   private String lastWorldLine = "";
 
    private ShaderPackPipeline() {
    }
@@ -45,6 +46,7 @@ public final class ShaderPackPipeline {
    public boolean beginWorld(final RenderTarget main) {
       boolean enabled = CastleClientBridge.getCastleBoolean("shaderPackPipeline");
       if (!enabled) {
+         this.reportWorld("world: pipeline off");
          this.disableWorld();
          this.lastEnabled = false;
          return false;
@@ -52,16 +54,19 @@ public final class ShaderPackPipeline {
       this.lastEnabled = true;
       this.mainTarget = main;
       if (main.getColorTexture() == null || !CastleShaderRuntime.available()) {
+         this.reportWorld("world: renderer unavailable");
          this.disableWorld();
          return false;
       }
 
       PackPrograms active = ShaderPackManager.activePack();
       if (active == null || active.programs.isEmpty()) {
+         this.reportWorld("world: no pack loaded");
          this.disableWorld();
          return false;
       }
       if (!this.prepare(active)) {
+         this.reportWorld("world: post programs not linked");
          this.disableWorld();
          return false;
       }
@@ -81,6 +86,8 @@ public final class ShaderPackPipeline {
          }
       }
       if (!terrainLinked || !hasFinal) {
+         this.reportWorld(!terrainLinked ? "world: no terrain program"
+            : "world: no final pass");
          this.disableWorld();
          return false;
       }
@@ -101,6 +108,8 @@ public final class ShaderPackPipeline {
          main.width, main.height, this.targetSpec, this.passSpecs, this.worldSpecs, values, this.textures,
          blockIds, blockRows
       );
+      this.reportWorld(this.worldStarted ? CastleShaderRuntime.packWorldStatus()
+         : "world: targets/helpers unavailable");
       return this.worldStarted;
    }
 
@@ -139,8 +148,10 @@ public final class ShaderPackPipeline {
          this.worldStarted = false;
          if (CastleShaderRuntime.renderPackWorld(
                main.getColorTexture(), main.getDepthTexture(), main.width, main.height)) {
+            this.reportWorld(CastleShaderRuntime.packWorldStatus());
             return true;
          }
+         this.reportWorld("world: render failed, using beta");
       }
 
       PackPrograms active = ShaderPackManager.activePack();
@@ -217,6 +228,15 @@ public final class ShaderPackPipeline {
       if (changed) {
          this.rebuildSections();
       }
+   }
+
+   private void reportWorld(final String line) {
+      String value = line == null ? "" : line;
+      if (value.equals(this.lastWorldLine)) {
+         return;
+      }
+      this.lastWorldLine = value;
+      CastleClientBridge.setShaderPackStatus(ShaderPackManager.status() + "\n" + value);
    }
 
    private void disableWorld() {

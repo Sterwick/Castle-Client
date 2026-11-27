@@ -131,6 +131,7 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 
 	/** Phase 3.3b title probe: running draw-call counter (drawFromBuffers). */
 	private long drawCallsTotal;
+	private int packInterceptLogs;
 
 	public long getDrawCallsTotal() {
 		return this.drawCallsTotal;
@@ -691,7 +692,17 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 		int atlas = this.packTextureHandle(renderPass, "Sampler0");
 		int lightmap = this.packTextureHandle(renderPass, "Sampler2");
 		if (!pack.beginWorldDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
+			if (this.packInterceptLogs < 8) {
+				this.packInterceptLogs++;
+				System.out.println("[shaderpack] no pack program for " + kind + " ("
+						+ renderPass.pipeline.info().getLocation() + ")");
+			}
 			return false;
+		}
+		if (this.packInterceptLogs < 8) {
+			this.packInterceptLogs++;
+			System.out.println("[shaderpack] intercept " + kind + " "
+					+ renderPass.pipeline.info().getLocation() + " draws=" + draws.size());
 		}
 		WebGL2RenderPass.TextureViewAndSampler atlasView = renderPass.samplers.get("Sampler0");
 		if (atlasView != null && pack.worldAtlasUnit() >= 0) {

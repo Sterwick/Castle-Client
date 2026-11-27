@@ -128,6 +128,14 @@ public final class ShaderPackManager {
          }
       }
       awaitingGpu = null;
+      // The translated sources are only needed for the GPU link. Drop them (and
+      // the pack's text cache) so the wasm heap has room for the pack targets.
+      for (PackPrograms.Program program : all) {
+         if (program.gpuProgram != 0) {
+            program.vertex = null;
+            program.fragment = null;
+         }
+      }
       status = text.toString();
       CastleClientBridge.setShaderPackStatus(status);
    }
@@ -225,6 +233,7 @@ public final class ShaderPackManager {
          programs.loadStep();
       }
       System.out.println("[shaderpack] compile pass done");
+      pack.releaseTextCache();
       awaitingGpu = programs;
       activePack = programs;
 

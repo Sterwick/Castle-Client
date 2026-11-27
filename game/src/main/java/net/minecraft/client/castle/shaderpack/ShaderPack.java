@@ -28,6 +28,11 @@ public final class ShaderPack {
 	private final Map<String, String> lowerPaths;
 	private final Map<String, String> textCache = new HashMap<>();
 
+	/** Drop decoded text caches after the pack has been fully translated. */
+	public void releaseTextCache() {
+		this.textCache.clear();
+	}
+
 	private ShaderPack(final String name, final Map<String, byte[]> files) {
 		this.name = name;
 		this.files = files;

@@ -162,6 +162,15 @@ public final class ShaderPackPipeline {
          return false;
       }
 
+      // A pack with a terrain program owns the world through the G-buffer path.
+      // While its programs/targets are still being prepared, keep vanilla rather
+      // than running the post-only beta (which allocated a second full target set
+      // and OOM'd on the web build).
+      if (active.terrain != null) {
+         this.reportWorld("world: waiting for G-buffer targets");
+         return false;
+      }
+
       Minecraft minecraft = Minecraft.getInstance();
       float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
       Map<String, float[]> values = this.uniforms.build(minecraft, minecraft.gameRenderer,

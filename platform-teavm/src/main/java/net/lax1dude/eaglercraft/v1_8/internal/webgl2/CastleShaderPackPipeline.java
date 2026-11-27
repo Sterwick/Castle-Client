@@ -228,6 +228,11 @@ public final class CastleShaderPackPipeline {
 	// ---- pack world (G-buffer terrain) state ----
 	private boolean worldActive;
 	private boolean worldCaptured;
+	private boolean worldFailed;
+	private String[] targetBuildLines;
+	private int targetBuildIndex;
+	private boolean targetBuildActive;
+	private boolean targetBuildFailed;
 	private boolean worldDeferredDone;
 	private int debugWorldFrames;
 	private long worldDrawCalls;
@@ -270,8 +275,10 @@ public final class CastleShaderPackPipeline {
 
 		try {
 			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
-				System.out.println("[shaderpack] ensureTargets failed (" + this.width + "x"
-					+ this.height + ", float=" + this.useFloatTargets + ")");
+				if (!this.targetBuildActive) {
+					System.out.println("[shaderpack] ensureTargets failed (" + this.width + "x"
+						+ this.height + ", float=" + this.useFloatTargets + ")");
+				}
 				return false;
 			}
 			this.uploadImages(textures);
@@ -336,13 +343,15 @@ public final class CastleShaderPackPipeline {
 	public boolean beginWorld(final int frameWidth, final int frameHeight, final String targetSpec,
 			final String[] passSpecs, final String[] worldSpecs, final Map<String, float[]> uniforms,
 			final Map<String, byte[]> textures, final byte[] blockIdTable, final int blockIdRows) {
-		if (this.failed || frameWidth <= 0 || frameHeight <= 0) {
+		if (this.failed || this.worldFailed || frameWidth <= 0 || frameHeight <= 0) {
 			return false;
 		}
 		try {
 			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
-				System.out.println("[shaderpack] ensureTargets failed (" + this.width + "x"
-					+ this.height + ", float=" + this.useFloatTargets + ")");
+				if (!this.targetBuildActive) {
+					System.out.println("[shaderpack] ensureTargets failed (" + this.width + "x"
+						+ this.height + ", float=" + this.useFloatTargets + ")");
+				}
 				return false;
 			}
 			this.uploadImages(textures);
@@ -884,7 +893,8 @@ public final class CastleShaderPackPipeline {
 	/** Runs the pack's deferred/composite/final chain over the G-buffer, then composites. */
 	public boolean renderWorld(final Object mainColorObject, final Object mainDepthObject,
 			final int frameWidth, final int frameHeight) {
-		if (!this.worldActive || this.failed || !(mainColorObject instanceof WebGL2Texture)) {
+		if (!this.worldActive || this.failed || this.worldFailed
+				|| !(mainColorObject instanceof WebGL2Texture)) {
 			return false;
 		}
 		try {
@@ -983,6 +993,12 @@ public final class CastleShaderPackPipeline {
 		try {
 			int x = this.width / 2;
 			int y = Math.max(1, this.height / 3);
+			if (this.targetHasNaN(this.targets[0], x, y)) {
+				this.worldFailed = true;
+				this.debugStatus = "world: scene is NaN, disabling pack world";
+				System.out.println("[shaderpack] " + this.debugStatus);
+				return;
+			}
 			this.debugStatus = "world: draws=" + this.worldDrawCalls
 				+ " c0=" + readTarget(this.targets[0], x, y)
 				+ " c1=" + readTarget(this.targets[1], x, y);
@@ -995,6 +1011,18 @@ public final class CastleShaderPackPipeline {
 
 	public String debugStatus() {
 		return this.debugStatus;
+	}
+
+	private boolean targetHasNaN(final Target target, final int x, final int y) {
+		if (target == null) {
+			return false;
+		}
+		float[] pixel = new float[4];
+		GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, target.framebuffer);
+		GlApi.glReadBuffer(GL_COLOR_ATTACHMENT0);
+		GlApi.glReadPixels(x, y, 1, 1, GL_RGBA, GL_FLOAT, pixel);
+		GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+		return Float.isNaN(pixel[0]) || Float.isNaN(pixel[1]) || Float.isNaN(pixel[2]);
 	}
 
 	private String readTarget(final Target target, final int x, final int y) {
@@ -1017,82 +1045,118 @@ public final class CastleShaderPackPipeline {
 		if (this.initialized && this.width == frameWidth && this.height == frameHeight) {
 			return true;
 		}
-		this.release();
-		this.width = frameWidth;
-		this.height = frameHeight;
-
-		String[] lines = spec == null ? new String[0] : spec.split(";");
-		// First try float colour buffers, then fall back to RGBA8 when the
-		// adapter cannot render to RGBA16F.
-		this.useFloatTargets = true;
-		if (!this.createAllTargets(lines)) {
-			System.out.println("[shaderpack] declared target formats failed; retrying RGBA8");
-			this.releaseTargets();
-			this.useFloatTargets = false;
-			if (!this.createAllTargets(lines)) {
-				System.out.println("[shaderpack] RGBA8 target retry failed");
-				return false;
-			}
+		if (this.targetBuildFailed) {
+			return false;
 		}
-		this.initialized = true;
-		return true;
+		if (!this.targetBuildActive || this.width != frameWidth || this.height != frameHeight) {
+			// Incremental build (reference ShaderPackRuntime.buildSteps): allocating
+			// 16 targets in one frame is the peak that OOM'd the wasm heap.
+			this.release();
+			this.width = frameWidth;
+			this.height = frameHeight;
+			this.targetBuildLines = spec == null ? new String[0] : spec.split(";");
+			this.targetBuildIndex = 0;
+			this.useFloatTargets = true;
+			this.targetBuildActive = true;
+		}
+		this.buildTargetsStep();
+		return this.initialized;
 	}
 
-	private boolean createAllTargets(final String[] lines) {
-		for (String line : lines) {
-			if (line.isEmpty()) {
-				continue;
+	public boolean buildingTargets() {
+		return this.targetBuildActive;
+	}
+
+	private void buildTargetsStep() {
+		if (!this.targetBuildActive) {
+			return;
+		}
+		int made = 0;
+		while (this.targetBuildIndex < this.targetBuildLines.length && made < 4) {
+			String line = this.targetBuildLines[this.targetBuildIndex++];
+			if (!line.isEmpty() && !this.createTargetFromLine(line)) {
+				if (this.useFloatTargets) {
+					System.out.println("[shaderpack] target format failed; retrying RGBA8");
+					this.releaseTargets();
+					this.useFloatTargets = false;
+					this.targetBuildIndex = 0;
+					made = 0;
+					continue;
+				}
+				System.out.println("[shaderpack] RGBA8 target build failed");
+				this.targetBuildActive = false;
+				this.targetBuildFailed = true;
+				return;
 			}
-			String[] f = line.split(",");
-			if (f.length < 7) {
-				continue;
-			}
-			int index;
-			float sizeW;
-			float sizeH;
-			boolean relative;
-			boolean clear;
-			boolean mipmap;
-			boolean nearest;
-			String format = f.length >= 8 ? f[7].trim() : "RGBA16F";
-			try {
-				index = Integer.parseInt(f[0].trim());
-				sizeW = Float.parseFloat(f[1].trim());
-				sizeH = Float.parseFloat(f[2].trim());
-				relative = f[3].trim().equals("1");
-				clear = f[4].trim().equals("1");
-				mipmap = f[5].trim().equals("1");
-				nearest = f[6].trim().equals("1");
-			} catch (NumberFormatException exception) {
-				continue;
-			}
-			if (index < 0 || index >= MAX_TARGETS) {
-				continue;
-			}
-			int w = relative ? Math.max(1, Math.round(this.width * sizeW)) : Math.max(1, (int)sizeW);
-			int h = relative ? Math.max(1, Math.round(this.height * sizeH)) : Math.max(1, (int)sizeH);
-			Target target = this.createColorTarget(index, w, h, mipmap, nearest, format);
-			if (target == null) {
-				System.out.println("[shaderpack] color target " + index + " " + w + "x" + h
-					+ " format=" + format + " failed (float=" + this.useFloatTargets + ")");
-				return false;
-			}
-			target.clear = clear;
-			this.targets[index] = target;
+			made++;
+		}
+		if (this.targetBuildIndex < this.targetBuildLines.length) {
+			return; // continue next frame
 		}
 		if (this.targets[0] == null) {
 			this.targets[0] = this.createColorTarget(0, this.width, this.height, false, false, "RGBA16F");
 			if (this.targets[0] == null) {
-				return false;
+				this.targetBuildActive = false;
+				this.targetBuildFailed = true;
+				return;
 			}
 		}
-		// Same format as colortex0 so linearizeFrame's blit is format-compatible.
-		this.sceneBackup = this.createColorTarget(-1, this.targets[0].width, this.targets[0].height, false, false,
-			this.targets[0].format);
 		if (this.sceneBackup == null) {
+			this.sceneBackup = this.createColorTarget(-1, this.targets[0].width, this.targets[0].height,
+				false, false, this.targets[0].format);
+			if (this.sceneBackup == null) {
+				this.targetBuildActive = false;
+				this.targetBuildFailed = true;
+				return;
+			}
+		}
+		if (this.depthTexture == 0 && !this.createDepthTarget()) {
+			this.targetBuildActive = false;
+			this.targetBuildFailed = true;
+			return;
+		}
+		this.initialized = true;
+		this.targetBuildActive = false;
+	}
+
+	private boolean createTargetFromLine(final String line) {
+		String[] f = line.split(",");
+		if (f.length < 7) {
+			return true;
+		}
+		int index;
+		float sizeW;
+		float sizeH;
+		boolean relative;
+		boolean clear;
+		boolean mipmap;
+		boolean nearest;
+		String format = f.length >= 8 ? f[7].trim() : "RGBA16F";
+		try {
+			index = Integer.parseInt(f[0].trim());
+			sizeW = Float.parseFloat(f[1].trim());
+			sizeH = Float.parseFloat(f[2].trim());
+			relative = f[3].trim().equals("1");
+			clear = f[4].trim().equals("1");
+			mipmap = f[5].trim().equals("1");
+			nearest = f[6].trim().equals("1");
+		} catch (NumberFormatException exception) {
+			return true;
+		}
+		if (index < 0 || index >= MAX_TARGETS) {
+			return true;
+		}
+		int w = relative ? Math.max(1, Math.round(this.width * sizeW)) : Math.max(1, (int)sizeW);
+		int h = relative ? Math.max(1, Math.round(this.height * sizeH)) : Math.max(1, (int)sizeH);
+		Target target = this.createColorTarget(index, w, h, mipmap, nearest, format);
+		if (target == null) {
+			System.out.println("[shaderpack] color target " + index + " " + w + "x" + h
+				+ " format=" + format + " failed (float=" + this.useFloatTargets + ")");
 			return false;
 		}
-		return this.createDepthTarget();
+		target.clear = clear;
+		this.targets[index] = target;
+		return true;
 	}
 
 	private Target createColorTarget(final int index, final int w, final int h, final boolean mipmap,
@@ -2097,7 +2161,12 @@ public final class CastleShaderPackPipeline {
 			this.worldFbo = 0;
 		}
 		this.worldActive = false;
+		this.worldFailed = false;
 		this.worldDrawCalls = 0;
+		this.targetBuildLines = null;
+		this.targetBuildIndex = 0;
+		this.targetBuildActive = false;
+		this.targetBuildFailed = false;
 		this.initialized = false;
 		this.width = 0;
 		this.height = 0;

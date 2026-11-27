@@ -32,6 +32,28 @@ public final class CastleShaderRuntime {
 		return false;
 	}
 
+	public static boolean beginPackWorld(int width, int height, String targetSpec, String[] passSpecs,
+			String[] worldSpecs, java.util.Map<String, float[]> uniforms, java.util.Map<String, byte[]> textures,
+			byte[] blockIdTable, int blockIdRows) {
+		return false;
+	}
+
+	public static boolean renderPackWorld(Object mainColor, Object mainDepth, int width, int height) {
+		return false;
+	}
+
+	public static boolean captureWorldFrame(Object mainColor, Object mainDepth, int width, int height) {
+		return false;
+	}
+
+	public static boolean packWorldActive() {
+		return false;
+	}
+
+	public static boolean beforePackTranslucent() {
+		return false;
+	}
+
 	public static void resetPackPipeline() {
 	}
 

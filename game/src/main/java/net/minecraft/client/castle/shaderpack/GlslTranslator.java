@@ -218,9 +218,10 @@ public final class GlslTranslator {
 	}
 
 	private static final String GBUFFERS_VERTEX_DECLS =
-		"layout(std140) uniform iris_Globals { ivec3 iris_CameraBlockPos; float iris_GlintAlpha;"
-		+ " vec3 iris_CameraOffset; float iris_GameTime; vec2 iris_ScreenSize; int iris_MenuBlurRadius; int iris_UseRgss; };\n"
-		+ "layout(std140) uniform iris_ChunkSection { ivec3 iris_ChunkPosition; float iris_ChunkVisibility; };\n"
+		"layout(std140) uniform iris_Globals { ivec3 iris_CameraBlockPos; vec3 iris_CameraOffset;"
+		+ " vec2 iris_ScreenSize; float iris_GlintAlpha; float iris_GameTime; int iris_MenuBlurRadius; int iris_UseRgss; };\n"
+		+ "layout(std140) uniform iris_ChunkSection { mat4 iris_ModelViewMat; float iris_ChunkVisibility;"
+		+ " ivec2 iris_TextureSize; ivec3 iris_ChunkPosition; };\n"
 		+ "in vec3 iris_Position;\n"
 		+ "vec3 iris_chunkOffset() { return vec3(iris_ChunkPosition - iris_CameraBlockPos) + iris_CameraOffset; }\n";
 

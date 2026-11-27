@@ -481,6 +481,7 @@ public class GameRenderer implements AutoCloseable, TrackedWaypoint.Projector {
       if (shouldRenderLevel) {
          this.lightmap.render(this.gameRenderState.lightmapRenderState);
          profiler.push("world");
+         net.minecraft.client.castle.shaderpack.ShaderPackPipeline.INSTANCE.beginWorld(this.mainRenderTarget);
          this.renderLevel(deltaTracker);
          this.tryTakeScreenshotIfNeeded();
          this.minecraft.levelRenderer.doEntityOutline();

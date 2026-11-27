@@ -60,6 +60,18 @@ public final class CastleShaderRuntime {
 			program = GlApi.glCreateProgram();
 			GlApi.glAttachShader(program, vs);
 			GlApi.glAttachShader(program, fs);
+			// Pack world programs draw from vanilla's BLOCK vertex buffers, whose
+			// attribute slots are Position, Color, UV0, UV2 (0..3). Pin the translated
+			// inputs to those slots so one VAO works for both the vanilla and pack
+			// programs. Entities use Position, Color, UV0, UV1, UV2, Normal (0..5).
+			GlApi.glBindAttribLocation(program, 0, "iris_Position");
+			GlApi.glBindAttribLocation(program, 1, "iris_Color");
+			GlApi.glBindAttribLocation(program, 2, "iris_UV0");
+			GlApi.glBindAttribLocation(program, 3, "iris_UV2i");
+			GlApi.glBindAttribLocation(program, 4, "iris_Normal");
+			GlApi.glBindAttribLocation(program, 5, "mc_midTexCoord");
+			GlApi.glBindAttribLocation(program, 6, "mc_Entity");
+			GlApi.glBindAttribLocation(program, 7, "at_tangent");
 			GlApi.glLinkProgram(program);
 			if (GlApi.glGetProgrami(program, LINK_STATUS) == 0) {
 				LAST_ERROR = "link failed (varying budget " + varyingBudget + "): "
@@ -276,6 +288,11 @@ public final class CastleShaderRuntime {
 
 	private static final CastleShaderPackPipeline PACK_PIPELINE = new CastleShaderPackPipeline();
 
+	/** The shared pack pipeline, for the WebGL2 encoder's world-draw interception. */
+	public static CastleShaderPackPipeline pipeline() {
+		return PACK_PIPELINE;
+	}
+
 	/** Runs the pack's post-processing chain over the vanilla scene (beta). */
 	public static boolean renderPack(Object mainColor, Object mainDepth, int width, int height,
 			String targetSpec, String[] passSpecs, Map<String, float[]> uniforms,
@@ -285,6 +302,42 @@ public final class CastleShaderRuntime {
 		}
 		return PACK_PIPELINE.render(mainColor, mainDepth, width, height, targetSpec, passSpecs, uniforms,
 			textures);
+	}
+
+	/** Prepares the pack G-buffer targets before the level draws this frame. */
+	public static boolean beginPackWorld(int width, int height, String targetSpec, String[] passSpecs,
+			String[] worldSpecs, Map<String, float[]> uniforms, Map<String, byte[]> textures,
+			byte[] blockIdTable, int blockIdRows) {
+		if (!available()) {
+			return false;
+		}
+		return PACK_PIPELINE.beginWorld(width, height, targetSpec, passSpecs, worldSpecs, uniforms, textures,
+			blockIdTable, blockIdRows);
+	}
+
+	/** Runs the pack chain over the frame's G-buffer and composites the result. */
+	public static boolean renderPackWorld(Object mainColor, Object mainDepth, int width, int height) {
+		if (!available()) {
+			return false;
+		}
+		return PACK_PIPELINE.renderWorld(mainColor, mainDepth, width, height);
+	}
+
+	/** Saves the level colour/depth before the held item clears depth. */
+	public static boolean captureWorldFrame(Object mainColor, Object mainDepth, int width, int height) {
+		if (!available()) {
+			return false;
+		}
+		return PACK_PIPELINE.captureWorldFrame(mainColor, mainDepth, width, height);
+	}
+
+	public static boolean packWorldActive() {
+		return available() && PACK_PIPELINE.worldActive();
+	}
+
+	/** Runs the pack's prepare/deferred passes over opaque terrain before translucents. */
+	public static boolean beforePackTranslucent() {
+		return available() && PACK_PIPELINE.beforeTranslucent();
 	}
 
 	/** Drops the beta pipeline's GL objects; call when a pack is unloaded or replaced. */

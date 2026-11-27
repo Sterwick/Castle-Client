@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -83,7 +84,8 @@ public final class ShaderPackManager {
          return;
       }
 
-      for (PackPrograms.Program program : programs.programs) {
+      List<PackPrograms.Program> all = allGpuPrograms(programs);
+      for (PackPrograms.Program program : all) {
          if (!program.gpuTried) {
             program.gpuTried = true;
             program.gpuProgram = program.name.equals("final")
@@ -102,7 +104,7 @@ public final class ShaderPackManager {
 
       int tried = 0;
       int linked = 0;
-      for (PackPrograms.Program program : programs.programs) {
+      for (PackPrograms.Program program : all) {
          if (program.gpuTried) {
             tried++;
             if (program.gpuProgram != 0) {
@@ -111,15 +113,15 @@ public final class ShaderPackManager {
          }
       }
 
-      if (tried < programs.programs.size()) {
-         status = awaitingBaseStatus + "\nGPU links: " + linked + "/" + programs.programs.size() + "...";
+      if (tried < all.size()) {
+         status = awaitingBaseStatus + "\nGPU links: " + linked + "/" + all.size() + "...";
          CastleClientBridge.setShaderPackStatus(status);
          return;
       }
 
       StringBuilder text = new StringBuilder(awaitingBaseStatus);
-      text.append('\n').append("GPU links: ").append(linked).append('/').append(programs.programs.size());
-      for (PackPrograms.Program program : programs.programs) {
+      text.append('\n').append("GPU links: ").append(linked).append('/').append(all.size());
+      for (PackPrograms.Program program : all) {
          if (program.gpuProgram == 0) {
             text.append('\n').append(program.name).append(": ")
                .append(program.gpuError.isEmpty() ? "link failed" : program.gpuError);
@@ -128,6 +130,35 @@ public final class ShaderPackManager {
       awaitingGpu = null;
       status = text.toString();
       CastleClientBridge.setShaderPackStatus(status);
+   }
+
+   private static List<PackPrograms.Program> allGpuPrograms(final PackPrograms programs) {
+      List<PackPrograms.Program> out = new java.util.ArrayList<>();
+      java.util.Set<PackPrograms.Program> seen =
+         java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+      for (PackPrograms.Program program : programs.programs) {
+         if (program != null && seen.add(program)) {
+            out.add(program);
+         }
+      }
+      for (PackPrograms.Program program : programs.worldPrograms.values()) {
+         if (program != null && seen.add(program)) {
+            out.add(program);
+         }
+      }
+      if (programs.terrain != null && seen.add(programs.terrain)) {
+         out.add(programs.terrain);
+      }
+      if (programs.water != null && seen.add(programs.water)) {
+         out.add(programs.water);
+      }
+      if (programs.shadow != null && seen.add(programs.shadow)) {
+         out.add(programs.shadow);
+      }
+      if (programs.entities != null && seen.add(programs.entities)) {
+         out.add(programs.entities);
+      }
+      return out;
    }
 
    public static int finalProgram() {

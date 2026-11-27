@@ -860,8 +860,9 @@ public final class PackPrograms {
 		String vertCode = vert.code.toString();
 		this.noteUnsupported(fragCode + vertCode);
 
-		// Shadow programs use standard depth (packs compare against it); world programs use 26.3 reversed depth
-		boolean flipZ = !name.startsWith("shadow");
+		// The G-buffer and post chain both use the pack's standard near=0 projection
+		// and normal-Z depth, so no per-vertex Z flip is needed.
+		boolean flipZ = false;
 		GlslTranslator.Output v = GlslTranslator.translate(vertCode, true, vert.version, gbuffers, flipZ, entity);
 		GlslTranslator.Output f = GlslTranslator.translate(fragCode, false, frag.version, gbuffers, flipZ, entity);
 		p.notes.addAll(v.notes);

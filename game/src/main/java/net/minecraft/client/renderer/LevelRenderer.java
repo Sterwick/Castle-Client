@@ -308,6 +308,11 @@ public class LevelRenderer implements AutoCloseable {
             profiler.pop();
          }
       });
+      // Shader packs: keep this frame's world colour/depth (terrain, entities,
+      // particles) before the held item clears depth, so the pack composite can
+      // put entities back over its own terrain.
+      net.minecraft.client.castle.shaderpack.ShaderPackPipeline.INSTANCE
+         .captureWorldFrame(this.gameRenderer.mainRenderTarget());
       if (eaglerPerfEnabled) {
          long now = Util.getNanos();
          eaglerExecuteNanos = now - eaglerPhaseStarted;
@@ -525,6 +530,7 @@ public class LevelRenderer implements AutoCloseable {
 
             profiler.push("solidTerrain");
             chunkSectionsToRender.renderGroup(ChunkSectionLayerGroup.OPAQUE, this.chunkLayerSampler);
+            net.minecraft.client.castle.shaderpack.ShaderPackPipeline.INSTANCE.beforeTranslucent();
             this.gameRenderer.lighting().setupFor(Lighting.Entry.LEVEL);
             if (levelRenderState.shouldShowEntityOutlines && entityOutlineTarget != null) {
                RenderTarget outlineTarget = entityOutlineTarget.get();

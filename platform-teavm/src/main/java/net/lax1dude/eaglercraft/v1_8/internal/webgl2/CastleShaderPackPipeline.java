@@ -47,6 +47,7 @@ public final class CastleShaderPackPipeline {
 	private static final int GL_TEXTURE_COMPARE_FUNC = 34893;
 	private static final int GL_COMPARE_REF_TO_TEXTURE = 34894;
 	private static final int GL_LEQUAL = 515;
+	private static final int GL_ALWAYS = 519;
 
 	private static final int GL_FRAMEBUFFER = 36160;
 	private static final int GL_READ_FRAMEBUFFER = 36008;
@@ -65,6 +66,71 @@ public final class CastleShaderPackPipeline {
 	private static final int GL_CULL_FACE = 2884;
 	private static final int GL_SCISSOR_TEST = 3089;
 	private static final int GL_FLOAT_TYPE = 5126;
+	private static final int GL_FUNC_ADD = 32774;
+	private static final int GL_SRC_ALPHA = 770;
+	private static final int GL_ONE_MINUS_SRC_ALPHA = 771;
+	private static final int GL_ONE = 1;
+	private static final int GL_ZERO = 0;
+	private static final int GL_DST_ALPHA = 772;
+	private static final int GL_ONE_MINUS_DST_ALPHA = 773;
+	private static final int GL_SRC_COLOR = 768;
+	private static final int GL_ONE_MINUS_SRC_COLOR = 769;
+	private static final int GL_DST_COLOR = 774;
+	private static final int GL_ONE_MINUS_DST_COLOR = 775;
+	/** Iris MC_RENDER_STAGE_* values. */
+	private static final int STAGE_TERRAIN_SOLID = 8;
+	private static final int STAGE_TERRAIN_CUTOUT_MIPPED = 9;
+	private static final int STAGE_TERRAIN_CUTOUT = 10;
+	private static final int STAGE_TERRAIN_TRANSLUCENT = 17;
+
+	private static final String COPY_FRAGMENT =
+		"#version 300 es\n" +
+		"precision highp float;\n" +
+		"in vec2 uv;\n" +
+		"uniform sampler2D castle_source;\n" +
+		"out vec4 castle_copy;\n" +
+		"void main() { castle_copy = texelFetch(castle_source, ivec2(gl_FragCoord.xy), 0); }\n";
+
+	/** Converts the engine's reversed-Z world depth to the pack's normal-Z depth. */
+	private static final String DEPTH_FLIP_FRAGMENT =
+		"#version 300 es\n" +
+		"precision highp float;\n" +
+		"precision highp sampler2D;\n" +
+		"uniform sampler2D castle_depth;\n" +
+		"out vec4 castle_depth_unused;\n" +
+		"void main() {\n" +
+		"  castle_depth_unused = vec4(0.0);\n" +
+		"  gl_FragDepth = 1.0 - texelFetch(castle_depth, ivec2(gl_FragCoord.xy), 0).x;\n" +
+		"}\n";
+
+	private static final String COMPOSITE_FRAGMENT =
+		"#version 300 es\n" +
+		"precision highp float;\n" +
+		"in vec2 uv;\n" +
+		"uniform sampler2D castle_pack;\n" +
+		"uniform sampler2D castle_world;\n" +
+		"uniform sampler2D castle_current;\n" +
+		"uniform sampler2D castle_pack_depth;\n" +
+		"uniform sampler2D castle_world_depth;\n" +
+		"uniform sampler2D castle_hand_depth;\n" +
+		"out vec4 castle_composite;\n" +
+		"void main() {\n" +
+		"  ivec2 p = ivec2(gl_FragCoord.xy);\n" +
+		"  vec3 pack = texelFetch(castle_pack, p, 0).rgb;\n" +
+		"  vec3 world = texelFetch(castle_world, p, 0).rgb;\n" +
+		"  vec3 current = texelFetch(castle_current, p, 0).rgb;\n" +
+		"  float pd = texelFetch(castle_pack_depth, p, 0).x;\n" +
+		"  float wd = texelFetch(castle_world_depth, p, 0).x;\n" +
+		"  float hd = texelFetch(castle_hand_depth, p, 0).x;\n" +
+		"  vec3 color = pack;\n" +
+		"  // Reverse-Z: larger is closer. Keep entities/particles that are in front\n" +
+		"  // of the pack terrain, and the held item (its pass clears depth to 0 then\n" +
+		"  // writes the hand), which the pack never renders.\n" +
+		"  float wdNormal = 1.0 - wd;\n" +
+		"  if (wdNormal < pd - 1.0e-4) color = world;\n" +
+		"  if (hd > 1.0e-6) color = current;\n" +
+		"  castle_composite = vec4(color, 1.0);\n" +
+		"}\n";
 
 	private static final int MAX_TARGETS = 16;
 
@@ -143,6 +209,9 @@ public final class CastleShaderPackPipeline {
 
 	private int linearizeProgram;
 	private int terrainProgram;
+	private int copyProgram;
+	private int compositeProgram;
+	private int depthFlipProgram;
 	private int packVao;
 	private int packVbo;
 	private int width;
@@ -150,6 +219,28 @@ public final class CastleShaderPackPipeline {
 	private boolean useFloatTargets = true;
 	private boolean initialized;
 	private boolean failed;
+
+	// ---- pack world (G-buffer terrain) state ----
+	private boolean worldActive;
+	private boolean worldCaptured;
+	private boolean worldDeferredDone;
+	private String[] worldChainPasses = new String[0];
+	private final Map<String, Integer> worldProgramByKind = new HashMap<>();
+	private final Map<String, int[]> worldBuffersByKind = new HashMap<>();
+	private final Map<String, String> worldBlendByKind = new HashMap<>();
+	private final Map<String, Float> worldScaleByKind = new HashMap<>();
+	private final Map<String, String> worldAlphaTestByKind = new HashMap<>();
+	private Map<String, float[]> worldUniforms = new HashMap<>();
+	private int worldFbo;
+	private int blockIdTexture;
+	private int blockIdTextureRows;
+	private byte[] blockIdLastBytes;
+	private int worldAtlasUnit = -1;
+	private int worldLightmapUnit = -1;
+	private Target worldResult;
+	private Target worldCurrent;
+	private int vanillaDepthTexture;
+	private int vanillaDepthFramebuffer;
 
 	private final Map<String, Integer> imageTextures = new HashMap<>();
 	private final java.util.Set<String> failedImages = new java.util.HashSet<>();
@@ -225,8 +316,589 @@ public final class CastleShaderPackPipeline {
 		}
 	}
 
-	private boolean ensureTargets(final int frameWidth, final int frameHeight, final String spec) {
-		if (this.initialized && this.width == frameWidth && this.height == frameHeight) {
+	// ---- pack world (G-buffer terrain) ----
+
+	public boolean worldActive() {
+		return this.worldActive;
+	}
+
+	public boolean beginWorld(final int frameWidth, final int frameHeight, final String targetSpec,
+			final String[] passSpecs, final String[] worldSpecs, final Map<String, float[]> uniforms,
+			final Map<String, byte[]> textures, final byte[] blockIdTable, final int blockIdRows) {
+		if (this.failed || frameWidth <= 0 || frameHeight <= 0) {
+			return false;
+		}
+		try {
+			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
+				return false;
+			}
+			this.uploadImages(textures);
+			this.ensureHelpers();
+			if (this.copyProgram == 0 || this.compositeProgram == 0 || this.linearizeProgram == 0) {
+				return false;
+			}
+			this.worldUniforms = uniforms == null ? new HashMap<>() : uniforms;
+			this.worldChainPasses = passSpecs == null ? new String[0] : passSpecs;
+			this.parseWorldSpecs(worldSpecs);
+			if (!this.worldProgramByKind.containsKey("solid")) {
+				return false;
+			}
+			this.createBlockIdTexture(blockIdTable, blockIdRows);
+			this.ensureWorldTargets();
+			this.clearWorldTargets();
+			this.worldCaptured = false;
+			this.worldDeferredDone = false;
+			this.worldActive = true;
+			return true;
+		} catch (Throwable throwable) {
+			System.err.println("[shaderpack] world begin failed: " + throwable);
+			this.worldActive = false;
+			return false;
+		}
+	}
+
+	private void parseWorldSpecs(final String[] specs) {
+		this.worldProgramByKind.clear();
+		this.worldBuffersByKind.clear();
+		this.worldBlendByKind.clear();
+		this.worldScaleByKind.clear();
+		this.worldAlphaTestByKind.clear();
+		if (specs == null) {
+			return;
+		}
+		for (String spec : specs) {
+			if (spec == null || spec.isEmpty()) {
+				continue;
+			}
+			String[] parts = spec.split("\\|", -1);
+			if (parts.length < 4) {
+				continue;
+			}
+			String kind = parts[0];
+			int program;
+			try {
+				program = Integer.parseInt(parts[1].trim());
+			} catch (NumberFormatException ignored) {
+				continue;
+			}
+			if (program == 0) {
+				continue;
+			}
+			int[] buffers;
+			if (parts[2].isEmpty()) {
+				buffers = new int[] { 0 };
+			} else {
+				String[] text = parts[2].split(",");
+				buffers = new int[text.length];
+				try {
+					for (int i = 0; i < text.length; i++) {
+						buffers[i] = Integer.parseInt(text[i].trim());
+					}
+				} catch (NumberFormatException ignored) {
+					buffers = new int[] { 0 };
+				}
+			}
+			this.worldProgramByKind.put(kind, program);
+			this.worldBuffersByKind.put(kind, buffers);
+			this.worldBlendByKind.put(kind, parts[3]);
+			float scaleX = parts.length > 4 ? parseFloat(parts[4], 1.0F) : 1.0F;
+			float scaleY = parts.length > 5 ? parseFloat(parts[5], 1.0F) : scaleX;
+			this.worldScaleByKind.put(kind, Math.min(scaleX, scaleY));
+			this.worldAlphaTestByKind.put(kind, parts.length > 6 ? parts[6] : "");
+		}
+	}
+
+	private static float parseFloat(final String value, final float fallback) {
+		try {
+			return Float.parseFloat(value.trim());
+		} catch (RuntimeException ignored) {
+			return fallback;
+		}
+	}
+
+	private void createBlockIdTexture(final byte[] bytes, final int rows) {
+		if (bytes == null) {
+			return;
+		}
+		if (this.blockIdTexture != 0 && this.blockIdTextureRows == rows && this.blockIdLastBytes == bytes) {
+			return;
+		}
+		this.blockIdLastBytes = bytes;
+		if (this.blockIdTexture != 0 && this.blockIdTextureRows == rows) {
+			GlApi.glBindTexture(GL_TEXTURE_2D, this.blockIdTexture);
+			GlApi.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+				ByteBuffer.wrap(bytes));
+			return;
+		}
+		if (this.blockIdTexture != 0) {
+			GlApi.glDeleteTextures(this.blockIdTexture);
+		}
+		this.blockIdTexture = GlApi.glGenTextures();
+		this.blockIdTextureRows = rows;
+		GlApi.glBindTexture(GL_TEXTURE_2D, this.blockIdTexture);
+		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, rows, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+			ByteBuffer.wrap(bytes));
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	}
+
+	private void ensureWorldTargets() {
+		if (this.worldFbo == 0) {
+			this.worldFbo = GlApi.glGenFramebuffers();
+		}
+		if (this.worldResult == null || this.worldResult.width != this.width
+			|| this.worldResult.height != this.height) {
+			this.destroyTarget(this.worldResult);
+			this.worldResult = this.createColorTarget(-3, this.width, this.height, false, false);
+		}
+		if (this.worldCurrent == null || this.worldCurrent.width != this.width
+			|| this.worldCurrent.height != this.height) {
+			this.destroyTarget(this.worldCurrent);
+			this.worldCurrent = this.createColorTarget(-4, this.width, this.height, false, false);
+		}
+		if (this.vanillaDepthTexture == 0) {
+			this.vanillaDepthTexture = GlApi.glGenTextures();
+			GlApi.glBindTexture(GL_TEXTURE_2D, this.vanillaDepthTexture);
+			GlApi.glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32F, this.width, this.height, 0,
+				GL_DEPTH_COMPONENT, GL_FLOAT, (ByteBuffer)null);
+			GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+			GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+			GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+			GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+			this.vanillaDepthFramebuffer = GlApi.glGenFramebuffers();
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, this.vanillaDepthFramebuffer);
+			GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
+				this.vanillaDepthTexture, 0);
+			GlApi.glDrawBuffers(new int[] { 0 });
+			GlApi.glReadBuffer(0);
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		}
+	}
+
+	private void clearWorldTargets() {
+		GlApi.glDisable(GL_SCISSOR_TEST);
+		for (Target target : this.targets) {
+			if (target == null || (!target.clear && target.index != 0)) {
+				continue;
+			}
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
+			GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
+			GlApi.glColorMask(true, true, true, true);
+			GlApi.glClearColor(0.0F, 0.0F, 0.0F, 0.0F);
+			GlApi.glClear(GL_COLOR_BUFFER_BIT);
+		}
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, this.depthFramebuffer);
+		GlApi.glDrawBuffers(new int[] { 0 });
+		GlApi.glDepthMask(true);
+		GlApi.glClearDepth(1.0D);
+		GlApi.glClear(GL_DEPTH_BUFFER_BIT);
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+
+	/**
+	 * Redirects the current vanilla terrain draw into the pack G-buffer. The encoder
+	 * has already run the vanilla pipeline setup (VAO, Globals UBO, textures); this
+	 * binds the pack FBO/program and rebinds the sampled inputs the pack expects.
+	 */
+	public boolean beginWorldDraw(final String kind, final WebGL2Program vanillaProgram,
+			final int atlasTexture, final int lightmapTexture) {
+		Integer programBoxed = this.worldProgramByKind.get(kind);
+		if (!this.worldActive || programBoxed == null || programBoxed == 0) {
+			return false;
+		}
+		int program = programBoxed;
+		int[] buffers = this.worldBuffersByKind.get(kind);
+		if (buffers == null || buffers.length == 0) {
+			buffers = new int[] { 0 };
+		}
+		boolean water = "water".equals(kind);
+
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, this.worldFbo);
+		int bufferCount = Math.min(buffers.length, 8);
+		int[] attachments = new int[bufferCount];
+		for (int i = 0; i < bufferCount; i++) {
+			int index = buffers[i];
+			Target target = index >= 0 && index < MAX_TARGETS ? this.targets[index] : null;
+			if (target != null) {
+				GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D,
+					target.texture, 0);
+			} else {
+				GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, 0, 0);
+			}
+			attachments[i] = index >= 0 ? GL_COLOR_ATTACHMENT0 + i : 0;
+		}
+		GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
+			this.depthTexture, 0);
+		GlApi.glDrawBuffers(attachments);
+		GlApi.glViewport(0, 0, this.width, this.height);
+		GlApi.glDisable(GL_SCISSOR_TEST);
+		GlApi.glDisable(GL_CULL_FACE);
+		GlApi.glEnable(GL_DEPTH_TEST);
+		GlApi.glDepthFunc(GL_LEQUAL);
+		GlApi.glDepthMask(!water);
+		GlApi.glColorMask(true, true, true, true);
+		if (water || !this.worldBlendByKind.getOrDefault(kind, "").isEmpty()) {
+			GlApi.glEnable(GL_BLEND);
+			this.applyWorldBlend(this.worldBlendByKind.getOrDefault(kind, ""), water);
+		} else {
+			GlApi.glDisable(GL_BLEND);
+		}
+
+		GlApi.glUseProgram(program);
+		this.mapWorldUbo(program, vanillaProgram, "iris_Globals", "Globals");
+		this.mapWorldUbo(program, vanillaProgram, "iris_ChunkSection", "ChunkSection");
+		this.bindWorldSamplers(program, atlasTexture, lightmapTexture, buffers);
+		this.applyUniforms(program, this.worldUniforms);
+		String alpha = this.worldAlphaTestByKind.get(kind);
+		float alphaRef = water || "cutout".equals(kind) ? 0.1F : 0.0F;
+		if (alpha != null && !alpha.isEmpty()) {
+			try {
+				alphaRef = Float.parseFloat(alpha.trim());
+			} catch (NumberFormatException ignored) {
+				// keep the default
+			}
+		}
+		this.setFloatUniform(program, "alphaTestRef", alphaRef);
+		this.setFloatUniform(program, "iris_AlphaTestRef", alphaRef);
+		return true;
+	}
+
+	private void applyWorldBlend(final String spec, final boolean water) {
+		int src = GL_SRC_ALPHA;
+		int dst = GL_ONE_MINUS_SRC_ALPHA;
+		int srcAlpha = GL_ONE;
+		int dstAlpha = GL_ONE_MINUS_SRC_ALPHA;
+		if (spec != null && !spec.isEmpty()) {
+			String[] tokens = spec.trim().toUpperCase(java.util.Locale.ROOT).split("[\\s,]+");
+			if (tokens.length >= 2) {
+				src = blendFactor(tokens[0], src);
+				dst = blendFactor(tokens[1], dst);
+			}
+			if (tokens.length >= 4) {
+				srcAlpha = blendFactor(tokens[2], srcAlpha);
+				dstAlpha = blendFactor(tokens[3], dstAlpha);
+			} else {
+				srcAlpha = src;
+				dstAlpha = dst;
+			}
+		}
+		if (water && spec != null && spec.isEmpty()) {
+			dstAlpha = GL_ONE_MINUS_SRC_ALPHA;
+		}
+		GlApi.glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+		GlApi.glBlendFuncSeparate(src, dst, srcAlpha, dstAlpha);
+	}
+
+	private static int blendFactor(final String name, final int fallback) {
+		switch (name) {
+			case "ZERO": return GL_ZERO;
+			case "ONE": return GL_ONE;
+			case "SRC_COLOR": return GL_SRC_COLOR;
+			case "ONE_MINUS_SRC_COLOR": return GL_ONE_MINUS_SRC_COLOR;
+			case "DST_COLOR": return GL_DST_COLOR;
+			case "ONE_MINUS_DST_COLOR": return GL_ONE_MINUS_DST_COLOR;
+			case "SRC_ALPHA": return GL_SRC_ALPHA;
+			case "ONE_MINUS_SRC_ALPHA": return GL_ONE_MINUS_SRC_ALPHA;
+			case "DST_ALPHA": return GL_DST_ALPHA;
+			case "ONE_MINUS_DST_ALPHA": return GL_ONE_MINUS_DST_ALPHA;
+			default: return fallback;
+		}
+	}
+
+	private void mapWorldUbo(final int program, final WebGL2Program vanillaProgram,
+			final String packName, final String vanillaName) {
+		int block = GlApi.glGetUniformBlockIndex(program, packName);
+		if (block < 0 || vanillaProgram == null) {
+			return;
+		}
+		WebGL2Uniform uniform = vanillaProgram.getUniform(vanillaName);
+		if (uniform instanceof WebGL2Uniform.Ubo ubo) {
+			GlApi.glUniformBlockBinding(program, block, ubo.blockBinding());
+		}
+	}
+
+	/** Sets the per-draw stage uniforms; the chunk row itself comes from the ChunkSection UBO. */
+	public void setWorldChunk(final String kind) {
+		Integer programBoxed = this.worldProgramByKind.get(kind);
+		if (programBoxed == null || programBoxed == 0) {
+			return;
+		}
+		int program = programBoxed;
+		int stage;
+		switch (kind) {
+			case "water": stage = STAGE_TERRAIN_TRANSLUCENT; break;
+			case "cutout": stage = STAGE_TERRAIN_CUTOUT; break;
+			default: stage = STAGE_TERRAIN_SOLID; break;
+		}
+		this.setIntUniform(program, "renderStage", stage);
+	}
+
+	private void bindWorldSamplers(final int program, final int atlasTexture, final int lightmapTexture,
+			final int[] writtenBuffers) {
+		this.worldAtlasUnit = -1;
+		this.worldLightmapUnit = -1;
+		List<Object[]> active = this.activeUniforms(program);
+		int unit = 0;
+		int maxUnits = GlApi.glGetInteger(34930);
+		if (maxUnits <= 0) {
+			maxUnits = 16;
+		}
+		for (Object[] info : active) {
+			String name = (String)info[0];
+			int type = (Integer)info[1];
+			int samplerTarget = samplerTarget(type);
+			if (samplerTarget == 0) {
+				continue;
+			}
+			String base = stripArray(name);
+			int texture = this.resolveWorldTexture(program, base, type, writtenBuffers,
+				atlasTexture, lightmapTexture);
+			if (texture == 0) {
+				texture = samplerTarget == GL_TEXTURE_3D ? this.white3D : this.white2D;
+			}
+			if (unit >= maxUnits) {
+				break;
+			}
+			GlApi.glActiveTexture(GL_TEXTURE0 + unit);
+			GlApi.glBindTexture(samplerTarget, texture);
+			GlApi.glUniform1i(this.location(program, name), unit);
+			if (base.equals("gtexture") || base.equals("texture") || base.equals("tex")) {
+				this.worldAtlasUnit = unit;
+			} else if (base.equals("lightmap")) {
+				this.worldLightmapUnit = unit;
+			}
+			unit++;
+		}
+		GlApi.glActiveTexture(GL_TEXTURE0);
+	}
+
+	public int worldAtlasUnit() {
+		return this.worldAtlasUnit;
+	}
+
+	public int worldLightmapUnit() {
+		return this.worldLightmapUnit;
+	}
+
+	private int resolveWorldTexture(final int program, final String sampler, final int samplerType,
+			final int[] writtenBuffers, final int atlasTexture, final int lightmapTexture) {
+		switch (sampler) {
+			case "gtexture":
+			case "texture":
+			case "tex":
+			case "gaux4":
+				return atlasTexture;
+			case "lightmap":
+				return lightmapTexture;
+			case "iris_BlockIdTable":
+				return this.blockIdTexture;
+			default:
+				return this.resolveTexture(program, sampler, samplerType, writtenBuffers);
+		}
+	}
+
+	private void setIntUniform(final int program, final String name, final int value) {
+		int location = this.location(program, name);
+		if (location >= 0) {
+			GlApi.glUniform1i(location, value);
+		}
+	}
+
+	private void setFloatUniform(final int program, final String name, final float value) {
+		int location = this.location(program, name);
+		if (location >= 0) {
+			GlApi.glUniform1f(location, value);
+		}
+	}
+
+	/** Saves the level colour/depth before the held item clears depth. */
+	public boolean captureWorldFrame(final Object mainColorObject, final Object mainDepthObject,
+			final int frameWidth, final int frameHeight) {
+		if (!this.worldActive || !(mainColorObject instanceof WebGL2Texture)) {
+			return false;
+		}
+		try {
+			WebGL2Texture mainColor = (WebGL2Texture)mainColorObject;
+			WebGL2Texture mainDepth = mainDepthObject instanceof WebGL2Texture
+				? (WebGL2Texture)mainDepthObject : null;
+			int colorTexture = GlApi.registerExternalTexture(mainColor.glId());
+			this.copyColorToTarget(this.sceneBackup, colorTexture, frameWidth, frameHeight);
+			if (mainDepth != null) {
+				int depthTexture = GlApi.registerExternalTexture(mainDepth.glId());
+				this.copyDepthTexture(depthTexture, frameWidth, frameHeight);
+			}
+			this.worldCaptured = true;
+			return true;
+		} catch (Throwable throwable) {
+			System.err.println("[shaderpack] world capture failed: " + throwable);
+			return false;
+		}
+	}
+
+	private void copyColorToTarget(final Target destination, final int sourceTexture, final int w,
+			final int h) {
+		if (destination == null || this.copyProgram == 0) {
+			return;
+		}
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, destination.framebuffer);
+		GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
+		GlApi.glViewport(0, 0, w, h);
+		GlApi.glDisable(GL_BLEND);
+		GlApi.glDisable(GL_DEPTH_TEST);
+		GlApi.glDisable(GL_CULL_FACE);
+		GlApi.glDisable(GL_SCISSOR_TEST);
+		GlApi.glUseProgram(this.copyProgram);
+		int location = this.location(this.copyProgram, "castle_source");
+		GlApi.glActiveTexture(GL_TEXTURE0);
+		GlApi.glBindTexture(GL_TEXTURE_2D, sourceTexture);
+		GlApi.glUniform1i(location, 0);
+		this.drawFullscreen(this.copyProgram);
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	}
+
+	private void copyDepthTexture(final int sourceTexture, final int w, final int h) {
+		if (this.vanillaDepthFramebuffer == 0 || this.vanillaDepthTexture == 0) {
+			return;
+		}
+		int readFbo = GlApi.glGenFramebuffers();
+		try {
+			GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, readFbo);
+			GlApi.glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
+				sourceTexture, 0);
+			GlApi.glReadBuffer(0);
+			if (GlApi.glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+				return;
+			}
+			GlApi.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, this.vanillaDepthFramebuffer);
+			GlApi.glDrawBuffers(new int[] { 0 });
+			GlApi.glBlitFramebuffer(0, 0, w, h, 0, 0, this.width, this.height,
+				GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+		} finally {
+			GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+			GlApi.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+			GlApi.glDeleteFramebuffers(readFbo);
+		}
+	}
+
+	/**
+	 * Runs the pack's prepare/deferred passes over the opaque G-buffer before
+	 * translucent terrain, matching Iris's ordering (water is then shaded once).
+	 */
+	public boolean beforeTranslucent() {
+		if (!this.worldActive || this.worldDeferredDone || this.worldChainPasses.length == 0) {
+			return false;
+		}
+		try {
+			for (Pass pass : this.parsePasses(this.worldChainPasses)) {
+				if (pass.program != 0 && isDeferredPass(pass.name)) {
+					this.drawPass(pass, this.worldUniforms);
+				}
+			}
+			GlApi.glUseProgram(0);
+			GlApi.glBindVertexArray(0);
+			GlApi.glActiveTexture(GL_TEXTURE0);
+			GlApi.glBindTexture(GL_TEXTURE_2D, 0);
+			this.worldDeferredDone = true;
+			return true;
+		} catch (Throwable throwable) {
+			System.err.println("[shaderpack] deferred-before-translucent failed: " + throwable);
+			return false;
+		}
+	}
+
+	private static boolean isDeferredPass(final String name) {
+		return name.startsWith("prepare") || name.startsWith("deferred");
+	}
+
+	/** Runs the pack's deferred/composite/final chain over the G-buffer, then composites. */
+	public boolean renderWorld(final Object mainColorObject, final Object mainDepthObject,
+			final int frameWidth, final int frameHeight) {
+		if (!this.worldActive || this.failed || !(mainColorObject instanceof WebGL2Texture)
+			|| this.worldResult == null) {
+			return false;
+		}
+		try {
+			WebGL2Texture mainColor = (WebGL2Texture)mainColorObject;
+			WebGL2Texture mainDepth = mainDepthObject instanceof WebGL2Texture
+				? (WebGL2Texture)mainDepthObject : null;
+			int mainColorTexture = GlApi.registerExternalTexture(mainColor.glId());
+			int mainDepthTexture = mainDepth == null ? 0
+				: GlApi.registerExternalTexture(mainDepth.glId());
+			if (!this.worldCaptured && mainDepth != null) {
+				this.captureWorldFrame(mainColorObject, mainDepthObject, frameWidth, frameHeight);
+			}
+			// Keep the post-hand frame for the held item, which the pack never draws.
+			this.copyColorToTarget(this.worldCurrent, mainColorTexture, frameWidth, frameHeight);
+
+			List<Pass> passes = this.parsePasses(this.worldChainPasses);
+			for (Pass pass : passes) {
+				if (pass.program == 0) {
+					continue;
+				}
+				if ("final".equals(pass.name)) {
+					this.drawFinal(pass.program, this.worldResult.texture, this.worldUniforms);
+				} else if (this.worldDeferredDone && isDeferredPass(pass.name)) {
+					// already shaded over the opaque G-buffer before translucents
+				} else {
+					this.drawPass(pass, this.worldUniforms);
+				}
+			}
+
+			this.compositeWorld(mainColorTexture, mainDepthTexture, frameWidth, frameHeight);
+			GlApi.glUseProgram(0);
+			GlApi.glBindVertexArray(0);
+			GlApi.glActiveTexture(GL_TEXTURE0);
+			GlApi.glBindTexture(GL_TEXTURE_2D, 0);
+			this.worldActive = false;
+			return true;
+		} catch (Throwable throwable) {
+			System.err.println("[shaderpack] world render failed, disabling the world path: " + throwable);
+			throwable.printStackTrace();
+			this.worldActive = false;
+			return false;
+		}
+	}
+
+	private void compositeWorld(final int mainColorTexture, final int mainDepthTexture, final int w,
+			final int h) {
+		if (this.compositeProgram == 0 || this.sceneBackup == null || this.worldCurrent == null) {
+			return;
+		}
+		int fbo = GlApi.glGenFramebuffers();
+		try {
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+			GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+				mainColorTexture, 0);
+			GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
+			GlApi.glViewport(0, 0, w, h);
+			GlApi.glDisable(GL_BLEND);
+			GlApi.glDisable(GL_DEPTH_TEST);
+			GlApi.glDisable(GL_CULL_FACE);
+			GlApi.glDisable(GL_SCISSOR_TEST);
+			GlApi.glUseProgram(this.compositeProgram);
+			this.bindCompositeTexture("castle_pack", this.worldResult.texture, 0);
+			this.bindCompositeTexture("castle_world", this.sceneBackup.texture, 1);
+			this.bindCompositeTexture("castle_current", this.worldCurrent.texture, 2);
+			this.bindCompositeTexture("castle_pack_depth", this.depthTexture, 3);
+			this.bindCompositeTexture("castle_world_depth", this.vanillaDepthTexture, 4);
+			this.bindCompositeTexture("castle_hand_depth", mainDepthTexture, 5);
+			this.drawFullscreen(this.compositeProgram);
+		} finally {
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			GlApi.glDeleteFramebuffers(fbo);
+		}
+	}
+
+	private void bindCompositeTexture(final String name, final int texture, final int unit) {
+		int location = this.location(this.compositeProgram, name);
+		GlApi.glActiveTexture(GL_TEXTURE0 + unit);
+		GlApi.glBindTexture(GL_TEXTURE_2D, texture);
+		GlApi.glUniform1i(location, unit);
+	}
+
+	private boolean ensureTargets(final int frameWidth, final int frameHeight, final String spec) {		if (this.initialized && this.width == frameWidth && this.height == frameHeight) {
 			return true;
 		}
 		this.release();
@@ -391,6 +1063,18 @@ public final class CastleShaderPackPipeline {
 		if (this.terrainProgram == 0) {
 			this.terrainProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
 				.compileProgram("castle_terrain_combine", FULLSCREEN_VERTEX, TERRAIN_FRAGMENT);
+		}
+		if (this.copyProgram == 0) {
+			this.copyProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
+				.compileProgram("castle_copy", FULLSCREEN_VERTEX, COPY_FRAGMENT);
+		}
+		if (this.compositeProgram == 0) {
+			this.compositeProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
+				.compileProgram("castle_composite", FULLSCREEN_VERTEX, COMPOSITE_FRAGMENT);
+		}
+		if (this.depthFlipProgram == 0) {
+			this.depthFlipProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
+				.compileProgram("castle_depth_flip", FULLSCREEN_VERTEX, DEPTH_FLIP_FRAGMENT);
 		}
 	}
 
@@ -565,24 +1249,28 @@ public final class CastleShaderPackPipeline {
 	}
 
 	private void copyDepthFrame(final int mainDepthTexture) {
-		int readFbo = GlApi.glGenFramebuffers();
-		try {
-			GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, readFbo);
-			GlApi.glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
-				mainDepthTexture, 0);
-			GlApi.glReadBuffer(0);
-			if (GlApi.glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-				return;
-			}
-			GlApi.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, this.depthFramebuffer);
-			GlApi.glDrawBuffers(new int[] { 0 });
-			GlApi.glBlitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height,
-				GL_DEPTH_BUFFER_BIT, GL_NEAREST);
-		} finally {
-			GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-			GlApi.glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-			GlApi.glDeleteFramebuffers(readFbo);
+		// The engine's main depth is reversed-Z; the pack chain expects the standard
+		// Iris/OpenGL near=0 convention, so flip it while copying.
+		if (this.depthFlipProgram == 0) {
+			return;
 		}
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, this.depthFramebuffer);
+		GlApi.glDrawBuffers(new int[] { 0 });
+		GlApi.glViewport(0, 0, this.width, this.height);
+		GlApi.glDisable(GL_BLEND);
+		GlApi.glDisable(GL_CULL_FACE);
+		GlApi.glDisable(GL_SCISSOR_TEST);
+		GlApi.glEnable(GL_DEPTH_TEST);
+		GlApi.glDepthFunc(GL_ALWAYS);
+		GlApi.glDepthMask(true);
+		GlApi.glUseProgram(this.depthFlipProgram);
+		int location = this.location(this.depthFlipProgram, "castle_depth");
+		GlApi.glActiveTexture(GL_TEXTURE0);
+		GlApi.glBindTexture(GL_TEXTURE_2D, mainDepthTexture);
+		GlApi.glUniform1i(location, 0);
+		this.drawFullscreen(this.depthFlipProgram);
+		GlApi.glDepthFunc(GL_LEQUAL);
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	}
 
 	private void combineTerrain() {
@@ -1195,6 +1883,39 @@ public final class CastleShaderPackPipeline {
 			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.terrainProgram);
 			this.terrainProgram = 0;
 		}
+		if (this.copyProgram != 0) {
+			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.copyProgram);
+			this.copyProgram = 0;
+		}
+		if (this.compositeProgram != 0) {
+			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.compositeProgram);
+			this.compositeProgram = 0;
+		}
+		if (this.depthFlipProgram != 0) {
+			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.depthFlipProgram);
+			this.depthFlipProgram = 0;
+		}
+		if (this.blockIdTexture != 0) {
+			GlApi.glDeleteTextures(this.blockIdTexture);
+			this.blockIdTexture = 0;
+		}
+		this.destroyTarget(this.worldResult);
+		this.worldResult = null;
+		this.destroyTarget(this.worldCurrent);
+		this.worldCurrent = null;
+		if (this.vanillaDepthTexture != 0) {
+			GlApi.glDeleteTextures(this.vanillaDepthTexture);
+			this.vanillaDepthTexture = 0;
+		}
+		if (this.vanillaDepthFramebuffer != 0) {
+			GlApi.glDeleteFramebuffers(this.vanillaDepthFramebuffer);
+			this.vanillaDepthFramebuffer = 0;
+		}
+		if (this.worldFbo != 0) {
+			GlApi.glDeleteFramebuffers(this.worldFbo);
+			this.worldFbo = 0;
+		}
+		this.worldActive = false;
 		this.initialized = false;
 		this.width = 0;
 		this.height = 0;

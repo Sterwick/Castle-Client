@@ -330,16 +330,18 @@ bridge packs its float varyings into tightly packed `vec4` arrays and rebuilds
 them in the fragment shader, so heavy packs such as Photon can link all of their
 passes. The heavyweight option-file scan is temporarily skipped in this phase;
 it is the next compiler task. This is the loader/compiler half of shader-pack support; the
-**Apply pack pipeline (beta)** runs the pack's `prepare`, `deferred`, cloud,
-`composite` and `final` passes over the vanilla colour and depth buffers. It
-loads the pack's custom noise, atmosphere-LUT and 3D worley textures, supplies
-the Iris camera/time/weather/biome uniforms, and uses the same
-`shaders.properties` uniform expressions for `sun_dir`, `day_diff` and the other
-derived values. The pack's sky, atmosphere, clouds, fog, bloom and colour
-grading are applied; terrain pixels are restored from the vanilla frame after
-the pack's deferred sky shading so lighting is not double-applied. The pack's
-own G-buffer terrain, water and shadow passes are the next stage, so this beta
-does not yet use the pack's block materials or real shadow maps.
+**Apply pack pipeline (beta)** now runs the pack's own world programs as well as its
+post chain. Section meshes carry the pack's `block.properties` id and the quad face in
+the spare high bits of the lightmap coordinate while a pack is active, so
+`gbuffers_terrain` receives `mc_Entity`, a face normal and tangent without changing the
+28-byte BLOCK format; vanilla's lightmap sampler masks those bits back off. Solid,
+cutout and translucent terrain draws are redirected into the pack's `colortex` targets
+and depth buffer, then the pack's `prepare`, `deferred`, cloud, `composite` and `final`
+passes shade that real G-buffer. Vanilla entities, particles and the held item are
+composited back over the result with a depth test, so mobs and the hand do not
+disappear. The pack's custom noise, atmosphere-LUT and 3D worley textures and the Iris
+camera/time/weather/biome uniforms are supplied as before. Real per-light shadow maps
+are still the next stage; `shadowtex*` currently samples neutral dummy targets.
 
 The pack reader, GLSL translator and GL bridge are adapted from
 [chiikabu/minecraft-web](https://github.com/chiikabu/minecraft-web)

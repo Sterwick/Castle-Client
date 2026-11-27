@@ -303,7 +303,12 @@ public class BufferBuilder implements VertexConsumer {
    ) {
       if (this.blockFormat) {
          long pointer = this.beginVertex();
-         PlatformVertexWriter.writeBlockVertex(pointer, x, y, z, color, u, v, lightCoords);
+         int light = lightCoords;
+         if (net.minecraft.client.castle.shaderpack.ShaderBlockIds.compiling) {
+            light |= net.minecraft.client.castle.shaderpack.ShaderBlockIds.current
+               | net.minecraft.client.castle.shaderpack.ShaderBlockIds.normalBits(nx, ny, nz);
+         }
+         PlatformVertexWriter.writeBlockVertex(pointer, x, y, z, color, u, v, light);
       } else if (this.entityFormat) {
          long pointer = this.beginVertex();
          PlatformVertexWriter.writeEntityVertex(pointer, x, y, z, color, u, v,

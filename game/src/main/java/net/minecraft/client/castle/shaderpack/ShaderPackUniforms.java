@@ -18,6 +18,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -107,7 +108,11 @@ public final class ShaderPackUniforms {
 
 		Matrix4f modelView = new Matrix4f(camera.viewRotationMatrix);
 		Matrix4f modelViewInverse = new Matrix4f(modelView).invert();
-		Matrix4f projection = new Matrix4f(camera.projectionMatrix);
+		// Packs/Iris expect a standard OpenGL (-1..1, near=0) projection and a
+		// normal-Z depth buffer. The engine's projection is reversed-Z, so flip Z
+		// once here; the G-buffer draws and the post chain both use this convention.
+		Matrix4f projection = new Matrix4f().scaling(1.0F, 1.0F, -1.0F)
+			.mul(new Matrix4f(camera.projectionMatrix));
 		Matrix4f projectionInverse = new Matrix4f(projection).invert();
 		Matrix4f shadowModelView = new Matrix4f();
 		Matrix4f shadowProjection = new Matrix4f();
@@ -133,6 +138,26 @@ public final class ShaderPackUniforms {
 		this.putMatrix("gbufferModelViewInverse", modelViewInverse);
 		this.putMatrix("gbufferProjection", projection);
 		this.putMatrix("gbufferProjectionInverse", projectionInverse);
+		// Iris/core aliases the translated world programs reference directly.
+		this.putMatrix("iris_gbModelView", modelView);
+		this.putMatrix("iris_gbModelViewInverse", modelViewInverse);
+		this.putMatrix("iris_gbProjection", projection);
+		this.putMatrix("iris_gbProjectionInverse", projectionInverse);
+		this.putMatrix("iris_gbModelViewProjection", new Matrix4f(projection).mul(modelView));
+		this.putMatrix("iris_ModelViewMatrix", new Matrix4f());
+		this.putMatrix("iris_ProjectionMatrix", new Matrix4f().setOrtho(0.0F, 1.0F, 0.0F, 1.0F, 0.0F, 1.0F));
+		this.putMatrix("iris_ModelViewMatrixInverse", new Matrix4f());
+		this.putMatrix("iris_TextureMatrix0", new Matrix4f());
+		this.putMatrix("iris_TextureMatrix1", new Matrix4f().scaling(1.0F / 256.0F).translate(8.0F, 8.0F, 8.0F));
+		this.putMatrix("iris_TextureMatrix2", new Matrix4f().scaling(1.0F / 256.0F).translate(8.0F, 8.0F, 8.0F));
+		float[] normalMatrix = new float[9];
+		Matrix3f modelView3 = new Matrix3f(modelView);
+		if (Math.abs(modelView3.determinant()) > 1.0E-8F) {
+			modelView3.invert().transpose();
+		}
+		modelView3.get(normalMatrix);
+		this.standard.put("iris_gbNormalMatrix", normalMatrix);
+		this.standard.put("iris_NormalMatrix", normalMatrix);
 		this.putMatrix("gbufferPreviousModelView", this.previousModelView);
 		this.putMatrix("gbufferPreviousProjection", this.previousProjection);
 		this.putMatrix("shadowModelView", shadowModelView);
@@ -182,7 +207,19 @@ public final class ShaderPackUniforms {
 		this.put("hasSkylight", 1.0F);
 		this.put("hasCeiling", 0.0F);
 		this.put("renderStage", 0.0F);
-		this.put("atlasSize", 1024.0F, 1024.0F);
+		float atlasWidth = 1024.0F;
+		float atlasHeight = 1024.0F;
+		try {
+			com.mojang.blaze3d.textures.GpuTextureView atlasView = minecraft.getTextureManager()
+				.getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS).getTextureView();
+			if (atlasView != null) {
+				atlasWidth = atlasView.getWidth(0);
+				atlasHeight = atlasView.getHeight(0);
+			}
+		} catch (RuntimeException ignored) {
+			// atlas not stitched yet
+		}
+		this.put("atlasSize", atlasWidth, atlasHeight);
 
 		double gamma = minecraft.options.gamma().get();
 		this.put("screenBrightness", Mth.clamp((float)((gamma + 0.5) / 2.0), 0.0F, 1.0F));

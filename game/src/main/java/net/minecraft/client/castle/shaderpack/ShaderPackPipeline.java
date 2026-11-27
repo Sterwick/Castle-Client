@@ -1,19 +1,19 @@
 package net.minecraft.client.castle.shaderpack;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.state.level.SkyRenderState;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 
 /**
- * Stage-three beta driver. It feeds the vanilla colour and depth buffers to the
- * pack's prepare/deferred/composite/final chain. The pack's own G-buffer world
- * programs and shadow pass are still being wired; until then the terrain is
- * restored from the vanilla frame and only the pack's sky, atmosphere, clouds,
- * fog, bloom and colour grading run over it.
+ * Shader-pack driver. It owns the per-pack target/pass specs and routes the
+ * vanilla world draws through the pack's G-buffer programs. The pack's
+ * prepare/deferred/composite/final chain then runs over those buffers and the
+ * result is composited back over vanilla's entities and held item.
  */
 public final class ShaderPackPipeline {
 
@@ -23,12 +23,98 @@ public final class ShaderPackPipeline {
    private ShaderPackUniforms uniforms;
    private String targetSpec = "";
    private String[] passSpecs = new String[0];
+   private String[] worldSpecs = new String[0];
    private Map<String, byte[]> textures = new HashMap<>();
    private int linkedSignature;
    private boolean warned;
    private boolean lastEnabled;
+   private boolean worldStarted;
+   private PackPrograms blockIdPack;
+   private byte[] blockIdBytes;
+   private int blockIdRows;
 
    private ShaderPackPipeline() {
+   }
+
+   /**
+    * Called after the level extractor but before {@code LevelRenderer.render}.
+    * Prepares the pack targets and tells the platform that terrain draws should be
+    * redirected into the pack's G-buffer for this frame.
+    */
+   public boolean beginWorld(final RenderTarget main) {
+      boolean enabled = CastleClientBridge.getCastleBoolean("shaderPackPipeline");
+      if (!enabled) {
+         this.disableWorld();
+         this.lastEnabled = false;
+         return false;
+      }
+      this.lastEnabled = true;
+      if (main.getColorTexture() == null || !CastleShaderRuntime.available()) {
+         this.disableWorld();
+         return false;
+      }
+
+      PackPrograms active = ShaderPackManager.activePack();
+      if (active == null || active.programs.isEmpty()) {
+         this.disableWorld();
+         return false;
+      }
+      if (!this.prepare(active)) {
+         this.disableWorld();
+         return false;
+      }
+
+      boolean terrainLinked = false;
+      for (String spec : this.worldSpecs) {
+         if (spec.startsWith("solid|")) {
+            terrainLinked = true;
+            break;
+         }
+      }
+      boolean hasFinal = false;
+      for (String spec : this.passSpecs) {
+         if (spec.startsWith("final|")) {
+            hasFinal = true;
+            break;
+         }
+      }
+      if (!terrainLinked || !hasFinal) {
+         this.disableWorld();
+         return false;
+      }
+
+      this.updateBlockIds(active);
+
+      Minecraft minecraft = Minecraft.getInstance();
+      float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+      Map<String, float[]> values = this.uniforms.build(minecraft, minecraft.gameRenderer,
+         main.width, main.height, partialTick);
+      byte[] blockIds = this.blockIdBytes;
+      int blockRows = this.blockIdRows;
+      if (blockIds == null) {
+         blockIds = ShaderBlockIds.textureBytes();
+         blockRows = ShaderBlockIds.textureRows();
+      }
+      this.worldStarted = CastleShaderRuntime.beginPackWorld(
+         main.width, main.height, this.targetSpec, this.passSpecs, this.worldSpecs, values, this.textures,
+         blockIds, blockRows
+      );
+      return this.worldStarted;
+   }
+
+   /** Called after opaque terrain, before translucent terrain, while a pack is shading the world. */
+   public boolean beforeTranslucent() {
+      return this.worldStarted && CastleShaderRuntime.beforePackTranslucent();
+   }
+
+   /** Called after the frame graph, before the held item, to keep entities for compositing. */
+   public boolean captureWorldFrame(final RenderTarget main) {
+      if (!this.worldStarted || main.getColorTexture() == null || main.getDepthTexture() == null) {
+         return false;
+      }
+      return CastleShaderRuntime.captureWorldFrame(
+         main.getColorTexture(), main.getDepthTexture(), main.width, main.height
+      );
    }
 
    public boolean apply(final RenderTarget main) {
@@ -41,35 +127,25 @@ public final class ShaderPackPipeline {
       }
       this.lastEnabled = enabled;
       if (!enabled || main.getColorTexture() == null || !CastleShaderRuntime.available()) {
+         this.disableWorld();
          return false;
+      }
+
+      if (this.worldStarted) {
+         this.worldStarted = false;
+         if (CastleShaderRuntime.renderPackWorld(
+               main.getColorTexture(), main.getDepthTexture(), main.width, main.height)) {
+            return true;
+         }
       }
 
       PackPrograms active = ShaderPackManager.activePack();
       if (active == null || active.programs.isEmpty()) {
+         this.disableWorld();
          return false;
       }
-
-      int signature = 0;
-      for (PackPrograms.Program program : active.programs) {
-         if (program.gpuProgram != 0) {
-            signature = signature * 31 + program.gpuProgram;
-         }
-      }
-
-      if (this.pack != active) {
-         this.pack = active;
-         this.uniforms = new ShaderPackUniforms(active);
-         this.targetSpec = buildTargetSpec(active);
-         this.textures = buildTextures(active);
-         this.linkedSignature = 0;
-         this.warned = false;
-      }
-      if (signature != this.linkedSignature) {
-         this.passSpecs = buildPassSpecs(active);
-         this.linkedSignature = signature;
-         this.warned = false;
-      }
-      if (signature == 0) {
+      if (!this.prepare(active)) {
+         this.disableWorld();
          return false;
       }
 
@@ -86,6 +162,107 @@ public final class ShaderPackPipeline {
          System.err.println("[shaderpack] beta pipeline did not draw; keeping the vanilla frame");
       }
       return drawn;
+   }
+
+   private boolean prepare(final PackPrograms active) {
+      int signature = 0;
+      for (PackPrograms.Program program : active.programs) {
+         if (program.gpuProgram != 0) {
+            signature = signature * 31 + program.gpuProgram;
+         }
+      }
+      for (PackPrograms.Program program : active.worldPrograms.values()) {
+         if (program != null && program.gpuProgram != 0) {
+            signature = signature * 31 + program.gpuProgram;
+         }
+      }
+      if (active.terrain != null && active.terrain.gpuProgram != 0) {
+         signature = signature * 31 + active.terrain.gpuProgram;
+      }
+      if (active.water != null && active.water.gpuProgram != 0) {
+         signature = signature * 31 + active.water.gpuProgram;
+      }
+
+      if (this.pack != active) {
+         this.pack = active;
+         this.uniforms = new ShaderPackUniforms(active);
+         this.targetSpec = buildTargetSpec(active);
+         this.textures = buildTextures(active);
+         this.linkedSignature = 0;
+         this.warned = false;
+      }
+      if (signature != this.linkedSignature) {
+         this.passSpecs = buildPassSpecs(active);
+         this.worldSpecs = buildWorldSpecs(active);
+         this.linkedSignature = signature;
+         this.warned = false;
+      }
+      return signature != 0;
+   }
+
+   private void updateBlockIds(final PackPrograms active) {
+      if (this.blockIdPack == active && ShaderBlockIds.active) {
+         return;
+      }
+      ShaderBlockIds.build(active.blockProperties, active.log);
+      this.blockIdPack = active;
+      this.blockIdBytes = ShaderBlockIds.textureBytes();
+      this.blockIdRows = ShaderBlockIds.textureRows();
+      boolean changed = !ShaderBlockIds.active;
+      ShaderBlockIds.active = true;
+      if (changed) {
+         this.rebuildSections();
+      }
+   }
+
+   private void disableWorld() {
+      this.worldStarted = false;
+      if (ShaderBlockIds.active) {
+         ShaderBlockIds.active = false;
+         ShaderBlockIds.clear();
+         this.blockIdPack = null;
+         this.rebuildSections();
+      }
+   }
+
+   private void rebuildSections() {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft.level != null) {
+         minecraft.levelExtractor.allChanged();
+      }
+   }
+
+   private static String[] buildWorldSpecs(final PackPrograms pack) {
+      List<String> out = new ArrayList<>();
+      addWorldProgram(out, "solid", pack.worldProgram("gbuffers_terrain_solid"), pack.terrain);
+      addWorldProgram(out, "cutout", pack.worldProgram("gbuffers_terrain_cutout"), pack.terrain);
+      PackPrograms.Program water = pack.water;
+      if (water == null) {
+         water = pack.worldProgram("gbuffers_water");
+      }
+      addWorldProgram(out, "water", water, pack.terrain);
+      return out.toArray(new String[0]);
+   }
+
+   private static void addWorldProgram(final List<String> out, final String kind,
+      final PackPrograms.Program preferred, final PackPrograms.Program fallback) {
+      PackPrograms.Program program = preferred != null ? preferred : fallback;
+      if (program == null || program.gpuProgram == 0) {
+         return;
+      }
+      StringBuilder buffers = new StringBuilder();
+      if (program.drawBuffers != null) {
+         for (int i = 0; i < program.drawBuffers.length; i++) {
+            if (i > 0) {
+               buffers.append(',');
+            }
+            buffers.append(program.drawBuffers[i]);
+         }
+      }
+      out.add(kind + "|" + program.gpuProgram + "|" + buffers + "|"
+         + (program.blend == null ? "" : program.blend) + "|"
+         + program.scaleX + "|" + program.scaleY + "|"
+         + (program.alphaTest == null ? "" : program.alphaTest));
    }
 
    private static String buildTargetSpec(final PackPrograms pack) {
@@ -110,7 +287,7 @@ public final class ShaderPackPipeline {
    }
 
    private static String[] buildPassSpecs(final PackPrograms pack) {
-      java.util.List<String> passes = new java.util.ArrayList<>();
+      List<String> passes = new ArrayList<>();
       for (PackPrograms.Program program : pack.programs) {
          if (program.gpuProgram == 0) {
             continue;

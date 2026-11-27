@@ -36,6 +36,9 @@ import com.mojang.blaze3d.systems.TransientMemory;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
+import net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime;
+import net.minecraft.client.renderer.RenderPipelines;
+
 import org.joml.Vector4fc;
 import org.teavm.jso.typedarrays.Int8Array;
 import org.teavm.jso.typedarrays.Uint8Array;
@@ -229,7 +232,8 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 
 		ScissorState scissorState = new ScissorState();
 		scissorState.enable(descriptor.renderArea.x(), descriptor.renderArea.y(), descriptor.renderArea.width(), descriptor.renderArea.height());
-		return new WebGL2RenderPass(this, this.device, depthAttachment != null, colorTextures.size(), scissorState);
+		return new WebGL2RenderPass(this, this.device, depthAttachment != null, colorTextures.size(), scissorState,
+				colorTextures, depthTex, colorMipLevel);
 	}
 
 	@Override
@@ -608,6 +612,13 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 		if (defaultIndexType == null) {
 			defaultIndexType = IndexType.SHORT;
 		}
+		if (CastleShaderRuntime.packWorldActive()) {
+			String kind = packTerrainKind(renderPass.pipeline.info());
+			if (kind != null && this.drawPackTerrain(renderPass, draws, defaultIndexBuffer, defaultIndexType,
+					uniformArgument, multiDrawRows, kind)) {
+				return;
+			}
+		}
 		if (multiDrawRows != null && this.device.multiDraw() && renderPass.pipeline != null && renderPass.pipeline.drawRows()) {
 			if (this.multiDrawTerrain(renderPass, draws, multiDrawRows)) {
 				return;
@@ -643,6 +654,113 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 			}
 			this.drawFromBuffers(renderPass, draw.baseVertex(), draw.firstIndex(), draw.indexCount(), indexType, renderPass.pipeline, 1);
 		}
+	}
+
+	private static String packTerrainKind(final RenderPipeline pipeline) {
+		if (pipeline == RenderPipelines.SOLID_TERRAIN || pipeline == RenderPipelines.SOLID_TERRAIN_MULTIDRAW) {
+			return "solid";
+		}
+		if (pipeline == RenderPipelines.CUTOUT_TERRAIN || pipeline == RenderPipelines.CUTOUT_TERRAIN_MULTIDRAW) {
+			return "cutout";
+		}
+		if (pipeline == RenderPipelines.TRANSLUCENT_TERRAIN
+				|| pipeline == RenderPipelines.TRANSLUCENT_TERRAIN_MULTIDRAW) {
+			return "water";
+		}
+		return null;
+	}
+
+	private int packTextureHandle(final WebGL2RenderPass renderPass, final String name) {
+		WebGL2RenderPass.TextureViewAndSampler view = renderPass.samplers.get(name);
+		if (view == null) {
+			return 0;
+		}
+		return GlApi.registerExternalTexture(view.view().texture().glId());
+	}
+
+	/**
+	 * Draws the current terrain group into the pack's G-buffer instead of the
+	 * vanilla target. Always uses one draw per section so the per-section
+	 * ChunkSection UBO (chunk origin + visibility) is bound for every draw.
+	 */
+	private <T> boolean drawPackTerrain(final WebGL2RenderPass renderPass,
+			final java.util.Collection<com.mojang.blaze3d.systems.RenderPass.Draw<T>> draws,
+			final GpuBuffer defaultIndexBuffer, final IndexType defaultIndexType, final T uniformArgument,
+			final @org.jspecify.annotations.Nullable ByteBuffer multiDrawRows, final String kind) {
+		CastleShaderPackPipeline pack = CastleShaderRuntime.pipeline();
+		int atlas = this.packTextureHandle(renderPass, "Sampler0");
+		int lightmap = this.packTextureHandle(renderPass, "Sampler2");
+		if (!pack.beginWorldDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
+			return false;
+		}
+		WebGL2RenderPass.TextureViewAndSampler atlasView = renderPass.samplers.get("Sampler0");
+		if (atlasView != null && pack.worldAtlasUnit() >= 0) {
+			this.gl.bindSampler(pack.worldAtlasUnit(), atlasView.sampler().getId());
+		}
+		WebGL2RenderPass.TextureViewAndSampler lightmapView = renderPass.samplers.get("Sampler2");
+		if (lightmapView != null && pack.worldLightmapUnit() >= 0) {
+			this.gl.bindSampler(pack.worldLightmapUnit(), lightmapView.sampler().getId());
+		}
+		pack.setWorldChunk(kind);
+		int mode = WebGL2Const.toGl(renderPass.pipeline.info().getPrimitiveTopology());
+		for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
+			IndexType indexType = draw.indexType() == null ? defaultIndexType : draw.indexType();
+			renderPass.setVertexBuffer(draw.slot(), draw.vertexBuffer().slice());
+			renderPass.setIndexBuffer(draw.indexBuffer() == null ? defaultIndexBuffer : draw.indexBuffer(), indexType);
+			java.util.function.BiConsumer<T, com.mojang.blaze3d.systems.RenderPass.UniformUploader> uploader = draw.uniformUploaderConsumer();
+			if (uploader != null) {
+				uploader.accept(uniformArgument, (name, buffer) -> {
+					WebGL2Uniform u = renderPass.pipeline.program().getUniform(name);
+					if (u instanceof WebGL2Uniform.Ubo ubo) {
+						bindUbo(ubo, buffer);
+					}
+				});
+			}
+			this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(
+					renderPass.pipeline.info().getVertexFormatBindings(), renderPass.vertexBuffers,
+					draw.baseVertex(), this.lastVertexArray);
+			renderPass.vertexBufferDirty = false;
+			if (renderPass.indexBuffer == null) {
+				continue;
+			}
+			this.gl.bindBuffer(WebGL2Const.GL_ELEMENT_ARRAY_BUFFER,
+					((WebGL2Buffer)renderPass.indexBuffer).handle());
+			this.gl.drawElementsInstanced(mode, draw.indexCount(), WebGL2Const.toGl(indexType),
+					draw.firstIndex() * indexType.bytes, 1);
+			++this.drawCallsTotal;
+		}
+		this.restoreRenderTarget(renderPass);
+		return true;
+	}
+
+	/** Rebinds the pass's own framebuffer and invalidates the draw-state caches. */
+	private void restoreRenderTarget(final WebGL2RenderPass renderPass) {
+		this.bindColorDepthFbo(this.drawFbo, WebGL2Const.GL_FRAMEBUFFER, renderPass.passColorTextures(),
+				renderPass.passColorMipLevel(), renderPass.passDepthTexture(), 0);
+		int width = 0;
+		int height = 0;
+		for (WebGL2Texture texture : renderPass.passColorTextures()) {
+			if (texture != null) {
+				width = texture.getWidth(0);
+				height = texture.getHeight(0);
+				break;
+			}
+		}
+		if (width == 0 && renderPass.passDepthTexture() != null) {
+			width = renderPass.passDepthTexture().getWidth(0);
+			height = renderPass.passDepthTexture().getHeight(0);
+		}
+		if (width > 0 && height > 0) {
+			this.gl.viewport(0, 0, width, height);
+		}
+		if (renderPass.isScissorEnabled()) {
+			this.gl.enable(WebGL2Const.GL_SCISSOR_TEST);
+			this.gl.scissor(renderPass.getScissorX(), renderPass.getScissorY(), renderPass.getScissorWidth(),
+					renderPass.getScissorHeight());
+		}
+		this.lastDrawBufferCount = -1;
+		this.lastProgram = null;
+		this.lastPipeline = null;
 	}
 
 	/**

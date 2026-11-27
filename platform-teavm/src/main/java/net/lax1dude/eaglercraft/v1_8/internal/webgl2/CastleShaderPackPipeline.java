@@ -589,9 +589,13 @@ public final class CastleShaderPackPipeline {
 		GlApi.glDepthFunc(GL_LEQUAL);
 		GlApi.glDepthMask(!water);
 		GlApi.glColorMask(true, true, true, true);
-		if (water || !this.worldBlendByKind.getOrDefault(kind, "").isEmpty()) {
+		// Match the reference runtime: only blend when the pack declares a blend
+		// override. Photon's gbuffers_water has blend=off; its composite pass does
+		// the water transparency using the colour target's alpha.
+		String blend = this.worldBlendByKind.getOrDefault(kind, "");
+		if (blend != null && !blend.isEmpty()) {
 			GlApi.glEnable(GL_BLEND);
-			this.applyWorldBlend(this.worldBlendByKind.getOrDefault(kind, ""), water);
+			this.applyWorldBlend(blend, water);
 		} else {
 			GlApi.glDisable(GL_BLEND);
 		}
@@ -739,10 +743,23 @@ public final class CastleShaderPackPipeline {
 
 	private int resolveWorldTexture(final int program, final String sampler, final int samplerType,
 			final int[] writtenBuffers, final int atlasTexture, final int lightmapTexture) {
-		if (sampler.startsWith("colortex") || sampler.startsWith("depthtex")
-				|| sampler.startsWith("gaux")) {
-			// These alias the pack FBO/depth while terrain is being drawn. Binding
-			// them creates a framebuffer feedback loop; white is a safe stand-in.
+		if (sampler.startsWith("depthtex")) {
+			// The depth texture is attached to the draw FBO; sampling it would form
+			// a feedback loop. Terrain/water never need the current depth.
+			return 0;
+		}
+		if (sampler.startsWith("colortex")) {
+			try {
+				int index = Integer.parseInt(sampler.substring("colortex".length()));
+				if (writtenBuffers != null && contains(writtenBuffers, index)) {
+					return 0; // attached to the draw FBO
+				}
+				return this.resolveTexture(program, sampler, samplerType, null);
+			} catch (NumberFormatException ignored) {
+				return 0;
+			}
+		}
+		if (sampler.startsWith("gaux")) {
 			return 0;
 		}
 		switch (sampler) {

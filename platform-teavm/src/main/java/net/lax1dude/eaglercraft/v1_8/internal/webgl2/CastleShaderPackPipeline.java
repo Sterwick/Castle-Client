@@ -1593,6 +1593,11 @@ public final class CastleShaderPackPipeline {
 			}
 		}
 		GlApi.glDrawBuffers(attachments);
+		if (GlApi.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+			System.out.println("[shaderpack] pass " + pass.name + " framebuffer incomplete, skipped");
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			return;
+		}
 		GlApi.glViewport(0, 0, first.width, first.height);
 		GlApi.glDisable(GL_BLEND);
 		GlApi.glDisable(GL_DEPTH_TEST);
@@ -1954,6 +1959,13 @@ public final class CastleShaderPackPipeline {
 
 	private void copyTarget(final Target destination, final Target source) {
 		if (destination == null || source == null) {
+			return;
+		}
+		// A shader copy works for every colortex format; blitting R11F/RG16F/
+		// R32F is rejected by some ANGLE/D3D configurations and silently produced
+		// a black scene buffer.
+		if (this.copyProgram != 0) {
+			this.copyColorToTarget(destination, source.texture, source.width, source.height);
 			return;
 		}
 		GlApi.glBindFramebuffer(GL_READ_FRAMEBUFFER, source.framebuffer);

@@ -173,12 +173,6 @@ public final class MeshWorkerRuntime {
 	}
 
 	public static boolean isReady() {
-		// Castle Client: pack world programs tag section vertices with block ids and
-		// face normals from process-wide tables. Mesh workers are separate isolates
-		// without those tables, so bake inline while a pack shades the world.
-		if (net.minecraft.client.castle.shaderpack.ShaderBlockIds.active) {
-			return false;
-		}
 		return bridge != null && bridge.isReady();
 	}
 

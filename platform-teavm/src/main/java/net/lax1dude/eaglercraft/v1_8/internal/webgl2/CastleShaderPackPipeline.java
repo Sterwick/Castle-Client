@@ -268,6 +268,8 @@ public final class CastleShaderPackPipeline {
 
 		try {
 			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
+				System.out.println("[shaderpack] ensureTargets failed (" + this.width + "x"
+					+ this.height + ", float=" + this.useFloatTargets + ")");
 				return false;
 			}
 			this.uploadImages(textures);
@@ -337,6 +339,8 @@ public final class CastleShaderPackPipeline {
 		}
 		try {
 			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
+				System.out.println("[shaderpack] ensureTargets failed (" + this.width + "x"
+					+ this.height + ", float=" + this.useFloatTargets + ")");
 				return false;
 			}
 			this.uploadImages(textures);
@@ -1007,9 +1011,11 @@ public final class CastleShaderPackPipeline {
 		// adapter cannot render to RGBA16F.
 		this.useFloatTargets = true;
 		if (!this.createAllTargets(lines)) {
+			System.out.println("[shaderpack] declared target formats failed; retrying RGBA8");
 			this.releaseTargets();
 			this.useFloatTargets = false;
 			if (!this.createAllTargets(lines)) {
+				System.out.println("[shaderpack] RGBA8 target retry failed");
 				return false;
 			}
 		}
@@ -1052,6 +1058,8 @@ public final class CastleShaderPackPipeline {
 			int h = relative ? Math.max(1, Math.round(this.height * sizeH)) : Math.max(1, (int)sizeH);
 			Target target = this.createColorTarget(index, w, h, mipmap, nearest, format);
 			if (target == null) {
+				System.out.println("[shaderpack] color target " + index + " " + w + "x" + h
+					+ " format=" + format + " failed (float=" + this.useFloatTargets + ")");
 				return false;
 			}
 			target.clear = clear;

@@ -221,11 +221,7 @@ public final class ShaderPackPipeline {
       this.blockIdPack = active;
       this.blockIdBytes = ShaderBlockIds.textureBytes();
       this.blockIdRows = ShaderBlockIds.textureRows();
-      boolean changed = !ShaderBlockIds.active;
       ShaderBlockIds.active = true;
-      if (changed) {
-         this.rebuildSections();
-      }
    }
 
    private void reportWorld(final String line) {
@@ -234,6 +230,7 @@ public final class ShaderPackPipeline {
          return;
       }
       this.lastWorldLine = value;
+      System.out.println("[shaderpack] " + value);
       CastleClientBridge.setShaderPackStatus(ShaderPackManager.status() + "\n" + value);
    }
 
@@ -243,7 +240,6 @@ public final class ShaderPackPipeline {
          ShaderBlockIds.active = false;
          ShaderBlockIds.clear();
          this.blockIdPack = null;
-         this.rebuildSections();
       }
    }
 

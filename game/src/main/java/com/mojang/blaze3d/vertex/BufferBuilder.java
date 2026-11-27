@@ -303,10 +303,12 @@ public class BufferBuilder implements VertexConsumer {
    ) {
       if (this.blockFormat) {
          long pointer = this.beginVertex();
-         int light = lightCoords;
+         // Face bits are masked out by vanilla's lightmap sampler, so they can
+         // be written unconditionally (including by the mesh worker, which has no
+         // block-id table). Block ids are only available for inline meshing.
+         int light = lightCoords | net.minecraft.client.castle.shaderpack.ShaderBlockIds.normalBits(nx, ny, nz);
          if (net.minecraft.client.castle.shaderpack.ShaderBlockIds.compiling) {
-            light |= net.minecraft.client.castle.shaderpack.ShaderBlockIds.current
-               | net.minecraft.client.castle.shaderpack.ShaderBlockIds.normalBits(nx, ny, nz);
+            light |= net.minecraft.client.castle.shaderpack.ShaderBlockIds.current;
          }
          PlatformVertexWriter.writeBlockVertex(pointer, x, y, z, color, u, v, light);
       } else if (this.entityFormat) {

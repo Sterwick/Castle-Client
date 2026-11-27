@@ -1109,11 +1109,13 @@ public final class GlApi {
 	/** Pack texture uploads are tightly packed; clear row-length/skip state left by copies. */
 	private static void resetUnpackState() {
 		gl.pixelStorei(3317, 4);   // GL_UNPACK_ALIGNMENT
-		gl.pixelStorei(3410, 0);   // GL_UNPACK_ROW_LENGTH
+		gl.pixelStorei(3314, 0);   // GL_UNPACK_ROW_LENGTH
+		gl.pixelStorei(3315, 0);   // GL_UNPACK_SKIP_ROWS
+		gl.pixelStorei(3316, 0);   // GL_UNPACK_SKIP_PIXELS
 		gl.pixelStorei(32878, 0);  // GL_UNPACK_IMAGE_HEIGHT
-		gl.pixelStorei(3314, 0);   // GL_UNPACK_SKIP_ROWS
-		gl.pixelStorei(3315, 0);   // GL_UNPACK_SKIP_PIXELS
-		gl.pixelStorei(32876, 0);  // GL_UNPACK_SKIP_IMAGES
+		gl.pixelStorei(32877, 0);  // GL_UNPACK_SKIP_IMAGES
+		gl.pixelStorei(37440, 0); // GL_UNPACK_FLIP_Y_WEBGL
+		gl.pixelStorei(37441, 0); // GL_UNPACK_PREMULTIPLY_ALPHA_WEBGL
 		unpackAlignmentShadow = 4;
 		unpackSkipPixelsShadow = 0;
 		unpackImageHeightShadow = 0;

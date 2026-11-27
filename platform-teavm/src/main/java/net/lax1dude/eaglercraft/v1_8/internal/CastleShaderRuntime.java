@@ -5,6 +5,7 @@ import java.util.Map;
 import com.mojang.blaze3d.textures.GpuTexture;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.GlApi;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.GlslFixer;
+import net.lax1dude.eaglercraft.v1_8.internal.webgl2.ShaderVaryingPacker;
 import net.lax1dude.eaglercraft.v1_8.internal.webgl2.WebGL2Texture;
 import org.teavm.jso.webgl.WebGLTexture;
 
@@ -36,6 +37,10 @@ public final class CastleShaderRuntime {
 		if (!available() || vertex == null || fragment == null) {
 			return 0;
 		}
+		int varyingBudget = varyingBudget();
+		String[] packedVaryings = ShaderVaryingPacker.pack(vertex, fragment, varyingBudget);
+		vertex = packedVaryings[0];
+		fragment = packedVaryings[1];
 
 		int vs = 0;
 		int fs = 0;
@@ -56,7 +61,8 @@ public final class CastleShaderRuntime {
 			GlApi.glAttachShader(program, fs);
 			GlApi.glLinkProgram(program);
 			if (GlApi.glGetProgrami(program, LINK_STATUS) == 0) {
-				LAST_ERROR = "link failed: " + trim(GlApi.glGetProgramInfoLog(program));
+				LAST_ERROR = "link failed (varying budget " + varyingBudget + "): "
+					+ trim(GlApi.glGetProgramInfoLog(program));
 				LOGS.put(program, LAST_ERROR);
 				GlApi.glDeleteProgram(program);
 				return 0;
@@ -81,6 +87,18 @@ public final class CastleShaderRuntime {
 			if (fs != 0) {
 				GlApi.glDeleteShader(fs);
 			}
+		}
+	}
+
+	private static final int GL_MAX_VARYING_VECTORS = 0x8DFC;
+	private static final int MIN_VARYING_BUDGET = 15;
+
+	private static int varyingBudget() {
+		try {
+			int limit = GlApi.glGetInteger(GL_MAX_VARYING_VECTORS);
+			return limit > 0 ? limit : MIN_VARYING_BUDGET;
+		} catch (Throwable throwable) {
+			return MIN_VARYING_BUDGET;
 		}
 	}
 

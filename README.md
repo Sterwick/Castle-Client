@@ -325,7 +325,10 @@ appended to the same grid.
 preprocesses and translates the GLSL to ES 3.00, compiles and links each program
 on the real WebGL2 context, and reports the pass count, GPU links and errors in
 the card. The card can also preview the pack's `final` full-screen pass over the
-world; terrain/water/shadows are still vanilla until the next stage. The heavyweight option-file scan is temporarily skipped in this phase;
+world; terrain/water/shadows are still vanilla until the next stage. When a pass
+declares more varying vectors than the WebGL2 minimum, the bridge packs its
+float varyings into tightly packed `vec4` arrays and rebuilds them in the
+fragment shader, so heavy packs such as Photon can link all of their passes. The heavyweight option-file scan is temporarily skipped in this phase;
 it is the next compiler task. This is the loader/compiler half of shader-pack support; the
 world renderer, shadow maps and composite pipeline are not wired up yet, so a
 loaded pack does not change the picture.

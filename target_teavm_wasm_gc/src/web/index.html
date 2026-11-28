@@ -568,13 +568,6 @@
 			color: #555;
 			font-size: 14px;
 		}
-		.castle-mod-empty {
-			min-height: 104px;
-			border: 2px dashed #3b3b3b;
-			background: #2e2e2e;
-			box-shadow: none;
-			pointer-events: none;
-		}
 		@media (max-width: 520px) {
 			#castle-mod-panel { width: calc(100vw - 20px); height: min(90vh, 760px); }
 			#castle-mod-header { padding: 11px 14px; font-size: 16px; }
@@ -1277,7 +1270,6 @@
 				["world", "World"],
 				["misc", "Misc"]
 			];
-			var EMPTY_SLOTS = 10;
 			var BUILTIN_MODS = [
 				{ id: "fullbright", name: "Fullbright", flag: "fullbright", category: "gui",
 					description: "Maxes out the lightmap past the vanilla gamma limit.",
@@ -1661,6 +1653,10 @@
 					description: "Removes the dark box behind chat, like Incari's Clear Chat.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("clearChat", on); } },
+				{ id: "wavey-capes", name: "Wavey Capes", flag: "waveyCapes", category: "misc",
+					description: "Makes player capes ripple in the wind instead of hanging stiffly.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("waveyCapes", on); } },
 				{ id: "custom-scoreboard", name: "Custom Scoreboard", flag: "customScoreboard", category: "gui",
 					description: "Moves and scales the server scoreboard. Right-click for horizontal and vertical offsets and scale.",
 					enabled: true,
@@ -1724,14 +1720,6 @@
 					});
 					list.appendChild(row);
 				});
-				if (!query && category === "all") {
-					for (var i = 0; i < EMPTY_SLOTS; i++) {
-						var empty = document.createElement("div");
-						empty.className = "castle-mod-empty";
-						empty.setAttribute("aria-hidden", "true");
-						list.appendChild(empty);
-					}
-				}
 			}
 			function screenshotDb() {
 				if (screenshotDbPromise) return screenshotDbPromise;
@@ -2356,6 +2344,7 @@
 			}
 			window.CastleClient.customFontName = String(savedCustomFont);
 			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
+			window.CastleClient.waveyCapes = state["wavey-capes"] === undefined ? false : !!state["wavey-capes"];
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];
 			window.CastleClient.lightweightShaders = state["lightweight-shaders"] === undefined ? false : !!state["lightweight-shaders"];
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";

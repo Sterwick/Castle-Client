@@ -64,6 +64,9 @@ mkdir -p "$WEB" "$WEB/lang"
 #    — server worker + mesh pool — is spawned from)
 cp "$SRC/index.html" "$WEB/index.html"
 cp "$SRC/worker-bootstrap.js" "$WEB/worker-bootstrap.js"
+if [ -f "$SRC/wispcraft.js" ]; then
+	cp "$SRC/wispcraft.js" "$WEB/wispcraft.js"
+fi
 cp "$REPO/game/src/main/resources/pack.png" "$WEB/favicon.png"
 
 # Bundled shader packs (selectable from the Shader Packs card). The packs are
@@ -106,6 +109,9 @@ BUILD_INPUTS=(
 	"$SRC/index.html"
 	"$SRC/worker-bootstrap.js"
 )
+if [ -f "$SRC/wispcraft.js" ]; then
+	BUILD_INPUTS+=("$SRC/wispcraft.js")
+fi
 if [ "$SERVER_WORKER_AVAILABLE" = true ]; then
 	BUILD_INPUTS+=("$SERVER_GEN/server-worker.wasm")
 fi

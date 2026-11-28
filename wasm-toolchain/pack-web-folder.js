@@ -35,6 +35,7 @@ const REQUIRED = [
   "classes.wasm",
   "classes.wasm-runtime.js",
   "worker-bootstrap.js",
+  "wispcraft.js",
   "favicon.png",
   "assets.epk",
   "sounds.epk",

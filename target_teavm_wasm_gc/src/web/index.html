@@ -574,7 +574,12 @@
 			#castle-mod-list { grid-template-columns: minmax(0, 1fr); padding: 9px; }
 			.castle-mod-row { padding: 10px 12px; }
 		}
+
+		/* WispCraft's overlay is injected outside the mod panel; keep it above the game/canvas. */
+		#backdrop_blur { z-index: 2147483000 !important; }
+		#settings_ui { z-index: 2147483001 !important; }
 	</style>
+		<script type="text/javascript" src="wispcraft.js"></script>
 		<script type="text/javascript">
 				/* ===== Castle Client :: mod menu ===== */
 		(function () {
@@ -1102,11 +1107,33 @@
 				var status = String((window.CastleClient && window.CastleClient.shaderPackStatus) || "No shader pack loaded.");
 				box.innerHTML = status.split("\n").map(esc).join("<br>");
 			}
+			function connectWispcraftInline() {
+				var w = globalThis.wispcraft;
+				if (!w || typeof w.signInDeviceCode !== "function") {
+					setWispcraftStatus("WispCraft is not loaded, so Microsoft sign-in is unavailable.");
+					return;
+				}
+				setWispcraftStatus("Requesting a Microsoft sign-in code...");
+				w.signInDeviceCode(function (code, link) {
+					setWispcraftStatus("Enter code " + code + " at", link);
+				}).then(function (user) {
+					setWispcraftStatus(user && user.name
+						? "Signed in as " + user.name
+						: "Signed in with Microsoft.");
+				}).catch(function (error) {
+					setWispcraftStatus("Microsoft sign-in failed: " + error);
+				});
+			}
 			function openWispcraftSettingsUI() {
 				var w = globalThis.wispcraft;
-				if (w && typeof w.showSettingsUI === "function") {
-					w.showSettingsUI();
+				if (!w || typeof w.showSettingsUI !== "function") {
+					return;
 				}
+				// WispCraft's overlay has a low z-index; close the mod menu so it is
+				// not hidden behind the panel.
+				try { closeSettings(); } catch (e) {}
+				try { close(); } catch (e) {}
+				w.showSettingsUI();
 			}
 			function disconnectWispcraftAccount() {
 				var w = globalThis.wispcraft;
@@ -1118,12 +1145,26 @@
 					a.msToken = "";
 				}
 				try { localStorage["wispcraft_last_used_account"] = "no-account"; } catch (e) {}
+				setWispcraftStatus("Disconnected. Joining with the cracked/offline name.");
+			}
+			function setWispcraftStatus(text, link) {
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.wispcraftStatus = text || "";
+				window.CastleClient.wispcraftStatusLink = link || "";
 				refreshWispcraftInfo();
 			}
 			function refreshWispcraftInfo() {
 				if (!settingsBody) return;
 				var box = settingsBody.querySelector('[data-castle-info="wispcraft"]');
 				if (!box) return;
+				var status = String((window.CastleClient && window.CastleClient.wispcraftStatus) || "");
+				if (status) {
+					var link = String((window.CastleClient && window.CastleClient.wispcraftStatusLink) || "");
+					box.innerHTML = esc(status) + (link
+						? ' <a href="' + esc(link) + '" target="_blank" rel="noopener">microsoft.com/link</a>'
+						: "");
+					return;
+				}
 				var w = globalThis.wispcraft;
 				var user = w && w.authstore && w.authstore.user;
 				var enabled = !!(window.CastleClient && window.CastleClient.wispcraft);
@@ -1139,7 +1180,7 @@
 				} else if (setting.action === "clearShaderPack") {
 					clearShaderPack();
 				} else if (setting.action === "connectWispcraft") {
-					openWispcraftSettingsUI();
+					connectWispcraftInline();
 				} else if (setting.action === "openWispcraftSettings") {
 					openWispcraftSettingsUI();
 				} else if (setting.action === "disconnectWispcraft") {
@@ -2397,6 +2438,8 @@
 			window.CastleClient.waveyCapes = state["wavey-capes"] === undefined ? false : !!state["wavey-capes"];
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];
 			window.CastleClient.wispcraft = state["wispcraft"] === undefined ? false : !!state["wispcraft"];
+			window.CastleClient.wispcraftStatus = "";
+			window.CastleClient.wispcraftStatusLink = "";
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;
 			// No test-render switch: the card's own on/off state controls the pipeline.

@@ -362,11 +362,14 @@ switch. When a server's pinged protocol differs from this client's protocol, it
 loads ViaVersion/ViaBackwards on the connector thread and installs the
 translation stage on that connection's Netty pipeline.
 
-**WispCraft** is a Misc mod, off by default. Its settings (right-click the card)
-open the WispCraft account UI, where the Microsoft device-code sign-in happens.
-While it is on, WISP connections use the signed-in Microsoft profile; while it
-is off, they use the cracked/offline name. **Disconnect** clears the active
-WispCraft tokens without deleting the saved account list.
+**WispCraft** is a Misc mod, off by default. Right-click the card for
+**Connect**, **Disconnect** and **Open settings**. **Connect** requests a
+Microsoft device code and shows it in the card together with the
+`microsoft.com/link` page, so no popup is needed; this build bundles WispCraft
+(without its global WebSocket replacement, since Castle has its own Wisp
+transport). While the mod is on, WISP connections use the signed-in Microsoft
+profile; while it is off, they use the cracked/offline name. **Disconnect**
+clears the active WispCraft tokens without deleting the saved account list.
 
 ### Bundled shader credits
 

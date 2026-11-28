@@ -748,6 +748,7 @@ public final class CastleShaderPackPipeline {
 			}
 			GlApi.glActiveTexture(GL_TEXTURE0 + unit);
 			GlApi.glBindTexture(samplerTarget, texture);
+			GlApi.glBindSampler(unit, 0);
 			GlApi.glUniform1i(this.location(program, name), unit);
 			if (base.equals("gtexture") || base.equals("texture") || base.equals("tex")) {
 				this.worldAtlasUnit = unit;
@@ -860,6 +861,7 @@ public final class CastleShaderPackPipeline {
 		int location = this.location(program, "castle_source");
 		GlApi.glActiveTexture(GL_TEXTURE0);
 		GlApi.glBindTexture(GL_TEXTURE_2D, sourceTexture);
+		GlApi.glBindSampler(0, 0);
 		GlApi.glUniform1i(location, 0);
 		this.drawFullscreen(program);
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -1042,6 +1044,7 @@ public final class CastleShaderPackPipeline {
 		int location = this.location(this.compositeProgram, name);
 		GlApi.glActiveTexture(GL_TEXTURE0 + unit);
 		GlApi.glBindTexture(GL_TEXTURE_2D, texture);
+		GlApi.glBindSampler(unit, 0);
 		GlApi.glUniform1i(location, unit);
 	}
 
@@ -1571,6 +1574,7 @@ public final class CastleShaderPackPipeline {
 		int location = this.location(program, "castle_source");
 		GlApi.glActiveTexture(GL_TEXTURE0);
 		GlApi.glBindTexture(GL_TEXTURE_2D, source.texture);
+		GlApi.glBindSampler(0, 0);
 		GlApi.glUniform1i(location, 0);
 		this.drawFullscreen(program);
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -1636,6 +1640,7 @@ public final class CastleShaderPackPipeline {
 		int location = this.location(this.depthFlipProgram, "castle_depth");
 		GlApi.glActiveTexture(GL_TEXTURE0);
 		GlApi.glBindTexture(GL_TEXTURE_2D, mainDepthTexture);
+		GlApi.glBindSampler(0, 0);
 		GlApi.glUniform1i(location, 0);
 		this.drawFullscreen(this.depthFlipProgram);
 		GlApi.glDepthFunc(GL_LEQUAL);
@@ -1818,6 +1823,8 @@ public final class CastleShaderPackPipeline {
 			}
 			GlApi.glActiveTexture(GL_TEXTURE0 + unit);
 			GlApi.glBindTexture(samplerTarget, texture);
+			// Do not inherit a compare/mipmap sampler object from the world draw.
+			GlApi.glBindSampler(unit, 0);
 			GlApi.glUniform1i(this.location(program, name), unit);
 			unit++;
 		}

@@ -33,6 +33,15 @@ The shader-pack parser and GLSL compiler under
 extension interfaces and `CastleShaderRuntime`; they are used to validate and
 link uploaded packs in this phase.
 
+## ViaVersion / ViaBackwards
+
+The `incari.via` classes under `game/src/main/java/incari/via/` are adapted from
+[incari-client](https://github.com/incari-client/incari-client) (GPLv3; see that
+repository's licence and ADR 0017). The runtime also depends on
+`com.viaversion:viaversion-common` and `com.viaversion:viabackwards-common`,
+which are GPLv3. Castle Client's Via mod only enables/disables this background
+translation stage; Via remains the work of the ViaVersion authors.
+
 ## Bundled shader packs
 
 The four zips in `shaderpacks/` are third-party shader packs redistributed

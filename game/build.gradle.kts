@@ -23,6 +23,9 @@ dependencies {
 	implementation("com.mojang:logging:1.7.12")
 	implementation("com.mojang:patchy:2.2.10")
 	implementation("com.mojang:text2speech:1.19.12")
+	// ViaVersion/ViaBackwards for cross-version server joins (background Via mod).
+	implementation("com.viaversion:viaversion-common:5.12.2")
+	implementation("com.viaversion:viabackwards-common:5.12.2")
 	implementation("commons-codec:commons-codec:1.22.0")
 	implementation("commons-io:commons-io:2.20.0")
 	implementation("io.netty:netty-buffer:4.2.15.Final")

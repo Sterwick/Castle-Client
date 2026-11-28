@@ -1102,11 +1102,48 @@
 				var status = String((window.CastleClient && window.CastleClient.shaderPackStatus) || "No shader pack loaded.");
 				box.innerHTML = status.split("\n").map(esc).join("<br>");
 			}
+			function openWispcraftSettingsUI() {
+				var w = globalThis.wispcraft;
+				if (w && typeof w.showSettingsUI === "function") {
+					w.showSettingsUI();
+				}
+			}
+			function disconnectWispcraftAccount() {
+				var w = globalThis.wispcraft;
+				if (!w) return;
+				var a = w.authstore;
+				if (a) {
+					a.user = null;
+					a.yggToken = "";
+					a.msToken = "";
+				}
+				try { localStorage["wispcraft_last_used_account"] = "no-account"; } catch (e) {}
+				refreshWispcraftInfo();
+			}
+			function refreshWispcraftInfo() {
+				if (!settingsBody) return;
+				var box = settingsBody.querySelector('[data-castle-info="wispcraft"]');
+				if (!box) return;
+				var w = globalThis.wispcraft;
+				var user = w && w.authstore && w.authstore.user;
+				var enabled = !!(window.CastleClient && window.CastleClient.wispcraft);
+				box.textContent = !enabled
+					? "Off: joining with the cracked/offline name."
+					: (user && user.name
+						? "Microsoft account: " + user.name
+						: "No Microsoft account connected. Use Connect... to sign in through WispCraft.");
+			}
 			function runSettingAction(mod, setting) {
 				if (setting.action === "uploadShaderPack") {
 					uploadShaderPackFile();
 				} else if (setting.action === "clearShaderPack") {
 					clearShaderPack();
+				} else if (setting.action === "connectWispcraft") {
+					openWispcraftSettingsUI();
+				} else if (setting.action === "openWispcraftSettings") {
+					openWispcraftSettingsUI();
+				} else if (setting.action === "disconnectWispcraft") {
+					disconnectWispcraftAccount();
 				} else if (setting.action === "uploadMusic") {
 					uploadMusicFile();
 				} else if (setting.action === "playMusic") {
@@ -1250,6 +1287,7 @@
 					if (!settingsMod || settingsMod !== mod) { stopSettingsRefresh(); return; }
 					if (mod.id === "schematics") refreshSchematicInfo();
 					if (mod.id === "shader-packs") refreshShaderPackInfo();
+					if (mod.id === "wispcraft") refreshWispcraftInfo();
 					if (mod.id === "waypoints") refreshWaypointList();
 				}, 600);
 			}
@@ -1506,10 +1544,10 @@
 							window.CastleClient.shaderPackPipeline = !!on;
 						}
 					} },
-				{ id: "lightweight-shaders", name: "Lightweight Shaders", flag: "lightweightShaders", category: "misc",
-					description: "Toggles the bundled ReShaded resource pack. It changes the vanilla shaders/textures only; it is not an OptiFine/Iris shader pack.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("lightweightShaders", on); } },
+				{ id: "viaversion", name: "ViaVersion", flag: "viaVersion", category: "misc",
+					description: "Runs ViaVersion in the background so servers on other Minecraft versions can be joined.",
+					enabled: true,
+					onToggle: function (on) { setModFlag("viaVersion", on); } },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
 					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost.",
 					enabled: false,
@@ -1657,6 +1695,15 @@
 					description: "Makes player capes ripple in the wind instead of hanging stiffly.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("waveyCapes", on); } },
+				{ id: "wispcraft", name: "WispCraft", flag: "wispcraft", category: "misc",
+					description: "Right-click for account settings. On uses your Microsoft account through WispCraft; off uses the cracked/offline name.",
+					enabled: false,
+					settings: [
+						{ key: "connect", label: "Microsoft account", type: "button", action: "connectWispcraft", buttonLabel: "Connect..." },
+						{ key: "disconnect", label: "Current account", type: "button", action: "disconnectWispcraft", buttonLabel: "Disconnect" },
+						{ key: "open", label: "WispCraft settings", type: "button", action: "openWispcraftSettings", buttonLabel: "Open..." }
+					],
+					onToggle: function (on) { setModFlag("wispcraft", on); } },
 				{ id: "custom-scoreboard", name: "Custom Scoreboard", flag: "customScoreboard", category: "gui",
 					description: "Moves and scales the server scoreboard. Right-click for horizontal and vertical offsets and scale.",
 					enabled: true,
@@ -2217,6 +2264,13 @@
 					refreshShaderPackList();
 					initShaderPackLibrary();
 				}
+				if (mod.id === "wispcraft") {
+					var wispInfo = document.createElement("div");
+					wispInfo.className = "castle-setting-info";
+					wispInfo.setAttribute("data-castle-info", "wispcraft");
+					settingsBody.appendChild(wispInfo);
+					refreshWispcraftInfo();
+				}
 				if (mod.id === "custom-music") {
 					var musicInfo = document.createElement("div");
 					musicInfo.className = "castle-setting-info";
@@ -2346,7 +2400,8 @@
 			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
 			window.CastleClient.waveyCapes = state["wavey-capes"] === undefined ? false : !!state["wavey-capes"];
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];
-			window.CastleClient.lightweightShaders = state["lightweight-shaders"] === undefined ? false : !!state["lightweight-shaders"];
+			window.CastleClient.viaVersion = state["viaversion"] === undefined ? true : !!state["viaversion"];
+			window.CastleClient.wispcraft = state["wispcraft"] === undefined ? false : !!state["wispcraft"];
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;
 			// No test-render switch: the card's own on/off state controls the pipeline.

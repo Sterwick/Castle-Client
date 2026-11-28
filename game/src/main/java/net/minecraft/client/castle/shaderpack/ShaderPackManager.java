@@ -37,6 +37,8 @@ public final class ShaderPackManager {
    private static volatile int loadingIndex;
    private static volatile int loadingTotal;
    private static volatile String loadingBase = "";
+   /** New selection made while the previous pack is still loading/compiling. */
+   private static volatile String pendingUpload;
 
    private ShaderPackManager() {
    }
@@ -46,12 +48,26 @@ public final class ShaderPackManager {
          advanceLoad();
          return;
       }
-      PackPrograms gpuPack = awaitingGpu;
-      if (gpuPack != null) {
-         compileOneGpuProgram(gpuPack);
+      if (awaitingGpu != null) {
+         compileOneGpuProgram(awaitingGpu);
+         return;
+      }
+      if (busy) {
+         // Do not tear down the pack that is still being read/released while its
+         // background thread is alive. Remember the newest choice instead.
+         String queued = CastleClientBridge.takeShaderPackUpload();
+         if (queued != null && !queued.isEmpty()) {
+            pendingUpload = queued;
+            CastleClientBridge.setShaderPackStatus("Queued next shader pack...");
+         }
+         return;
       }
 
-      String upload = CastleClientBridge.takeShaderPackUpload();
+      String upload = pendingUpload;
+      pendingUpload = null;
+      if (upload == null || upload.isEmpty()) {
+         upload = CastleClientBridge.takeShaderPackUpload();
+      }
       if (upload == null || upload.isEmpty()) {
          return;
       }
@@ -63,20 +79,18 @@ public final class ShaderPackManager {
          return;
       }
 
+      // Release the old targets/programs first, then let the background reader
+      // allocate the new pack. Starting the new load while the previous pack's
+      // GPU targets were still alive was the OOM path when switching shaders.
       releaseGpuPrograms();
-
-      if (busy || loadingPack != null) {
-         CastleClientBridge.setShaderPackStatus("Still loading the previous pack...");
-         return;
-      }
-
       busy = true;
       status = "Reading pack...";
       CastleClientBridge.setShaderPackStatus(status());
+      final String selected = upload;
       Util.backgroundExecutor().execute(() -> {
          String result;
          try {
-            result = load(upload);
+            result = load(selected);
          } catch (Throwable throwable) {
             result = "Shader pack failed: " + throwable;
          }
@@ -251,9 +265,26 @@ public final class ShaderPackManager {
 
       // Phase two skips the option-file scan: Photon's 500+ option declarations
       // are the heaviest regex path and are not needed to validate programs yet.
-      PackOptions options = PackOptions.empty();
-      PackPrograms programs = new PackPrograms(pack, "minecraft:overworld", new HashMap<>());
-      programs.packOptions = options;
+      // Still turn off the expensive features that are broken or unstable in the
+      // WebGL2 runtime (screen-space reflection history and temporal blur).
+      Map<String, String> options = new HashMap<>();
+      String lowerName = name.toLowerCase(java.util.Locale.ROOT);
+      if (lowerName.contains("photon")) {
+         options.put("ENVIRONMENT_REFLECTIONS", "false");
+         options.put("SKY_REFLECTIONS", "false");
+         options.put("SHADOW_SSRT", "false");
+         options.put("SHADOW_COLOR", "false");
+         options.put("SHADOW_VPS", "false");
+         options.put("TAA", "false");
+         options.put("TAAU", "false");
+         options.put("MOTION_BLUR", "false");
+         options.put("DOF", "false");
+         options.put("FXAA", "false");
+         options.put("CLOUDS_TEMPORAL_UPSCALING", "false");
+      }
+      PackOptions packOptions = PackOptions.empty();
+      PackPrograms programs = new PackPrograms(pack, "minecraft:overworld", options);
+      programs.packOptions = packOptions;
       System.out.println("[shaderpack] loadBegin");
       programs.loadBegin();
       int total = programs.stepsTotal();

@@ -71,6 +71,9 @@ public final class CastleShaderRuntime {
 	public static void resetPackPipeline() {
 	}
 
+	public static void disablePackWorld() {
+	}
+
 	public static String programLog(int program) {
 		return "";
 	}

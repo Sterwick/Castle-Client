@@ -621,10 +621,9 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 						uniformArgument, multiDrawRows, kind)) {
 					return;
 				}
-				// The pack owns the world but this layer has no program. Do not
-				// fall back to the vanilla terrain draw: the entity composite would
-				// then see vanilla depth/colour and restore the vanilla frame.
-				return;
+				// The pack could not take this layer (missing/unlinked program or a
+				// failed begin). Fall through to the vanilla draw so blocks are
+				// visible instead of leaving only the sky/entities.
 			}
 		}
 		if (multiDrawRows != null && this.device.multiDraw() && renderPass.pipeline != null && renderPass.pipeline.drawRows()) {

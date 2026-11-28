@@ -174,6 +174,24 @@ public final class CastleShaderPackPipeline {
 		"  castle_linear_color = vec4(castle_srgb_eotf_inv(texture(colortex0, uv).rgb), 1.0);\n" +
 		"}\n";
 
+	private static final String SEED_FRAGMENT =
+		"#version 300 es\n" +
+		"precision highp float;\n" +
+		"precision highp sampler2D;\n" +
+		"in vec2 uv;\n" +
+		"uniform sampler2D castle_seed_source;\n" +
+		"uniform sampler2D castle_pack_depth;\n" +
+		"out vec4 castle_seed;\n" +
+		"vec3 castle_srgb_inv(vec3 c) {\n" +
+		"  return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);\n" +
+		"}\n" +
+		"void main() {\n" +
+		"  ivec2 p = ivec2(gl_FragCoord.xy);\n" +
+		"  float d = texelFetch(castle_pack_depth, p, 0).r;\n" +
+		"  vec3 c = texelFetch(castle_seed_source, p, 0).rgb;\n" +
+		"  castle_seed = vec4(castle_srgb_inv(c), step(0.9999, d));\n" +
+		"}\n";
+
 	private static final String TERRAIN_FRAGMENT =
 		"#version 300 es\n" +
 		"precision highp float;\n" +
@@ -251,7 +269,9 @@ public final class CastleShaderPackPipeline {
 	private boolean targetBuildActive;
 	private boolean targetBuildFailed;
 	private boolean worldDeferredDone;
+	private boolean worldPrepareDone;
 	private boolean seedSceneBase = true;
+	private int seedProgram;
 	private int debugWorldFrames;
 	private long worldDrawCalls;
 	private String debugStatus = "";
@@ -393,8 +413,14 @@ public final class CastleShaderPackPipeline {
 			final Map<String, byte[]> textures, final byte[] blockIdTable, final int blockIdRows,
 			final boolean seedScene) {
 		this.seedSceneBase = seedScene;
+		// The pack world is explicitly re-armed every frame. If anything below
+		// fails, the encoder must fall back to vanilla terrain instead of drawing
+		// into a pack target that no final pass will present (that made blocks
+		// disappear while the vanilla sky/entities still showed).
+		this.worldActive = false;
+		this.worldDeferredDone = false;
+		this.worldPrepareDone = false;
 		if (this.failed || this.worldFailed || frameWidth <= 0 || frameHeight <= 0) {
-			this.worldActive = false;
 			return false;
 		}
 		try {
@@ -441,7 +467,12 @@ public final class CastleShaderPackPipeline {
 			this.clearWorldTargets();
 			this.worldCaptured = false;
 			this.worldDeferredDone = false;
+			this.worldPrepareDone = false;
 			this.worldActive = true;
+			// prepare* runs before the terrain G-buffer in Iris. Running it after
+			// terrain made MakeUp's fullscreen sky overwrite colortex1 (the scene),
+			// leaving only sky, particles and block entities visible.
+			this.runPreparePasses();
 			this.debugStatus = "world: active kinds=" + this.worldProgramByKind.keySet()
 				+ " passes=" + this.worldChainPasses.length;
 			if (!this.worldStartReported) {
@@ -1126,23 +1157,84 @@ public final class CastleShaderPackPipeline {
 		if (!this.seedSceneBase || !(mainColorObject instanceof WebGL2Texture)) {
 			return;
 		}
-		int[] solidBuffers = this.worldBuffersByKind.get("solid");
-		if (solidBuffers != null) {
-			for (int buffer : solidBuffers) {
-				if (buffer == 0) {
-					return;
-				}
-			}
-		}
-		if (this.linearizeProgram == 0 || this.targets[0] == null || this.sceneBackup == null) {
+		if (this.targets[0] == null) {
 			return;
 		}
 		int texture = GlApi.registerExternalTexture(((WebGL2Texture)mainColorObject).glId());
-		this.linearizeFrame(texture);
+		// Keep the vanilla sky as a background for packs that do not draw their
+		// own sky, but never overwrite pixels where the pack G-buffer already has
+		// opaque geometry. Writing the whole vanilla frame here erased blocks for
+		// packs whose scene target is colortex0 (Solas/Complementary).
+		if (this.seedProgram != 0) {
+			this.seedSceneWithDepth(texture);
+		} else if (this.linearizeProgram != 0 && this.sceneBackup != null) {
+			int[] solidBuffers = this.worldBuffersByKind.get("solid");
+			if (solidBuffers != null) {
+				for (int buffer : solidBuffers) {
+					if (buffer == 0) {
+						return;
+					}
+				}
+			}
+			this.linearizeFrame(texture);
+		}
+	}
+
+	private void runPreparePasses() {
+		if (this.worldPrepareDone || !this.worldActive) {
+			return;
+		}
+		this.worldPrepareDone = true;
+		for (Pass pass : this.parsePasses(this.worldChainPasses)) {
+			if (pass.program != 0 && isPreparePass(pass.name)) {
+				this.drawPass(pass, this.worldUniforms);
+			}
+		}
+		GlApi.glUseProgram(0);
+		GlApi.glBindVertexArray(0);
+	}
+
+	private void seedSceneWithDepth(final int sourceTexture) {
+		Target target = this.targets[0];
+		if (this.seedProgram == 0 || target == null) {
+			return;
+		}
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
+		GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
+		GlApi.glViewport(0, 0, this.width, this.height);
+		GlApi.glDisable(GL_DEPTH_TEST);
+		GlApi.glDisable(GL_CULL_FACE);
+		GlApi.glDisable(GL_SCISSOR_TEST);
+		GlApi.glEnable(GL_BLEND);
+		GlApi.glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+		GlApi.glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+		GlApi.glUseProgram(this.seedProgram);
+		GlApi.glActiveTexture(GL_TEXTURE0);
+		GlApi.glBindTexture(GL_TEXTURE_2D, sourceTexture);
+		GlApi.glBindSampler(0, 0);
+		int location = this.location(this.seedProgram, "castle_seed_source");
+		if (location >= 0) {
+			GlApi.glUniform1i(location, 0);
+		}
+		GlApi.glActiveTexture(GL_TEXTURE0 + 1);
+		GlApi.glBindTexture(GL_TEXTURE_2D, this.depthTexture);
+		GlApi.glBindSampler(1, 0);
+		location = this.location(this.seedProgram, "castle_pack_depth");
+		if (location >= 0) {
+			GlApi.glUniform1i(location, 1);
+		}
+		this.drawFullscreen(this.seedProgram);
+		GlApi.glDisable(GL_BLEND);
+		GlApi.glActiveTexture(GL_TEXTURE0);
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	}
 
 	private static boolean isDeferredPass(final String name) {
-		return name.startsWith("prepare") || name.startsWith("deferred");
+		return name.startsWith("deferred");
+	}
+
+	private static boolean isPreparePass(final String name) {
+		return name.startsWith("prepare");
 	}
 
 	/** Runs the pack's deferred/composite/final chain over the G-buffer, then composites. */
@@ -1166,9 +1258,12 @@ public final class CastleShaderPackPipeline {
 			// Keep the post-hand frame for the held item, which the pack never draws.
 			this.copyColorToTarget(this.worldCurrent, mainColorTexture, frameWidth, frameHeight);
 
+			if (!this.worldPrepareDone) {
+				this.runPreparePasses();
+			}
 			List<Pass> passes = this.parsePasses(this.worldChainPasses);
 			for (Pass pass : passes) {
-				if (pass.program == 0) {
+				if (pass.program == 0 || isPreparePass(pass.name)) {
 					continue;
 				}
 				if ("final".equals(pass.name)) {
@@ -1245,17 +1340,23 @@ public final class CastleShaderPackPipeline {
 
 	private void printWorldSample() {
 		try {
-			if (this.useFloatTargets) {
-				int x = this.width / 2;
-				int y = Math.max(1, this.height / 3);
-				if (this.targetHasNaN(this.targets[0], x, y)) {
-					this.worldFailed = true;
-					this.debugStatus = "world: scene is NaN, disabling pack world";
-					System.out.println("[shaderpack] " + this.debugStatus);
-					return;
-				}
+			int x = this.width / 2;
+			int y = Math.max(1, this.height / 3);
+			if (this.useFloatTargets && this.targetHasNaN(this.targets[0], x, y)) {
+				this.worldFailed = true;
+				this.debugStatus = "world: scene is NaN, disabling pack world";
+				System.out.println("[shaderpack] " + this.debugStatus);
+				return;
 			}
-			this.debugStatus = "world: active draws=" + this.worldDrawCalls;
+			int scene = 0;
+			int[] solid = this.worldBuffersByKind.get("solid");
+			if (solid != null && solid.length > 0 && solid[0] >= 0) {
+				scene = solid[0];
+			}
+			this.debugStatus = "world: draws=" + this.worldDrawCalls
+				+ " scene" + scene + "=" + readTarget(this.targets[scene], x, y)
+				+ " scene0=" + readTarget(this.targets[0], x, y)
+				+ " passes=" + this.worldChainPasses.length;
 		} catch (Throwable throwable) {
 			this.debugStatus = "world: sample failed " + throwable;
 		}
@@ -1572,6 +1673,10 @@ public final class CastleShaderPackPipeline {
 		if (this.depthFlipProgram == 0) {
 			this.depthFlipProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
 				.compileProgram("castle_depth_flip", FULLSCREEN_VERTEX, DEPTH_FLIP_FRAGMENT);
+		}
+		if (this.seedProgram == 0) {
+			this.seedProgram = net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime
+				.compileProgram("castle_seed", FULLSCREEN_VERTEX, SEED_FRAGMENT);
 		}
 	}
 
@@ -2429,6 +2534,12 @@ public final class CastleShaderPackPipeline {
 		GlApi.glDeleteTextures(target.texture);
 	}
 
+	public void disableWorld() {
+		this.worldActive = false;
+		this.worldDeferredDone = false;
+		this.worldPrepareDone = true;
+	}
+
 	public void release() {
 		this.releaseTargets();
 		if (this.white2D != 0) {
@@ -2508,6 +2619,10 @@ public final class CastleShaderPackPipeline {
 			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.depthFlipProgram);
 			this.depthFlipProgram = 0;
 		}
+		if (this.seedProgram != 0) {
+			net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(this.seedProgram);
+			this.seedProgram = 0;
+		}
 		if (this.blockIdTexture != 0) {
 			GlApi.glDeleteTextures(this.blockIdTexture);
 			this.blockIdTexture = 0;
@@ -2543,6 +2658,8 @@ public final class CastleShaderPackPipeline {
 			this.shadowCompareSampler = 0;
 		}
 		this.worldActive = false;
+		this.worldDeferredDone = false;
+		this.worldPrepareDone = false;
 		this.worldFailed = false;
 		this.shadowValid = false;
 		this.shadowFrame = -1;

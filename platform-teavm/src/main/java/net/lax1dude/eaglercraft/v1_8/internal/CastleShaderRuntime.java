@@ -386,6 +386,11 @@ public final class CastleShaderRuntime {
 		PACK_PIPELINE.release();
 	}
 
+	/** Stops redirecting terrain into pack targets (used when a pack frame cannot be presented). */
+	public static void disablePackWorld() {
+		PACK_PIPELINE.disableWorld();
+	}
+
 	/**
 	 * The preview feeds the pack's final pass the vanilla colour buffer, which is
 	 * already display-referred. Packs expect linear HDR there and convert linear

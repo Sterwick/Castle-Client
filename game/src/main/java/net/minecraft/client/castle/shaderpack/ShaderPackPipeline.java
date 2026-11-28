@@ -46,6 +46,10 @@ public final class ShaderPackPipeline {
     */
    public boolean beginWorld(final RenderTarget main) {
       this.worldThisFrame = false;
+      // Never let a failed begin leave the encoder redirecting terrain into a
+      // pack target that no final pass will present this frame.
+      this.worldStarted = false;
+      CastleShaderRuntime.disablePackWorld();
       boolean enabled = CastleClientBridge.getCastleBoolean("shaderPackPipeline");
       if (!enabled) {
          this.reportWorld("world: pipeline off");
@@ -69,6 +73,7 @@ public final class ShaderPackPipeline {
       }
       if (!this.prepare(active)) {
          this.reportWorld("world: post programs not linked");
+         this.disableWorld();
          return false;
       }
 
@@ -89,6 +94,7 @@ public final class ShaderPackPipeline {
       if (!terrainLinked || !hasFinal) {
          this.reportWorld(!terrainLinked ? "world: no terrain program"
             : "world: no final pass");
+         this.disableWorld();
          return false;
       }
 
@@ -161,6 +167,7 @@ public final class ShaderPackPipeline {
          String failure = CastleShaderRuntime.packWorldStatus();
          this.reportWorld(failure == null || failure.isEmpty()
             ? "world: render did not run" : failure);
+         CastleShaderRuntime.disablePackWorld();
       }
 
       PackPrograms active = ShaderPackManager.activePack();
@@ -258,6 +265,7 @@ public final class ShaderPackPipeline {
 
    private void disableWorld() {
       this.worldStarted = false;
+      CastleShaderRuntime.disablePackWorld();
       if (ShaderBlockIds.active) {
          ShaderBlockIds.active = false;
          ShaderBlockIds.clear();

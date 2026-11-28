@@ -820,7 +820,8 @@ public final class CastleShaderPackPipeline {
 	/** Saves the level colour/depth before the held item clears depth. */
 	public boolean captureWorldFrame(final Object mainColorObject, final Object mainDepthObject,
 			final int frameWidth, final int frameHeight) {
-		if (!this.worldActive || !(mainColorObject instanceof WebGL2Texture)) {
+		if (!this.worldActive || !this.initialized || this.targets[0] == null
+				|| this.sceneBackup == null || !(mainColorObject instanceof WebGL2Texture)) {
 			return false;
 		}
 		try {
@@ -893,7 +894,9 @@ public final class CastleShaderPackPipeline {
 	 */
 	public boolean beforeTranslucent(final Object mainColorObject, final int frameWidth,
 			final int frameHeight) {
-		if (!this.worldActive || this.worldDeferredDone || this.worldChainPasses.length == 0) {
+		if (!this.worldActive || this.worldDeferredDone || !this.initialized
+				|| this.targets[0] == null || this.worldUniforms == null
+				|| this.worldChainPasses.length == 0) {
 			return false;
 		}
 		try {
@@ -934,7 +937,7 @@ public final class CastleShaderPackPipeline {
 				}
 			}
 		}
-		if (this.linearizeProgram == 0 || this.targets[0] == null) {
+		if (this.linearizeProgram == 0 || this.targets[0] == null || this.sceneBackup == null) {
 			return;
 		}
 		int texture = GlApi.registerExternalTexture(((WebGL2Texture)mainColorObject).glId());
@@ -948,8 +951,8 @@ public final class CastleShaderPackPipeline {
 	/** Runs the pack's deferred/composite/final chain over the G-buffer, then composites. */
 	public boolean renderWorld(final Object mainColorObject, final Object mainDepthObject,
 			final int frameWidth, final int frameHeight) {
-		if (!this.worldActive || this.failed || this.worldFailed
-				|| !(mainColorObject instanceof WebGL2Texture)) {
+		if (!this.worldActive || this.failed || this.worldFailed || !this.initialized
+				|| this.targets[0] == null || !(mainColorObject instanceof WebGL2Texture)) {
 			return false;
 		}
 		try {
@@ -1587,6 +1590,9 @@ public final class CastleShaderPackPipeline {
 
 	private void linearizeFrame(final int mainColorTexture) {
 		Target backup = this.sceneBackup;
+		if (backup == null || this.targets[0] == null || this.linearizeProgram == 0) {
+			return;
+		}
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, backup.framebuffer);
 		GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
 		GlApi.glViewport(0, 0, backup.width, backup.height);
@@ -1735,13 +1741,15 @@ public final class CastleShaderPackPipeline {
 		this.bindSamplers(pass.program, buffers);
 		this.applyUniforms(pass.program, uniforms);
 		this.drawFullscreen(pass.program);
-		if (this.debugPassChecks < 40) {
+		if (this.debugPassChecks < 30) {
 			this.debugPassChecks++;
 			int x = this.width / 2;
 			int y = Math.max(1, this.height / 3);
-			if (this.targetHasNaN(this.targets[0], x, y) || this.targetHasNaN(this.targets[4], x, y)) {
-				System.out.println("[shaderpack] NaN after pass " + pass.name);
-			}
+			System.out.println("[shaderpack] pass " + pass.name
+				+ " c0=" + readTarget(this.targets[0], x, y)
+				+ " c1=" + readTarget(this.targets[1], x, y)
+				+ " c4=" + readTarget(this.targets[4], x, y)
+				+ " c8=" + readTarget(this.targets[8], x, y));
 		}
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		for (int buffer : buffers) {

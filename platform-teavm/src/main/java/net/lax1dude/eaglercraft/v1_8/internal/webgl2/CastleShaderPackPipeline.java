@@ -1135,7 +1135,7 @@ public final class CastleShaderPackPipeline {
 			return;
 		}
 		int made = 0;
-		while (this.targetBuildIndex < this.targetBuildLines.length && made < 4) {
+		while (this.targetBuildIndex < this.targetBuildLines.length && made < 2) {
 			String line = this.targetBuildLines[this.targetBuildIndex++];
 			if (!line.isEmpty() && !this.createTargetFromLine(line)) {
 				if (this.useFloatTargets) {
@@ -1757,6 +1757,8 @@ public final class CastleShaderPackPipeline {
 				+ java.util.Arrays.toString(buffers)
 				+ " c0=" + readTarget(this.targets[0], x, y)
 				+ " c4=" + readTarget(this.targets[4], x, y)
+				+ " c4light=" + readTarget(this.targets[4], 191, 0)
+				+ " c4amb=" + readTarget(this.targets[4], 191, 1)
 				+ " c5=" + readTarget(this.targets[5], x, y)
 				+ " c6=" + readTarget(this.targets[6], x / 2, y / 2)
 				+ " c8=" + readTarget(this.targets[8], x / 4, y / 4)

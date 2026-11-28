@@ -816,8 +816,10 @@
 				loadShaderPackRecords().then(function (records) {
 					shaderPackRecords = records || [];
 					shaderPackLibraryLoading = false;
-					if (shaderPackSelectedId && !shaderPackRecord(shaderPackSelectedId)
-							&& !BUNDLED_SHADERS.some(function (s) { return s.id === shaderPackSelectedId; })) {
+					// A page reload starts with no pack loaded (the Java side has no
+					// upload yet), so do not leave a stale row marked "Selected" with a
+					// disabled Select button. The uploaded packs themselves stay.
+					if (shaderPackSelectedId) {
 						shaderPackSelectedId = "";
 						state["shader-packs.selected"] = "";
 						save();

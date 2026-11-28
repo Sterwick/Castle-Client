@@ -281,6 +281,12 @@ public final class ShaderPackManager {
          options.put("DOF", "false");
          options.put("FXAA", "false");
          options.put("CLOUDS_TEMPORAL_UPSCALING", "false");
+         options.put("ATMOSPHERE_SATURATION_BOOST", "false");
+         options.put("PURKINJE_SHIFT", "false");
+         options.put("BLOOM", "false");
+         options.put("CAS", "false");
+         options.put("REFRACTION", "false");
+         options.put("WATER_REFRACTION", "false");
       }
       PackOptions packOptions = PackOptions.empty();
       PackPrograms programs = new PackPrograms(pack, "minecraft:overworld", options);

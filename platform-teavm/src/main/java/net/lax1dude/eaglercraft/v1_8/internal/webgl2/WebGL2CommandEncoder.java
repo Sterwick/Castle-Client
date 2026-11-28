@@ -698,15 +698,10 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 		int atlas = this.packTextureHandle(renderPass, "Sampler0");
 		int lightmap = this.packTextureHandle(renderPass, "Sampler2");
 		if ("solid".equals(kind) || "cutout".equals(kind)) {
-			try {
-				if (pack.beginShadowDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
-					this.drawSectionList(renderPass, draws, defaultIndexBuffer, defaultIndexType, uniformArgument);
-					pack.endShadowDraw();
-				}
-			} catch (Throwable throwable) {
-				pack.endShadowDraw();
-				System.err.println("[shaderpack] shadow pass failed: " + throwable);
-			}
+			// Record this group for the frame's single, complete shadow pass.
+			pack.queueShadowDraw(kind, renderPass.pipeline.program(), atlas, lightmap,
+				() -> this.drawSectionList(renderPass, draws, defaultIndexBuffer, defaultIndexType,
+					uniformArgument));
 		}
 		if (!pack.beginWorldDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
 			return false;

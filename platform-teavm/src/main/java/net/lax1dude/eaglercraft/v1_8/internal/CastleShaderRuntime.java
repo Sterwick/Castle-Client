@@ -360,6 +360,11 @@ public final class CastleShaderRuntime {
 		return PACK_PIPELINE.renderWorld(mainColor, mainDepth, width, height);
 	}
 
+	/** Runs the queued opaque terrain draws into the pack's shadow map. */
+	public static boolean runPackShadow() {
+		return available() && PACK_PIPELINE.runShadowPass();
+	}
+
 	/** Saves the level colour/depth before the held item clears depth. */
 	public static boolean captureWorldFrame(Object mainColor, Object mainDepth, int width, int height) {
 		if (!available()) {

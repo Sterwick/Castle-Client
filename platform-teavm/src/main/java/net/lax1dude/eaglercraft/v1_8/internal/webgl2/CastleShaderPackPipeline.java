@@ -308,6 +308,7 @@ public final class CastleShaderPackPipeline {
 	private int shadowSamplerProgram = -1;
 	private Map<String, float[]> shadowUniforms = new HashMap<>();
 	private final java.util.Set<Integer> shadowUniformsApplied = new java.util.HashSet<>();
+	private final List<ShadowDraw> shadowDraws = new ArrayList<>();
 
 	private final Map<String, Integer> imageTextures = new HashMap<>();
 	private final java.util.Set<String> failedImages = new java.util.HashSet<>();
@@ -453,6 +454,7 @@ public final class CastleShaderPackPipeline {
 			this.shadowSamplerProgram = -1;
 			this.inShadowPass = false;
 			this.shadowUniformsApplied.clear();
+			this.shadowDraws.clear();
 			this.worldChainPasses = passSpecs == null ? new String[0] : passSpecs;
 			this.parseWorldSpecs(worldSpecs);
 			if (!this.worldProgramByKind.containsKey("solid")) {
@@ -697,6 +699,72 @@ public final class CastleShaderPackPipeline {
 		GlApi.glSamplerParameteri(this.shadowCompareSampler, GL_TEXTURE_COMPARE_MODE,
 			GL_COMPARE_REF_TO_TEXTURE);
 		GlApi.glSamplerParameteri(this.shadowCompareSampler, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+	}
+
+	private static final class ShadowDraw {
+		final String kind;
+		final WebGL2Program vanillaProgram;
+		final int atlasTexture;
+		final int lightmapTexture;
+		final Runnable draw;
+
+		ShadowDraw(final String kind, final WebGL2Program vanillaProgram, final int atlasTexture,
+				final int lightmapTexture, final Runnable draw) {
+			this.kind = kind;
+			this.vanillaProgram = vanillaProgram;
+			this.atlasTexture = atlasTexture;
+			this.lightmapTexture = lightmapTexture;
+			this.draw = draw;
+		}
+	}
+
+	/**
+	 * Queues one opaque terrain group for the frame's shadow pass. The shadow
+	 * map must be complete before deferred lighting, so groups are replayed once
+	 * after all opaque terrain has been recorded instead of per-group (the old
+	 * interleaved pass only ever contained the group currently being drawn).
+	 */
+	public void queueShadowDraw(final String kind, final WebGL2Program vanillaProgram,
+			final int atlasTexture, final int lightmapTexture, final Runnable draw) {
+		if (this.worldActive && draw != null) {
+			this.shadowDraws.add(new ShadowDraw(kind, vanillaProgram, atlasTexture, lightmapTexture, draw));
+		}
+	}
+
+	/** Runs the complete terrain shadow pass once per shadow frame. */
+	public boolean runShadowPass() {
+		if (!this.worldActive) {
+			this.shadowDraws.clear();
+			return false;
+		}
+		if ((this.shadowFrame & 1) != 0 || this.shadowDraws.isEmpty()) {
+			this.shadowDraws.clear();
+			return false;
+		}
+		this.ensureShadowTargets();
+		if (this.shadowFbo == 0) {
+			return false;
+		}
+		boolean drew = false;
+		try {
+			for (ShadowDraw draw : this.shadowDraws) {
+				if (this.beginShadowDraw(draw.kind, draw.vanillaProgram, draw.atlasTexture,
+						draw.lightmapTexture)) {
+					draw.draw.run();
+					drew = true;
+				}
+			}
+			this.endShadowDraw();
+		} catch (Throwable throwable) {
+			this.endShadowDraw();
+			System.err.println("[shaderpack] shadow replay failed: " + throwable);
+		} finally {
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			GlApi.glViewport(0, 0, this.width, this.height);
+			GlApi.glActiveTexture(GL_TEXTURE0);
+		}
+		this.shadowDraws.clear();
+		return drew;
 	}
 
 	/** Redirects a solid/cutout section group into the pack's shadow map. */
@@ -1262,17 +1330,22 @@ public final class CastleShaderPackPipeline {
 				this.runPreparePasses();
 			}
 			List<Pass> passes = this.parsePasses(this.worldChainPasses);
+			boolean finalRan = false;
 			for (Pass pass : passes) {
 				if (pass.program == 0 || isPreparePass(pass.name)) {
 					continue;
 				}
 				if ("final".equals(pass.name)) {
 					this.drawFinal(pass.program, mainColorTexture, this.worldUniforms);
+					finalRan = true;
 				} else if (this.worldDeferredDone && isDeferredPass(pass.name)) {
 					// already shaded over the opaque G-buffer before translucents
 				} else {
 					this.drawPass(pass, this.worldUniforms);
 				}
+			}
+			if (!finalRan) {
+				this.copySceneToMain(mainColorTexture);
 			}
 
 			this.compositeWorld(mainColorTexture, mainDepthTexture, frameWidth, frameHeight);
@@ -1291,6 +1364,42 @@ public final class CastleShaderPackPipeline {
 			throwable.printStackTrace();
 			this.worldActive = false;
 			return false;
+		}
+	}
+
+	private void copySceneToMain(final int mainColorTexture) {
+		int scene = 0;
+		int[] solid = this.worldBuffersByKind.get("solid");
+		if (solid != null && solid.length > 0 && solid[0] >= 0 && solid[0] < MAX_TARGETS) {
+			scene = solid[0];
+		}
+		Target source = this.targets[scene];
+		int program = this.copyProgram != 0 ? this.copyProgram : this.scaleCopyProgram;
+		if (source == null || program == 0) {
+			return;
+		}
+		int fbo = GlApi.glGenFramebuffers();
+		try {
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+			GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+				mainColorTexture, 0);
+			GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
+			GlApi.glViewport(0, 0, this.width, this.height);
+			GlApi.glDisable(GL_BLEND);
+			GlApi.glDisable(GL_DEPTH_TEST);
+			GlApi.glDisable(GL_CULL_FACE);
+			GlApi.glDisable(GL_SCISSOR_TEST);
+			GlApi.glColorMask(true, true, true, true);
+			GlApi.glUseProgram(program);
+			int location = this.location(program, "castle_source");
+			GlApi.glActiveTexture(GL_TEXTURE0);
+			GlApi.glBindTexture(GL_TEXTURE_2D, source.texture);
+			GlApi.glBindSampler(0, 0);
+			GlApi.glUniform1i(location, 0);
+			this.drawFullscreen(program);
+		} finally {
+			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			GlApi.glDeleteFramebuffers(fbo);
 		}
 	}
 
@@ -1342,12 +1451,7 @@ public final class CastleShaderPackPipeline {
 		try {
 			int x = this.width / 2;
 			int y = Math.max(1, this.height / 3);
-			if (this.useFloatTargets && this.targetHasNaN(this.targets[0], x, y)) {
-				this.worldFailed = true;
-				this.debugStatus = "world: scene is NaN, disabling pack world";
-				System.out.println("[shaderpack] " + this.debugStatus);
-				return;
-			}
+			boolean nan = this.useFloatTargets && this.targetHasNaN(this.targets[0], x, y);
 			int scene = 0;
 			int[] solid = this.worldBuffersByKind.get("solid");
 			if (solid != null && solid.length > 0 && solid[0] >= 0) {
@@ -1356,7 +1460,8 @@ public final class CastleShaderPackPipeline {
 			this.debugStatus = "world: draws=" + this.worldDrawCalls
 				+ " scene" + scene + "=" + readTarget(this.targets[scene], x, y)
 				+ " scene0=" + readTarget(this.targets[0], x, y)
-				+ " passes=" + this.worldChainPasses.length;
+				+ " passes=" + this.worldChainPasses.length
+				+ (nan ? " (NaN at scene0; continuing)" : "");
 		} catch (Throwable throwable) {
 			this.debugStatus = "world: sample failed " + throwable;
 		}

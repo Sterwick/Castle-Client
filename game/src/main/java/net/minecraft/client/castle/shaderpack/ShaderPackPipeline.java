@@ -91,11 +91,16 @@ public final class ShaderPackPipeline {
             break;
          }
       }
-      if (!terrainLinked || !hasFinal) {
-         this.reportWorld(!terrainLinked ? "world: no terrain program"
-            : "world: no final pass");
+      if (!terrainLinked) {
+         this.reportWorld("world: no terrain program");
          this.disableWorld();
          return false;
+      }
+      // A missing final pass is not fatal: the platform copies the pack's scene
+      // target to the main framebuffer, matching the reference runtime. This
+      // keeps terrain lighting visible when only the final program failed.
+      if (!hasFinal) {
+         this.reportWorld("world: no final pass; copying the pack scene");
       }
 
       this.updateBlockIds(active);
@@ -128,9 +133,14 @@ public final class ShaderPackPipeline {
 
    /** Called after opaque terrain, before translucent terrain, while a pack is shading the world. */
    public boolean beforeTranslucent() {
-      return this.worldStarted && this.mainTarget != null
-         && CastleShaderRuntime.beforePackTranslucent(this.mainTarget.getColorTexture(),
-            this.mainTarget.width, this.mainTarget.height);
+      if (!this.worldStarted || this.mainTarget == null) {
+         return false;
+      }
+      // All opaque terrain has now been recorded, so the shadow map can be
+      // rendered once, complete, before the pack's deferred lighting samples it.
+      CastleShaderRuntime.runPackShadow();
+      return CastleShaderRuntime.beforePackTranslucent(this.mainTarget.getColorTexture(),
+         this.mainTarget.width, this.mainTarget.height);
    }
 
    /** Called after the frame graph, before the held item, to keep entities for compositing. */

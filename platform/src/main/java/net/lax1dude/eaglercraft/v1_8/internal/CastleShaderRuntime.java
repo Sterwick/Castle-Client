@@ -52,6 +52,10 @@ public final class CastleShaderRuntime {
 		return false;
 	}
 
+	public static boolean runPackShadow() {
+		return false;
+	}
+
 	public static boolean captureWorldFrame(Object mainColor, Object mainDepth, int width, int height) {
 		return false;
 	}

@@ -544,7 +544,7 @@
 			var state = {};
 			try { state = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (e) { state = {}; }
 			var mods = [];
-			var SHADERS_ENABLED = new URLSearchParams(window.location.search).get("shaders") === "on";
+			var SHADERS_ENABLED = true;
 			var root = null, list = null, panel = null, search = null, count = null;
 			var settingsView = null, settingsTitle = null, settingsBody = null, settingsMod = null;
 			var sidebar = null;

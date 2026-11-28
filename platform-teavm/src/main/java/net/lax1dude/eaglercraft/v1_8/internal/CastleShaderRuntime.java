@@ -155,12 +155,32 @@ public final class CastleShaderRuntime {
 		"\\buniform\\b[^;]*\\bsampler\\w*\\s+\\w+\\s*;");
 
 	private static String packSamplers(String source) {
-		int samplerCount = 0;
-		java.util.regex.Matcher countMatcher = SAMPLER_DECL.matcher(source);
-		while (countMatcher.find()) {
-			samplerCount++;
+		java.util.List<String> names = new java.util.ArrayList<>();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+			"\\buniform\\b[^;]*\\bsampler\\w*\\s+(\\w+)\\s*;").matcher(source);
+		while (m.find()) {
+			names.add(m.group(1));
 		}
-		if (samplerCount <= 16) {
+		int used = 0;
+		for (String name : names) {
+			if (countWord(source, name) > 1) {
+				used++;
+			}
+		}
+		if (used <= 16) {
+			return source;
+		}
+		// Pack the cloud-history pair first; shadow textures stay real 2D so the
+		// shadow map remains usable in the lighting pass whenever possible.
+		if (source.contains("colortex11") && source.contains("colortex12")) {
+			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+colortex11\\s*;",
+				"uniform highp sampler2DArray castle_cloud_pack;");
+			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+colortex12\\s*;", "");
+			source = rewriteSamplerCalls(source, "colortex11", "castle_cloud_pack", "0");
+			source = rewriteSamplerCalls(source, "colortex12", "castle_cloud_pack", "1");
+			used--;
+		}
+		if (used <= 16) {
 			return source;
 		}
 		if (source.contains("shadowtex0") && source.contains("shadowcolor0")) {
@@ -170,14 +190,17 @@ public final class CastleShaderRuntime {
 			source = rewriteSamplerCalls(source, "shadowtex0", "castle_shadow_pack", "0");
 			source = rewriteSamplerCalls(source, "shadowcolor0", "castle_shadow_pack", "1");
 		}
-		if (source.contains("colortex11") && source.contains("colortex12")) {
-			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+colortex11\\s*;",
-				"uniform highp sampler2DArray castle_cloud_pack;");
-			source = source.replaceAll("uniform\\s+(?:highp\\s+)?sampler2D\\s+colortex12\\s*;", "");
-			source = rewriteSamplerCalls(source, "colortex11", "castle_cloud_pack", "0");
-			source = rewriteSamplerCalls(source, "colortex12", "castle_cloud_pack", "1");
-		}
 		return source;
+	}
+
+	private static int countWord(final String source, final String word) {
+		java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
+			"\\b" + java.util.regex.Pattern.quote(word) + "\\b").matcher(source);
+		int count = 0;
+		while (matcher.find()) {
+			count++;
+		}
+		return count;
 	}
 
 	private static String rewriteSamplerCalls(String source, String oldName, String newName, String layer) {

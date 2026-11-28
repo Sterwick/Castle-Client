@@ -252,7 +252,6 @@ public final class CastleShaderPackPipeline {
 	private boolean targetBuildFailed;
 	private boolean worldDeferredDone;
 	private int debugWorldFrames;
-	private int debugPassChecks;
 	private long worldDrawCalls;
 	private String debugStatus = "";
 	private String[] worldChainPasses = new String[0];
@@ -1172,7 +1171,7 @@ public final class CastleShaderPackPipeline {
 			}
 
 			this.compositeWorld(mainColorTexture, mainDepthTexture, frameWidth, frameHeight);
-			if (this.debugWorldFrames < 6) {
+			if (this.debugWorldFrames < 3) {
 				this.debugWorldFrames++;
 				this.printWorldSample();
 			}
@@ -1235,26 +1234,20 @@ public final class CastleShaderPackPipeline {
 	}
 
 	private void printWorldSample() {
-		if (!this.useFloatTargets) {
-			this.debugStatus = "world: draws=" + this.worldDrawCalls + " (RGBA8 targets)";
-			return;
-		}
 		try {
-			int x = this.width / 2;
-			int y = Math.max(1, this.height / 3);
-			if (this.targetHasNaN(this.targets[0], x, y)) {
-				this.worldFailed = true;
-				this.debugStatus = "world: scene is NaN, disabling pack world";
-				System.out.println("[shaderpack] " + this.debugStatus);
-				return;
+			if (this.useFloatTargets) {
+				int x = this.width / 2;
+				int y = Math.max(1, this.height / 3);
+				if (this.targetHasNaN(this.targets[0], x, y)) {
+					this.worldFailed = true;
+					this.debugStatus = "world: scene is NaN, disabling pack world";
+					System.out.println("[shaderpack] " + this.debugStatus);
+					return;
+				}
 			}
-			this.debugStatus = "world: draws=" + this.worldDrawCalls
-				+ " c0=" + readTarget(this.targets[0], x, y)
-				+ " c1=" + readTarget(this.targets[1], x, y);
-			System.out.println("[shaderpack] " + this.debugStatus);
+			this.debugStatus = "world: active draws=" + this.worldDrawCalls;
 		} catch (Throwable throwable) {
 			this.debugStatus = "world: sample failed " + throwable;
-			System.out.println("[shaderpack] " + this.debugStatus);
 		}
 	}
 
@@ -1935,21 +1928,7 @@ public final class CastleShaderPackPipeline {
 		this.bindSamplers(pass.program, buffers);
 		this.applyUniforms(pass.program, uniforms);
 		this.drawFullscreen(pass.program);
-		if (this.debugPassChecks < 14) {
-			this.debugPassChecks++;
-			int x = this.width / 2;
-			int y = Math.max(1, this.height / 3);
-			System.out.println("[shaderpack] pass " + pass.name + " db="
-				+ java.util.Arrays.toString(buffers)
-				+ " c0=" + readTarget(this.targets[0], x, y)
-				+ " c4=" + readTarget(this.targets[4], x, y)
-				+ " c4light=" + readTarget(this.targets[4], 191, 0)
-				+ " c4amb=" + readTarget(this.targets[4], 191, 1)
-				+ " c5=" + readTarget(this.targets[5], x, y)
-				+ " c6=" + readTarget(this.targets[6], x / 2, y / 2)
-				+ " c8=" + readTarget(this.targets[8], x / 4, y / 4)
-				+ " c14=" + readTarget(this.targets[14], x / 2, y / 2));
-		}
+
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		for (int buffer : buffers) {
 			if (buffer < 0) {
@@ -2559,7 +2538,6 @@ public final class CastleShaderPackPipeline {
 		this.shadowFrame = -1;
 		this.worldBeginFailures = 0;
 		this.worldDrawCalls = 0;
-		this.debugPassChecks = 0;
 		this.targetBuildLines = null;
 		this.targetBuildIndex = 0;
 		this.targetBuildActive = false;

@@ -319,7 +319,9 @@ appended to the same grid.
 
 ## Shader Packs (phase two, compiler only)
 
-**Shader Packs** is a Misc card for the next phase. Right-click it and choose a
+**Shader Packs** is a Misc card for the next phase. It is only shown when the
+page URL includes `?shaders=on` (append it to the URL; without it the card and
+the pack pipeline flags stay off). Right-click it and choose a
 `.zip` OptiFine/Iris pack; Castle unzips it, reads `shaders.properties`,
 `block.properties`, dimension folders and every enabled program, then
 preprocesses and translates the GLSL to ES 3.00, compiles and links each program

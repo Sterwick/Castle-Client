@@ -109,8 +109,10 @@ public final class ShaderPackPipeline {
          blockIds, blockRows
       );
       this.worldThisFrame = this.worldStarted;
-      this.reportWorld(this.worldStarted ? CastleShaderRuntime.packWorldStatus()
-         : "world: targets/helpers unavailable");
+      String platformStatus = CastleShaderRuntime.packWorldStatus();
+      this.reportWorld(this.worldStarted ? platformStatus
+         : (platformStatus == null || platformStatus.isEmpty()
+            ? "world: targets/helpers unavailable" : platformStatus));
       return this.worldStarted;
    }
 
@@ -156,7 +158,9 @@ public final class ShaderPackPipeline {
             this.reportWorld(CastleShaderRuntime.packWorldStatus());
             return true;
          }
-         this.reportWorld("world: render failed, using beta");
+         String failure = CastleShaderRuntime.packWorldStatus();
+         this.reportWorld(failure == null || failure.isEmpty()
+            ? "world: render did not run" : failure);
       }
 
       PackPrograms active = ShaderPackManager.activePack();
@@ -174,7 +178,8 @@ public final class ShaderPackPipeline {
       // than running the post-only beta (which allocated a second full target set
       // and OOM'd on the web build).
       if (active.terrain != null) {
-         this.reportWorld("world: waiting for G-buffer targets");
+         // Keep whatever beginWorld reported (no terrain / building / helper
+         // failure / NaN); overwriting it with "waiting" hid the real cause.
          return false;
       }
 
@@ -247,7 +252,8 @@ public final class ShaderPackPipeline {
       }
       this.lastWorldLine = value;
       System.out.println("[shaderpack] " + value);
-      CastleClientBridge.setShaderPackStatus(ShaderPackManager.status() + "\n" + value);
+      ShaderPackManager.setWorldSuffix(value);
+      CastleClientBridge.setShaderPackStatus(ShaderPackManager.status());
    }
 
    private void disableWorld() {

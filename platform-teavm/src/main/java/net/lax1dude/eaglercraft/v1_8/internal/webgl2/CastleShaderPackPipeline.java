@@ -287,9 +287,13 @@ public final class CastleShaderPackPipeline {
 
 		try {
 			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
-				if (!this.targetBuildActive) {
-					System.out.println("[shaderpack] ensureTargets failed (" + this.width + "x"
-						+ this.height + ", float=" + this.useFloatTargets + ")");
+				if (this.targetBuildActive) {
+					this.debugStatus = "world: building targets " + this.targetBuildIndex
+						+ "/" + (this.targetBuildLines == null ? 0 : this.targetBuildLines.length);
+				} else {
+					this.debugStatus = "world: target build failed (" + this.width + "x"
+						+ this.height + ", float=" + this.useFloatTargets + ")";
+					System.out.println("[shaderpack] " + this.debugStatus);
 				}
 				return false;
 			}
@@ -360,19 +364,23 @@ public final class CastleShaderPackPipeline {
 		}
 		try {
 			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
-				if (!this.targetBuildActive) {
-					System.out.println("[shaderpack] ensureTargets failed (" + this.width + "x"
-						+ this.height + ", float=" + this.useFloatTargets + ")");
+				if (this.targetBuildActive) {
+					this.debugStatus = "world: building targets " + this.targetBuildIndex
+						+ "/" + (this.targetBuildLines == null ? 0 : this.targetBuildLines.length);
+				} else {
+					this.debugStatus = "world: target build failed (" + this.width + "x"
+						+ this.height + ", float=" + this.useFloatTargets + ")";
+					System.out.println("[shaderpack] " + this.debugStatus);
 				}
 				return false;
 			}
 			this.uploadImages(textures);
 			this.ensureHelpers();
-			if (this.copyProgram == 0 || this.scaleCopyProgram == 0 || this.compositeProgram == 0
-					|| this.linearizeProgram == 0) {
-				System.out.println("[shaderpack] helper programs: copy=" + this.copyProgram
-					+ " composite=" + this.compositeProgram + " linearize=" + this.linearizeProgram
-					+ " log=" + net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.programLog(0));
+			if (this.copyProgram == 0 || this.compositeProgram == 0 || this.linearizeProgram == 0) {
+				this.debugStatus = "world: helper programs failed copy=" + this.copyProgram
+					+ " composite=" + this.compositeProgram + " linearize=" + this.linearizeProgram;
+				System.out.println("[shaderpack] " + this.debugStatus + " log="
+					+ net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.programLog(0));
 				return false;
 			}
 			this.worldUniforms = uniforms == null ? new HashMap<>() : uniforms;
@@ -380,6 +388,8 @@ public final class CastleShaderPackPipeline {
 			this.worldChainPasses = passSpecs == null ? new String[0] : passSpecs;
 			this.parseWorldSpecs(worldSpecs);
 			if (!this.worldProgramByKind.containsKey("solid")) {
+				this.debugStatus = "world: no solid terrain program";
+				System.out.println("[shaderpack] " + this.debugStatus);
 				return false;
 			}
 			this.worldDrawCalls = 0;

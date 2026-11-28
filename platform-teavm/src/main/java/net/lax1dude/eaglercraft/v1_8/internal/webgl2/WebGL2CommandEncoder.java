@@ -615,8 +615,14 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 		}
 		if (CastleShaderRuntime.packWorldActive()) {
 			String kind = packTerrainKind(renderPass.pipeline.info());
-			if (kind != null && this.drawPackTerrain(renderPass, draws, defaultIndexBuffer, defaultIndexType,
-					uniformArgument, multiDrawRows, kind)) {
+			if (kind != null) {
+				if (this.drawPackTerrain(renderPass, draws, defaultIndexBuffer, defaultIndexType,
+						uniformArgument, multiDrawRows, kind)) {
+					return;
+				}
+				// The pack owns the world but this layer has no program. Do not
+				// fall back to the vanilla terrain draw: the entity composite would
+				// then see vanilla depth/colour and restore the vanilla frame.
 				return;
 			}
 		}

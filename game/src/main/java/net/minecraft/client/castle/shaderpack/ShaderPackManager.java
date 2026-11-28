@@ -26,6 +26,7 @@ import net.minecraft.util.Util;
 public final class ShaderPackManager {
 
    private static volatile String status = "No shader pack loaded.";
+   private static volatile String worldSuffix = "";
    private static volatile boolean busy;
    private static volatile PackPrograms awaitingGpu;
    private static volatile String awaitingBaseStatus = "";
@@ -49,7 +50,7 @@ public final class ShaderPackManager {
       if (upload.startsWith("__clear__")) {
          releaseGpuPrograms();
          status = "No shader pack loaded.";
-         CastleClientBridge.setShaderPackStatus(status);
+         CastleClientBridge.setShaderPackStatus(status());
          return;
       }
 
@@ -62,7 +63,7 @@ public final class ShaderPackManager {
 
       busy = true;
       status = "Reading pack...";
-      CastleClientBridge.setShaderPackStatus(status);
+      CastleClientBridge.setShaderPackStatus(status());
       Util.backgroundExecutor().execute(() -> {
          String result;
          try {
@@ -80,7 +81,7 @@ public final class ShaderPackManager {
       if (!net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.available()) {
          awaitingGpu = null;
          status = awaitingBaseStatus + "\nGPU bridge unavailable on this backend.";
-         CastleClientBridge.setShaderPackStatus(status);
+         CastleClientBridge.setShaderPackStatus(status());
          return;
       }
 
@@ -115,7 +116,7 @@ public final class ShaderPackManager {
 
       if (tried < all.size()) {
          status = awaitingBaseStatus + "\nGPU links: " + linked + "/" + all.size() + "...";
-         CastleClientBridge.setShaderPackStatus(status);
+         CastleClientBridge.setShaderPackStatus(status());
          return;
       }
 
@@ -145,7 +146,7 @@ public final class ShaderPackManager {
          }
       }
       status = text.toString();
-      CastleClientBridge.setShaderPackStatus(status);
+      CastleClientBridge.setShaderPackStatus(status());
    }
 
    private static List<PackPrograms.Program> allGpuPrograms(final PackPrograms programs) {
@@ -194,7 +195,13 @@ public final class ShaderPackManager {
    }
 
    public static String status() {
-      return status;
+      String base = status;
+      String suffix = worldSuffix;
+      return suffix == null || suffix.isEmpty() ? base : base + "\n" + suffix;
+   }
+
+   public static void setWorldSuffix(final String suffix) {
+      worldSuffix = suffix == null ? "" : suffix;
    }
 
    private static String load(final String payload) {

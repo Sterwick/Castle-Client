@@ -1,6 +1,9 @@
 package net.lax1dude.eaglercraft.v1_8.internal.webgl2;
 
 import java.nio.ByteBuffer;
+
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -272,6 +275,19 @@ public final class CastleShaderPackPipeline {
 	private int vanillaDepthTexture;
 	private int vanillaDepthFramebuffer;
 
+	/** Must match PackPrograms.SHADOW_RESOLUTION (pack shaders are clamped to it). */
+	private static final int SHADOW_RES = 1024;
+	private int shadowFbo;
+	private int shadowDepthTexture;
+	private int shadowColorTexture;
+	private int shadowCompareSampler;
+	private boolean shadowCleared;
+	private boolean inShadowPass;
+	private int shadowFrame;
+	private int shadowSamplerProgram = -1;
+	private Map<String, float[]> shadowUniforms = new HashMap<>();
+	private final java.util.Set<Integer> shadowUniformsApplied = new java.util.HashSet<>();
+
 	private final Map<String, Integer> imageTextures = new HashMap<>();
 	private final java.util.Set<String> failedImages = new java.util.HashSet<>();
 	private final Map<Integer, Map<String, Integer>> uniformLocations = new HashMap<>();
@@ -395,6 +411,12 @@ public final class CastleShaderPackPipeline {
 			this.worldUniforms = uniforms == null ? new HashMap<>() : uniforms;
 			this.worldUniformsApplied.clear();
 			this.worldSamplerProgram = -1;
+			this.buildShadowUniforms();
+			this.shadowCleared = false;
+			this.shadowFrame++;
+			this.shadowSamplerProgram = -1;
+			this.inShadowPass = false;
+			this.shadowUniformsApplied.clear();
 			this.worldChainPasses = passSpecs == null ? new String[0] : passSpecs;
 			this.parseWorldSpecs(worldSpecs);
 			if (!this.worldProgramByKind.containsKey("solid")) {
@@ -557,6 +579,145 @@ public final class CastleShaderPackPipeline {
 		}
 	}
 
+	private void buildShadowUniforms() {
+		this.shadowUniforms = new HashMap<>(this.worldUniforms);
+		float[] smv = this.worldUniforms.get("shadowModelView");
+		float[] sp = this.worldUniforms.get("shadowProjection");
+		if (smv == null || sp == null || smv.length < 16 || sp.length < 16) {
+			return;
+		}
+		float[] smvInv = this.worldUniforms.get("shadowModelViewInverse");
+		float[] spInv = this.worldUniforms.get("shadowProjectionInverse");
+		Matrix4f mv = new Matrix4f().set(smv);
+		Matrix4f pr = new Matrix4f().set(sp);
+		float[] mvp = new float[16];
+		new Matrix4f(pr).mul(mv).get(mvp);
+		float[] normal = new float[9];
+		Matrix3f n3 = new Matrix3f(mv);
+		if (Math.abs(n3.determinant()) > 1.0E-8F) {
+			n3.invert().transpose();
+		}
+		n3.get(normal);
+		this.shadowUniforms.put("gbufferModelView", smv);
+		this.shadowUniforms.put("iris_gbModelView", smv);
+		this.shadowUniforms.put("gbufferProjection", sp);
+		this.shadowUniforms.put("iris_gbProjection", sp);
+		this.shadowUniforms.put("gbufferModelViewInverse", smvInv);
+		this.shadowUniforms.put("iris_gbModelViewInverse", smvInv);
+		this.shadowUniforms.put("gbufferProjectionInverse", spInv);
+		this.shadowUniforms.put("iris_gbProjectionInverse", spInv);
+		this.shadowUniforms.put("gbufferModelViewProjection", mvp);
+		this.shadowUniforms.put("iris_gbModelViewProjection", mvp);
+		this.shadowUniforms.put("shadowModelViewProjection", mvp);
+		this.shadowUniforms.put("iris_gbNormalMatrix", normal);
+		this.shadowUniforms.put("iris_NormalMatrix", normal);
+	}
+
+	private void ensureShadowTargets() {
+		if (this.shadowDepthTexture != 0) {
+			return;
+		}
+		this.shadowDepthTexture = GlApi.glGenTextures();
+		GlApi.glBindTexture(GL_TEXTURE_2D, this.shadowDepthTexture);
+		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT32F, SHADOW_RES, SHADOW_RES, 0,
+			GL_DEPTH_COMPONENT, GL_FLOAT, (ByteBuffer)null);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+		this.shadowColorTexture = GlApi.glGenTextures();
+		GlApi.glBindTexture(GL_TEXTURE_2D, this.shadowColorTexture);
+		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, SHADOW_RES, SHADOW_RES, 0, GL_RGBA,
+			GL_UNSIGNED_BYTE, (ByteBuffer)null);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+		this.shadowFbo = GlApi.glGenFramebuffers();
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, this.shadowFbo);
+		GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+			this.shadowColorTexture, 0);
+		GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
+			this.shadowDepthTexture, 0);
+		GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
+		if (GlApi.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+			System.err.println("[shaderpack] shadow framebuffer incomplete");
+			this.shadowFbo = 0;
+		}
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+		this.shadowCompareSampler = GlApi.glGenSamplers();
+		GlApi.glSamplerParameteri(this.shadowCompareSampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		GlApi.glSamplerParameteri(this.shadowCompareSampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		GlApi.glSamplerParameteri(this.shadowCompareSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		GlApi.glSamplerParameteri(this.shadowCompareSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		GlApi.glSamplerParameteri(this.shadowCompareSampler, GL_TEXTURE_COMPARE_MODE,
+			GL_COMPARE_REF_TO_TEXTURE);
+		GlApi.glSamplerParameteri(this.shadowCompareSampler, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+	}
+
+	/** Redirects a solid/cutout section group into the pack's shadow map. */
+	public boolean beginShadowDraw(final String kind, final WebGL2Program vanillaProgram,
+			final int atlasTexture, final int lightmapTexture) {
+		if (!this.worldActive || (this.shadowFrame & 1) != 0) {
+			return false;
+		}
+		// The shadow pass and the world pass use different sampler layouts on the
+		// same units; force the world pass to rebind after this.
+		this.worldSamplerProgram = -1;
+		Integer programBoxed = this.worldProgramByKind.get("shadow_" + kind);
+		if (programBoxed == null || programBoxed == 0) {
+			programBoxed = this.worldProgramByKind.get("shadow");
+		}
+		if (programBoxed == null || programBoxed == 0) {
+			return false;
+		}
+		this.ensureShadowTargets();
+		if (this.shadowFbo == 0) {
+			return false;
+		}
+		int program = programBoxed;
+		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, this.shadowFbo);
+		GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
+		GlApi.glViewport(0, 0, SHADOW_RES, SHADOW_RES);
+		GlApi.glDisable(GL_SCISSOR_TEST);
+		GlApi.glDisable(GL_BLEND);
+		GlApi.glDisable(GL_CULL_FACE);
+		GlApi.glEnable(GL_DEPTH_TEST);
+		GlApi.glDepthFunc(GL_LEQUAL);
+		GlApi.glDepthMask(true);
+		GlApi.glColorMask(true, true, true, true);
+		if (!this.shadowCleared) {
+			GlApi.glClearColor(1.0F, 1.0F, 1.0F, 1.0F);
+			GlApi.glClearDepth(1.0D);
+			GlApi.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+			this.shadowCleared = true;
+		}
+		GlApi.glUseProgram(program);
+		this.mapWorldUbo(program, vanillaProgram, "iris_Globals", "Globals");
+		this.mapWorldUbo(program, vanillaProgram, "iris_ChunkSection", "ChunkSection");
+		this.inShadowPass = true;
+		if (program != this.shadowSamplerProgram) {
+			this.bindWorldSamplers(program, atlasTexture, lightmapTexture, null);
+			this.shadowSamplerProgram = program;
+		}
+		if (this.shadowUniformsApplied.add(program)) {
+			this.applyUniforms(program, this.shadowUniforms);
+		}
+		boolean cutout = "cutout".equals(kind);
+		this.setIntUniform(program, "renderStage", cutout ? STAGE_TERRAIN_CUTOUT : STAGE_TERRAIN_SOLID);
+		float alphaRef = cutout ? 0.1F : 0.0F;
+		this.setFloatUniform(program, "alphaTestRef", alphaRef);
+		this.setFloatUniform(program, "iris_AlphaTestRef", alphaRef);
+		return true;
+	}
+
+	public void endShadowDraw() {
+		this.inShadowPass = false;
+	}
+
 	private void clearWorldTargets() {
 		GlApi.glDisable(GL_SCISSOR_TEST);
 		for (Target target : this.targets) {
@@ -584,6 +745,7 @@ public final class CastleShaderPackPipeline {
 	 */
 	public boolean beginWorldDraw(final String kind, final WebGL2Program vanillaProgram,
 			final int atlasTexture, final int lightmapTexture) {
+		this.shadowSamplerProgram = -1;
 		Integer programBoxed = this.worldProgramByKind.get(kind);
 		if (!this.worldActive || programBoxed == null || programBoxed == 0) {
 			return false;
@@ -758,7 +920,10 @@ public final class CastleShaderPackPipeline {
 			}
 			GlApi.glActiveTexture(GL_TEXTURE0 + unit);
 			GlApi.glBindTexture(samplerTarget, texture);
-			GlApi.glBindSampler(unit, 0);
+			boolean compare = type == 35682
+				&& (base.equals("shadowtex1") || base.equals("watershadow"))
+				&& this.shadowCompareSampler != 0;
+			GlApi.glBindSampler(unit, compare ? this.shadowCompareSampler : 0);
 			GlApi.glUniform1i(this.location(program, name), unit);
 			if (base.equals("gtexture") || base.equals("texture") || base.equals("tex")) {
 				this.worldAtlasUnit = unit;
@@ -784,6 +949,14 @@ public final class CastleShaderPackPipeline {
 			// The depth texture is attached to the draw FBO; sampling it would form
 			// a feedback loop. Terrain/water never need the current depth.
 			return 0;
+		}
+		if (sampler.equals("shadowtex0") || sampler.equals("shadowtex1")
+				|| sampler.equals("watershadow") || sampler.equals("shadowcolor0")
+				|| sampler.equals("castle_shadow_pack")) {
+			if (this.inShadowPass) {
+				return 0; // the shadow map is the current draw target
+			}
+			return this.resolveTexture(program, sampler, samplerType, null);
 		}
 		if (sampler.startsWith("colortex")) {
 			try {
@@ -1836,8 +2009,12 @@ public final class CastleShaderPackPipeline {
 			}
 			GlApi.glActiveTexture(GL_TEXTURE0 + unit);
 			GlApi.glBindTexture(samplerTarget, texture);
-			// Do not inherit a compare/mipmap sampler object from the world draw.
-			GlApi.glBindSampler(unit, 0);
+			// Do not inherit a compare/mipmap sampler object from the world draw,
+			// except the hardware-compare sampler that shadowtex1 requires.
+			boolean compare = type == 35682
+				&& (base.equals("shadowtex1") || base.equals("watershadow"))
+				&& this.shadowCompareSampler != 0;
+			GlApi.glBindSampler(unit, compare ? this.shadowCompareSampler : 0);
 			GlApi.glUniform1i(this.location(program, name), unit);
 			unit++;
 		}
@@ -1882,13 +2059,16 @@ public final class CastleShaderPackPipeline {
 			return noise == null ? this.white2D : noise;
 		}
 		if (sampler.equals("shadowtex0")) {
-			return this.shadowDepth;
+			return this.shadowDepthTexture != 0 ? this.shadowDepthTexture : this.shadowDepth;
 		}
-		if (sampler.equals("shadowtex1")) {
+		if (sampler.equals("shadowtex1") || sampler.equals("watershadow")) {
+			if (this.shadowDepthTexture != 0) {
+				return this.shadowDepthTexture;
+			}
 			return samplerType == 35682 ? this.shadowCompare : this.shadowDepth;
 		}
 		if (sampler.equals("shadowcolor0")) {
-			return this.shadowColor;
+			return this.shadowColorTexture != 0 ? this.shadowColorTexture : this.shadowColor;
 		}
 		if (sampler.equals("castle_shadow_pack")) {
 			return this.shadowPack;
@@ -2354,6 +2534,22 @@ public final class CastleShaderPackPipeline {
 		if (this.worldFbo != 0) {
 			GlApi.glDeleteFramebuffers(this.worldFbo);
 			this.worldFbo = 0;
+		}
+		if (this.shadowFbo != 0) {
+			GlApi.glDeleteFramebuffers(this.shadowFbo);
+			this.shadowFbo = 0;
+		}
+		if (this.shadowDepthTexture != 0) {
+			GlApi.glDeleteTextures(this.shadowDepthTexture);
+			this.shadowDepthTexture = 0;
+		}
+		if (this.shadowColorTexture != 0) {
+			GlApi.glDeleteTextures(this.shadowColorTexture);
+			this.shadowColorTexture = 0;
+		}
+		if (this.shadowCompareSampler != 0) {
+			GlApi.glDeleteSamplers(this.shadowCompareSampler);
+			this.shadowCompareSampler = 0;
 		}
 		this.worldActive = false;
 		this.worldFailed = false;

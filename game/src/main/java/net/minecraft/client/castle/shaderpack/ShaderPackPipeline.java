@@ -281,6 +281,8 @@ public final class ShaderPackPipeline {
          water = pack.worldProgram("gbuffers_water");
       }
       addWorldProgram(out, "water", water, pack.terrain);
+      addWorldProgram(out, "shadow_solid", pack.worldProgram("shadow_solid"), pack.shadow);
+      addWorldProgram(out, "shadow_cutout", pack.worldProgram("shadow_cutout"), pack.shadow);
       return out.toArray(new String[0]);
    }
 

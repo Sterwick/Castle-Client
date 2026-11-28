@@ -699,6 +699,11 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 		CastleShaderPackPipeline pack = CastleShaderRuntime.pipeline();
 		int atlas = this.packTextureHandle(renderPass, "Sampler0");
 		int lightmap = this.packTextureHandle(renderPass, "Sampler2");
+		if (("solid".equals(kind) || "cutout".equals(kind))
+				&& pack.beginShadowDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
+			this.drawSectionList(renderPass, draws, defaultIndexBuffer, defaultIndexType, uniformArgument);
+			pack.endShadowDraw();
+		}
 		if (!pack.beginWorldDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
 			if (this.packInterceptLogs < 8) {
 				this.packInterceptLogs++;
@@ -722,6 +727,15 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 		}
 		pack.setWorldChunk(kind);
 		pack.noteDrawGroup(draws.size());
+		this.drawSectionList(renderPass, draws, defaultIndexBuffer, defaultIndexType, uniformArgument);
+		this.restoreRenderTarget(renderPass);
+		return true;
+	}
+
+	/** Draws the current section list with whatever program/FBO the pack just bound. */
+	private <T> void drawSectionList(final WebGL2RenderPass renderPass,
+			final java.util.Collection<com.mojang.blaze3d.systems.RenderPass.Draw<T>> draws,
+			final GpuBuffer defaultIndexBuffer, final IndexType defaultIndexType, final T uniformArgument) {
 		int mode = WebGL2Const.toGl(renderPass.pipeline.info().getPrimitiveTopology());
 		for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
 			IndexType indexType = draw.indexType() == null ? defaultIndexType : draw.indexType();
@@ -749,8 +763,6 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 					draw.firstIndex() * indexType.bytes, 1);
 			++this.drawCallsTotal;
 		}
-		this.restoreRenderTarget(renderPass);
-		return true;
 	}
 
 	/** Rebinds the pass's own framebuffer and invalidates the draw-state caches. */

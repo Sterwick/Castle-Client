@@ -22,6 +22,8 @@ import java.util.regex.Pattern;
  * Pure Java: the game and the desktop harness (scripts/shaderpack/ShaderPackCheck.java) share it.
  */
 public final class PackPrograms {
+	/** Shadow map size used by the Castle runtime; pack shaders are clamped to match. */
+	public static final int SHADOW_RESOLUTION = 1024;
 	/** One translated program, before it is compiled. */
 	public static final class Program {
 		public final String name;
@@ -895,8 +897,8 @@ public final class PackPrograms {
 		GlslTranslator.Output f = GlslTranslator.translate(fragCode, false, frag.version, gbuffers, flipZ, entity);
 		p.notes.addAll(v.notes);
 		p.notes.addAll(f.notes);
-		p.vertex = matchVaryings(v.source, f.source);
-		p.fragment = f.source;
+		p.vertex = clampShadowResolution(matchVaryings(v.source, f.source));
+		p.fragment = clampShadowResolution(f.source);
 		p.outputs = f.outputsByLocation;
 		p.outputTypes = f.outputTypesByLocation;
 		if (draw == null) {
@@ -911,6 +913,10 @@ public final class PackPrograms {
 		p.drawBuffers = draw;
 		this.applyPassProperties(p, name);
 		return p;
+	}
+
+	private static String clampShadowResolution(final String source) {
+		return source.replaceAll("(shadowMapResolution\\s*=\\s*)\\d+", "$1" + SHADOW_RESOLUTION);
 	}
 
 	private void applyPassProperties(final Program p, final String name) {

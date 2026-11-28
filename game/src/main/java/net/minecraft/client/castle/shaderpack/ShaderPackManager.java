@@ -32,11 +32,20 @@ public final class ShaderPackManager {
    private static volatile String awaitingBaseStatus = "";
    private static final java.util.Map<String, Integer> GPU_PROGRAMS = new java.util.HashMap<>();
    private static volatile PackPrograms activePack;
+   private static volatile PackPrograms loadingPack;
+   private static volatile ShaderPack loadingFile;
+   private static volatile int loadingIndex;
+   private static volatile int loadingTotal;
+   private static volatile String loadingBase = "";
 
    private ShaderPackManager() {
    }
 
    public static void tick(final Minecraft minecraft) {
+      if (loadingPack != null) {
+         advanceLoad();
+         return;
+      }
       PackPrograms gpuPack = awaitingGpu;
       if (gpuPack != null) {
          compileOneGpuProgram(gpuPack);
@@ -56,7 +65,7 @@ public final class ShaderPackManager {
 
       releaseGpuPrograms();
 
-      if (busy) {
+      if (busy || loadingPack != null) {
          CastleClientBridge.setShaderPackStatus("Still loading the previous pack...");
          return;
       }
@@ -187,6 +196,11 @@ public final class ShaderPackManager {
    private static void releaseGpuPrograms() {
       awaitingGpu = null;
       activePack = null;
+      loadingPack = null;
+      loadingFile = null;
+      loadingIndex = 0;
+      loadingTotal = 0;
+      loadingBase = "";
       net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.resetPackPipeline();
       for (int program : GPU_PROGRAMS.values()) {
          net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.deleteProgram(program);
@@ -243,15 +257,55 @@ public final class ShaderPackManager {
       programs.loadBegin();
       int total = programs.stepsTotal();
       System.out.println("[shaderpack] loadBegin done, steps=" + total);
-      for (int i = 0; i < total; i++) {
-         System.out.println("[shaderpack] step " + (i + 1) + "/" + total);
-         programs.loadStep();
+      // Translate one pass per tick (reference buildSteps); a blocking loop here
+      // stalled the main thread for tens of seconds on Photon.
+      loadingFile = pack;
+      loadingIndex = 0;
+      loadingTotal = total;
+      loadingBase = pack.name;
+      loadingPack = programs;
+      return pack.name + " — translating " + total + " passes...";
+   }
+
+   private static void advanceLoad() {
+      PackPrograms programs = loadingPack;
+      ShaderPack pack = loadingFile;
+      if (programs == null) {
+         return;
       }
+      try {
+         if (loadingIndex < loadingTotal) {
+            System.out.println("[shaderpack] step " + (loadingIndex + 1) + "/" + loadingTotal);
+            programs.loadStep();
+            loadingIndex++;
+         }
+         if (loadingIndex >= loadingTotal) {
+            finishLoad(pack, programs);
+            return;
+         }
+         status = loadingBase + "\nTranslating shaders " + loadingIndex + "/" + loadingTotal + "...";
+         CastleClientBridge.setShaderPackStatus(status());
+      } catch (Throwable throwable) {
+         loadingPack = null;
+         loadingFile = null;
+         loadingIndex = 0;
+         loadingTotal = 0;
+         status = "Shader pack failed: " + throwable;
+         CastleClientBridge.setShaderPackStatus(status());
+      }
+   }
+
+   private static void finishLoad(final ShaderPack pack, final PackPrograms programs) {
       System.out.println("[shaderpack] compile pass done");
       pack.releaseTextCache();
       pack.releaseFiles();
       awaitingGpu = programs;
       activePack = programs;
+      loadingPack = null;
+      loadingFile = null;
+      loadingIndex = 0;
+      loadingTotal = 0;
+      loadingBase = "";
 
       int errors = 0;
       for (PackPrograms.Program program : programs.programs) {
@@ -282,7 +336,8 @@ public final class ShaderPackManager {
       }
       text.append('\n').append("Options scan is skipped in this phase.");
       awaitingBaseStatus = text.toString();
-      return text.toString();
+      status = text.toString();
+      CastleClientBridge.setShaderPackStatus(status());
    }
 
    private static Map<String, byte[]> unzip(final byte[] zip) throws IOException {

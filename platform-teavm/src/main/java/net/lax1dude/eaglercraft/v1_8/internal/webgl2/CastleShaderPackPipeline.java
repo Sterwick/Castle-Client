@@ -249,6 +249,7 @@ public final class CastleShaderPackPipeline {
 	private boolean targetBuildFailed;
 	private boolean worldDeferredDone;
 	private int debugWorldFrames;
+	private int debugPassChecks;
 	private long worldDrawCalls;
 	private String debugStatus = "";
 	private String[] worldChainPasses = new String[0];
@@ -600,6 +601,9 @@ public final class CastleShaderPackPipeline {
 				GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, 0, 0);
 			}
 			attachments[i] = index >= 0 ? GL_COLOR_ATTACHMENT0 + i : 0;
+		}
+		for (int i = bufferCount; i < 8; i++) {
+			GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, 0, 0);
 		}
 		GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
 			this.depthTexture, 0);
@@ -1711,6 +1715,11 @@ public final class CastleShaderPackPipeline {
 				}
 			}
 		}
+		for (int i = buffers.length; i < 8; i++) {
+			// Stale attachments from an earlier pass can still be sampled by this
+			// one, forming a feedback loop even when not in glDrawBuffers.
+			GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, 0, 0);
+		}
 		GlApi.glDrawBuffers(attachments);
 		if (GlApi.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
 			System.out.println("[shaderpack] pass " + pass.name + " framebuffer incomplete, skipped");
@@ -1726,6 +1735,14 @@ public final class CastleShaderPackPipeline {
 		this.bindSamplers(pass.program, buffers);
 		this.applyUniforms(pass.program, uniforms);
 		this.drawFullscreen(pass.program);
+		if (this.debugPassChecks < 40) {
+			this.debugPassChecks++;
+			int x = this.width / 2;
+			int y = Math.max(1, this.height / 3);
+			if (this.targetHasNaN(this.targets[0], x, y) || this.targetHasNaN(this.targets[4], x, y)) {
+				System.out.println("[shaderpack] NaN after pass " + pass.name);
+			}
+		}
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		for (int buffer : buffers) {
 			if (buffer < 0) {
@@ -2307,6 +2324,7 @@ public final class CastleShaderPackPipeline {
 		this.worldFailed = false;
 		this.worldBeginFailures = 0;
 		this.worldDrawCalls = 0;
+		this.debugPassChecks = 0;
 		this.targetBuildLines = null;
 		this.targetBuildIndex = 0;
 		this.targetBuildActive = false;

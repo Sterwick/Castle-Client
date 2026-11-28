@@ -309,6 +309,20 @@ public final class CastleShaderRuntime {
 		return compileProgram(name, FULLSCREEN_VERTEX, fragment);
 	}
 
+	/**
+	 * Links the pack's own {@code final.vsh} with its fragment shader. Iris draws
+	 * post passes with a fullscreen triangle whose position/uv attributes are
+	 * supplied by the runtime, so using the pack vertex keeps varying names such
+	 * as {@code texCoord}/{@code texcoord}/{@code exposure} in sync instead of
+	 * replacing them with the generated {@code uv}.
+	 */
+	public static int compileFullscreen(String name, String vertex, String fragment) {
+		if (vertex == null || vertex.trim().isEmpty()) {
+			return compileFullscreen(name, fragment);
+		}
+		return compileProgram(name, vertex, fragment);
+	}
+
 	private static final CastleShaderPackPipeline PACK_PIPELINE = new CastleShaderPackPipeline();
 
 	/** The shared pack pipeline, for the WebGL2 encoder's world-draw interception. */
@@ -330,12 +344,12 @@ public final class CastleShaderRuntime {
 	/** Prepares the pack G-buffer targets before the level draws this frame. */
 	public static boolean beginPackWorld(int width, int height, String targetSpec, String[] passSpecs,
 			String[] worldSpecs, Map<String, float[]> uniforms, Map<String, byte[]> textures,
-			byte[] blockIdTable, int blockIdRows) {
+			byte[] blockIdTable, int blockIdRows, boolean seedScene) {
 		if (!available()) {
 			return false;
 		}
 		return PACK_PIPELINE.beginWorld(width, height, targetSpec, passSpecs, worldSpecs, uniforms, textures,
-			blockIdTable, blockIdRows);
+			blockIdTable, blockIdRows, seedScene);
 	}
 
 	/** Runs the pack chain over the frame's G-buffer and composites the result. */

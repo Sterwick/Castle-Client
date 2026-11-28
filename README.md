@@ -317,31 +317,60 @@ Toggle states are persisted in `localStorage` under `castleclient.mods.v1`.
 Built-in mods are installed by the shell on boot; anything registered later is
 appended to the same grid.
 
-## Shader Packs (phase two, compiler only)
+## Shader Packs
 
-**Shader Packs** is a Misc card. Right-click it and choose a
-`.zip` OptiFine/Iris pack; Castle unzips it, reads `shaders.properties`,
-`block.properties`, dimension folders and every enabled program, then
-preprocesses and translates the GLSL to ES 3.00, compiles and links each program
-on the real WebGL2 context, and reports the pass count, GPU links and errors in
-the card. The card can also preview the pack's `final` full-screen pass over the
-world. When a pass declares more varying vectors than the WebGL2 minimum, the
-bridge packs its float varyings into tightly packed `vec4` arrays and rebuilds
-them in the fragment shader, so heavy packs such as Photon can link all of their
-passes. The heavyweight option-file scan is temporarily skipped in this phase;
-it is the next compiler task. This is the loader/compiler half of shader-pack support; the
-**Apply pack pipeline (beta)** now runs the pack's own world programs as well as its
-post chain. Section meshes carry the pack's `block.properties` id and the quad face in
-the spare high bits of the lightmap coordinate while a pack is active, so
-`gbuffers_terrain` receives `mc_Entity`, a face normal and tangent without changing the
-28-byte BLOCK format; vanilla's lightmap sampler masks those bits back off. Solid,
-cutout and translucent terrain draws are redirected into the pack's `colortex` targets
-and depth buffer, then the pack's `prepare`, `deferred`, cloud, `composite` and `final`
-passes shade that real G-buffer. Vanilla entities, particles and the held item are
-composited back over the result with a depth test, so mobs and the hand do not
-disappear. The pack's custom noise, atmosphere-LUT and 3D worley textures and the Iris
-camera/time/weather/biome uniforms are supplied as before. Real per-light shadow maps
-are still the next stage; `shadowtex*` currently samples neutral dummy targets.
+**Shader Packs** is a Misc card. It lists four bundled OptiFine/Iris packs, each
+with a **Select** button, top to bottom:
+
+1. **(Recommended, Fast) Photon** — Photon v1.4
+2. **(Cool, Average) Complementary** — Complementary Reimagined r5.10
+3. **(Lightweight, Fast) Makeup** — MakeUp Ultra Fast 9.6a
+4. **(Beautiful, Laggy, Buggy) Solas** — Solas Shader v3.9
+
+You can also upload your own `.zip`; uploaded packs get **Select**, **Rename** and
+**Delete** buttons and are named after the zip file you chose. Uploaded packs are
+stored in the browser (IndexedDB), so they survive reloads. Pack rendering is
+always active: there is no separate test-render or "apply pipeline" checkbox.
+
+When a pack is selected Castle unzips it, reads `shaders.properties`,
+`block.properties`, dimension folders and every enabled program, preprocesses and
+translates the GLSL to ES 3.00, compiles and links each program on the real WebGL2
+context, and reports the pass count, GPU links and errors in the card. When a pass
+declares more varying vectors than the WebGL2 minimum, the bridge packs its float
+varyings into tightly packed `vec4` arrays and rebuilds them in the fragment
+shader; built-in fragment inputs such as `gl_FragCoord` are counted against that
+budget too. The heavyweight option-file scan is still skipped.
+
+Section meshes carry the pack's `block.properties` id and the quad face in the
+spare high bits of the lightmap coordinate while a pack is active, so
+`gbuffers_terrain` receives `mc_Entity`, a face normal and tangent without changing
+the 28-byte BLOCK format; vanilla's lightmap sampler masks those bits back off.
+Solid, cutout and translucent terrain draws are redirected into the pack's
+`colortex` targets and depth buffer, then the pack's `prepare`, `deferred`, cloud,
+`composite` and `final` passes shade that real G-buffer. Vanilla entities,
+particles and the held item are composited back over the result with a depth test,
+so mobs and the hand do not disappear. The pack's custom noise, atmosphere-LUT and
+3D worley textures and the Iris camera/time/weather/biome uniforms are supplied.
+
+A real 1024×1024 shadow map is rendered every other frame through the pack's
+`shadow_solid`/`shadow_cutout` programs and exposed as `shadowtex0`/`shadowtex1`/
+`shadowcolor0`; the pack's `shadowMapResolution` is clamped to 1024 to match.
+
+### Bundled shader credits
+
+**Castle Client did not make these shaders.** They are bundled unchanged so they
+can be selected in-game; all credit belongs to their authors and each pack stays
+under its own licence:
+
+| Pack | Author |
+| --- | --- |
+| Photon | SixthSurge (Benjamin Stott) |
+| Complementary Reimagined | EminGT |
+| MakeUp Ultra Fast | Javier Garduño (javiergcim) |
+| Solas Shader | Septonious |
+
+See `shaderpacks/CREDITS.md` for upstream links. Please support the authors and
+do not re-upload their packs as your own work.
 
 The pack reader, GLSL translator and GL bridge are adapted from
 [chiikabu/minecraft-web](https://github.com/chiikabu/minecraft-web)
@@ -454,9 +483,9 @@ memory, 1.5-3 hours for full build with sound).
 
 - Minecraft/Mojang assets are not redistributed here; build from the project
   inputs you are entitled to use.
-- OptiFine/Iris shaderpacks such as Complementary are not supported. The
-  Wasm-GC client renders through WebGL2 and has no shaderpack loader, so
-  shadow-map and PBR packs cannot be loaded.
+- OptiFine/Iris shaderpacks are supported through the **Shader Packs** card.
+  Four packs are bundled in `shaderpacks/`; heavier packs are limited by the
+  WebGL2 feature set and by the browser's GPU, not by a missing loader.
 - Browsers keep a new `AudioContext` suspended until a user gesture. The web
   shell resumes it on the first click, keypress or touch, so one interaction
   after the game boots is all that is needed to hear the sound effects.

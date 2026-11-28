@@ -298,6 +298,53 @@
 			line-height: 1.45;
 			box-shadow: inset 1px 1px 0 #454545, inset -1px -1px 0 #202020;
 		}
+		.castle-shaderpack-list {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.castle-shaderpack-row {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 6px 10px;
+			align-items: center;
+			padding: 9px 10px;
+			border: 2px solid #1c1c1c;
+			background: #343434;
+			box-shadow: inset 1px 1px 0 #4d4d4d, inset -1px -1px 0 #242424;
+		}
+		.castle-shaderpack-row.castle-on {
+			border-color: #4d7a3e;
+			background: #3a4a35;
+		}
+		.castle-shaderpack-name {
+			font-size: 13px;
+			color: #ededed;
+			overflow-wrap: anywhere;
+		}
+		.castle-shaderpack-actions {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			gap: 6px;
+		}
+		.castle-shaderpack-actions .castle-setting-button,
+		.castle-shaderpack-actions .castle-waypoint-delete {
+			padding: 6px 9px;
+		}
+		.castle-shaderpack-meta {
+			grid-column: 1 / -1;
+			font-size: 11px;
+			color: #9a9a9a;
+		}
+		.castle-shaderpack-credits {
+			padding: 9px 10px;
+			border: 2px dashed #3b3b3b;
+			background: #2e2e2e;
+			color: #a6a6a6;
+			font-size: 11px;
+			line-height: 1.45;
+		}
 		.castle-waypoint-row {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr) 58px auto;
@@ -696,6 +743,259 @@
 				applySettings(mod);
 				applyKeybinds();
 			}
+			// The four packs are copied into the repo's shaderpacks/ folder and served
+			// next to index.html by deploy_wasm_web.sh. They are not Castle Client's
+			// work; the authors and licences are listed in the card and README.
+			var BUNDLED_SHADERS = [
+				{ id: "photon", title: "(Recommended, Fast) Photon",
+					file: "shaderpacks/photon_v1.4.zip", author: "SixthSurge (Benjamin Stott)" },
+				{ id: "complementary", title: "(Cool, Average) Complementary",
+					file: "shaderpacks/ComplementaryReimagined_r5.10.zip", author: "EminGT" },
+				{ id: "makeup", title: "(Lightweight, Fast) Makeup",
+					file: "shaderpacks/MakeUp-UltraFast-9.6a.zip", author: "Javier Garduño (javiergcim)" },
+				{ id: "solas", title: "(Beautiful, Laggy, Buggy) Solas",
+					file: "shaderpacks/Solas-Shader-V3.9.zip", author: "Septonious" }
+			];
+			var SHADER_CREDITS = "Bundled shaders are the work of their authors, not Castle Client: "
+				+ "Photon by SixthSurge (Benjamin Stott); Complementary Reimagined by EminGT; "
+				+ "MakeUp Ultra Fast by Javier Garduño (javiergcim); Solas by Septonious. "
+				+ "Each pack remains under its own licence and is redistributed unchanged.";
+			var shaderPackDbPromise = null;
+			var shaderPackRecords = [];
+			var shaderPackLibraryLoading = false;
+			var shaderPackSelectedId = state["shader-packs.selected"] || "";
+
+			function shaderPackDb() {
+				if (shaderPackDbPromise) return shaderPackDbPromise;
+				shaderPackDbPromise = new Promise(function (resolve, reject) {
+					if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB unavailable")); return; }
+					var request = indexedDB.open("castle-client-shaderpacks", 1);
+					request.onupgradeneeded = function () {
+						var db = request.result;
+						if (!db.objectStoreNames.contains("packs")) {
+							db.createObjectStore("packs", { keyPath: "id" });
+						}
+					};
+					request.onsuccess = function () { resolve(request.result); };
+					request.onerror = function () { reject(request.error); };
+				});
+				return shaderPackDbPromise;
+			}
+			function loadShaderPackRecords() {
+				return shaderPackDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var request = db.transaction("packs", "readonly").objectStore("packs").getAll();
+						request.onsuccess = function () { resolve(request.result || []); };
+						request.onerror = function () { reject(request.error); };
+					});
+				});
+			}
+			function saveShaderPackRecord(record) {
+				return shaderPackDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("packs", "readwrite");
+						tx.objectStore("packs").put(record);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+			function deleteShaderPackRecord(id) {
+				return shaderPackDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("packs", "readwrite");
+						tx.objectStore("packs").delete(id);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+			function initShaderPackLibrary() {
+				if (shaderPackLibraryLoading) return;
+				shaderPackLibraryLoading = true;
+				loadShaderPackRecords().then(function (records) {
+					shaderPackRecords = records || [];
+					shaderPackLibraryLoading = false;
+					if (shaderPackSelectedId && !shaderPackRecord(shaderPackSelectedId)
+							&& !BUNDLED_SHADERS.some(function (s) { return s.id === shaderPackSelectedId; })) {
+						shaderPackSelectedId = "";
+						state["shader-packs.selected"] = "";
+						save();
+					}
+					refreshShaderPackList();
+				}).catch(function (error) {
+					shaderPackLibraryLoading = false;
+					console.warn("[CastleClient] shader pack library unavailable", error);
+					refreshShaderPackList();
+				});
+			}
+			function shaderPackRecord(id) {
+				for (var i = 0; i < shaderPackRecords.length; i++) {
+					if (shaderPackRecords[i].id === id) return shaderPackRecords[i];
+				}
+				return null;
+			}
+			function isShaderPackSelected(id) {
+				return !!id && shaderPackSelectedId === id;
+			}
+			function markShaderPackSelected(id) {
+				shaderPackSelectedId = id || "";
+				state["shader-packs.selected"] = shaderPackSelectedId;
+				if (id) {
+					// Selecting a pack is the user's intent to render it; don't leave the
+					// card's old disabled state hiding the render.
+					state["shader-packs"] = true;
+					if (window.CastleClient) {
+						window.CastleClient.shaderPacks = true;
+						window.CastleClient.shaderPackPipeline = true;
+					}
+					try { render(); } catch (e) {}
+				}
+				save();
+				refreshShaderPackList();
+			}
+			function queueShaderPack(name, dataUrl) {
+				var comma = String(dataUrl || "").indexOf(",");
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.shaderPackUpload = name + "\t" + (comma >= 0 ? String(dataUrl).slice(comma + 1) : String(dataUrl));
+				window.CastleClient.shaderPackStatus = "Loading " + name + "...";
+				refreshShaderPackInfo();
+			}
+			function selectBundledShader(id) {
+				var entry = null;
+				for (var i = 0; i < BUNDLED_SHADERS.length; i++) {
+					if (BUNDLED_SHADERS[i].id === id) { entry = BUNDLED_SHADERS[i]; break; }
+				}
+				if (!entry) return;
+				markShaderPackSelected(entry.id);
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.shaderPackStatus = "Downloading " + entry.title + "...";
+				refreshShaderPackInfo();
+				fetch(entry.file, { cache: "no-cache" }).then(function (response) {
+					if (!response.ok) throw new Error("HTTP " + response.status);
+					return response.blob();
+				}).then(function (blob) {
+					return new Promise(function (resolve, reject) {
+						var reader = new FileReader();
+						reader.onload = function () { resolve(String(reader.result || "")); };
+						reader.onerror = function () { reject(reader.error); };
+						reader.readAsDataURL(blob);
+					});
+				}).then(function (dataUrl) {
+					var name = entry.file.substring(entry.file.lastIndexOf("/") + 1);
+					queueShaderPack(name, dataUrl);
+				}).catch(function (error) {
+					window.CastleClient.shaderPackStatus = "Could not download " + entry.title + ": " + error;
+					markShaderPackSelected("");
+					refreshShaderPackInfo();
+				});
+			}
+			function selectUploadedShader(id) {
+				var record = shaderPackRecord(id);
+				if (!record) return;
+				markShaderPackSelected(record.id);
+				queueShaderPack(record.name, record.data);
+			}
+			function renameUploadedShader(id) {
+				var record = shaderPackRecord(id);
+				if (!record) return;
+				var name = window.prompt("Rename shader pack", record.name);
+				if (name == null) return;
+				name = String(name).trim();
+				if (!name) return;
+				record.name = name;
+				saveShaderPackRecord(record).catch(function (error) {
+					console.warn("[CastleClient] could not rename shader pack", error);
+				});
+				refreshShaderPackList();
+			}
+			function deleteUploadedShader(id) {
+				var record = shaderPackRecord(id);
+				if (!record) return;
+				if (!window.confirm("Delete \"" + record.name + "\"?")) return;
+				deleteShaderPackRecord(id).catch(function (error) {
+					console.warn("[CastleClient] could not delete shader pack", error);
+				});
+				shaderPackRecords = shaderPackRecords.filter(function (r) { return r.id !== id; });
+				if (shaderPackSelectedId === id) {
+					clearShaderPack();
+				} else {
+					refreshShaderPackList();
+				}
+			}
+			function shaderPackButton(label, danger, handler) {
+				var button = document.createElement("button");
+				button.type = "button";
+				button.className = danger ? "castle-waypoint-delete" : "castle-setting-button";
+				button.textContent = label;
+				button.addEventListener("click", function (ev) { ev.preventDefault(); handler(); });
+				return button;
+			}
+			function shaderPackRow(title, meta, selected, actions) {
+				var row = document.createElement("div");
+				row.className = "castle-shaderpack-row" + (selected ? " castle-on" : "");
+				var name = document.createElement("div");
+				name.className = "castle-shaderpack-name";
+				name.textContent = title;
+				var actionsBox = document.createElement("div");
+				actionsBox.className = "castle-shaderpack-actions";
+				(actions || []).forEach(function (action) { actionsBox.appendChild(action); });
+				row.appendChild(name);
+				row.appendChild(actionsBox);
+				if (meta) {
+					var metaBox = document.createElement("div");
+					metaBox.className = "castle-shaderpack-meta";
+					metaBox.textContent = meta;
+					row.appendChild(metaBox);
+				}
+				return row;
+			}
+			function refreshShaderPackList() {
+				if (!settingsBody) return;
+				var list = settingsBody.querySelector('[data-castle-info="shaderpack-list"]');
+				if (!list) return;
+				list.innerHTML = "";
+				BUNDLED_SHADERS.forEach(function (entry) {
+					var selected = isShaderPackSelected(entry.id);
+					var select = shaderPackButton(selected ? "Selected" : "Select", false, function () {
+						selectBundledShader(entry.id);
+					});
+					select.disabled = selected;
+					list.appendChild(shaderPackRow(entry.title,
+						"by " + entry.author + " - bundled", selected, [select]));
+				});
+				if (shaderPackLibraryLoading && shaderPackRecords.length === 0) {
+					var loading = document.createElement("div");
+					loading.className = "castle-waypoint-empty";
+					loading.textContent = "Loading uploaded shader packs...";
+					list.appendChild(loading);
+				} else if (shaderPackRecords.length === 0) {
+					var empty = document.createElement("div");
+					empty.className = "castle-waypoint-empty";
+					empty.textContent = "No uploaded packs yet. Choose a .zip above to add one.";
+					list.appendChild(empty);
+				} else {
+					shaderPackRecords.forEach(function (record) {
+						var selected = isShaderPackSelected(record.id);
+						var select = shaderPackButton(selected ? "Selected" : "Select", false, function () {
+							selectUploadedShader(record.id);
+						});
+						select.disabled = selected;
+						list.appendChild(shaderPackRow(record.name,
+							"uploaded - " + (record.size ? Math.max(1, Math.round(record.size / 1024)) + " KB" : "saved in this browser"),
+							selected, [
+								select,
+								shaderPackButton("Rename", false, function () { renameUploadedShader(record.id); }),
+								shaderPackButton("Delete", true, function () { deleteUploadedShader(record.id); })
+							]));
+					});
+				}
+				var credits = document.createElement("div");
+				credits.className = "castle-shaderpack-credits";
+				credits.textContent = SHADER_CREDITS;
+				list.appendChild(credits);
+				refreshShaderPackInfo();
+			}
 			function uploadShaderPackFile() {
 				var input = document.createElement("input");
 				input.type = "file";
@@ -709,11 +1009,20 @@
 					var reader = new FileReader();
 					reader.onload = function () {
 						var result = String(reader.result || "");
-						var comma = result.indexOf(",");
-						if (!window.CastleClient) window.CastleClient = {};
-						window.CastleClient.shaderPackUpload = file.name + "\t" + (comma >= 0 ? result.slice(comma + 1) : result);
-						window.CastleClient.shaderPackStatus = "Queued: " + file.name;
-						refreshShaderPackInfo();
+						// The uploaded pack is named after the .zip the user picked.
+						var record = {
+							id: "user-" + Date.now() + "-" + Math.floor(Math.random() * 1e9),
+							name: file.name,
+							data: result,
+							size: file.size,
+							added: Date.now()
+						};
+						shaderPackRecords.push(record);
+						markShaderPackSelected(record.id);
+						queueShaderPack(record.name, result);
+						saveShaderPackRecord(record).catch(function (error) {
+							console.warn("[CastleClient] could not save shader pack", error);
+						});
 						input.remove();
 					};
 					reader.onerror = function () { input.remove(); };
@@ -725,6 +1034,7 @@
 				if (!window.CastleClient) window.CastleClient = {};
 				window.CastleClient.shaderPackUpload = "__clear__\t";
 				window.CastleClient.shaderPackStatus = "No shader pack loaded.";
+				markShaderPackSelected("");
 				refreshShaderPackInfo();
 			}
 			function refreshShaderPackInfo() {
@@ -1122,21 +1432,27 @@
 					},
 					onToggle: function (on) { setModFlag("customFont", on); } },
 				{ id: "shader-packs", name: "Shader Packs", flag: "shaderPacks", category: "misc",
-					description: "Loads and validates OptiFine/Iris shader packs. Beta post-processing runs the pack's sky, atmosphere, clouds, fog, bloom and colour grading over the vanilla scene; full G-buffer terrain lighting is still being wired.",
-					enabled: false,
+					description: "Loads OptiFine/Iris shader packs. Select a bundled pack (Photon, Complementary, MakeUp or Solas) or upload a .zip; the selected pack renders the world, shadows and post-processing automatically.",
+					enabled: true,
 					settings: [
-						{ key: "upload", label: "Shader pack (.zip)", type: "button", action: "uploadShaderPack", buttonLabel: "Choose..." },
-						{ key: "clear", label: "Loaded pack", type: "button", action: "clearShaderPack", buttonLabel: "Clear" },
-						{ key: "applyPipeline", label: "Apply pack pipeline (beta)", type: "checkbox", def: false },
-						{ key: "previewFinal", label: "Preview pack final pass", type: "checkbox", def: false }
+						{ key: "upload", label: "Upload shader pack (.zip)", type: "button", action: "uploadShaderPack", buttonLabel: "Choose..." },
+						{ key: "clear", label: "Loaded shader", type: "button", action: "clearShaderPack", buttonLabel: "Clear" }
 					],
 					onSettings: function (values) {
 						if (!SHADERS_ENABLED) return;
 						if (!window.CastleClient) window.CastleClient = {};
-						window.CastleClient.shaderPackPreview = !!values.previewFinal;
-						window.CastleClient.shaderPackPipeline = !!values.applyPipeline;
+						// There is no separate test-render switch: selecting a pack renders it
+						// whenever the Shader Packs card itself is enabled.
+						window.CastleClient.shaderPackPreview = false;
+						window.CastleClient.shaderPackPipeline = state["shader-packs"] === undefined
+							? true : !!state["shader-packs"];
 					},
-					onToggle: function (on) { setModFlag("shaderPacks", on); } },
+					onToggle: function (on) {
+						setModFlag("shaderPacks", on);
+						if (SHADERS_ENABLED && window.CastleClient) {
+							window.CastleClient.shaderPackPipeline = !!on;
+						}
+					} },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
 					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost.",
 					enabled: false,
@@ -1837,11 +2153,16 @@
 					refreshSchematicInfo();
 				}
 				if (mod.id === "shader-packs") {
+					var shaderList = document.createElement("div");
+					shaderList.className = "castle-shaderpack-list";
+					shaderList.setAttribute("data-castle-info", "shaderpack-list");
+					settingsBody.appendChild(shaderList);
 					var shaderInfo = document.createElement("div");
 					shaderInfo.className = "castle-setting-info";
 					shaderInfo.setAttribute("data-castle-info", "shaderpack");
 					settingsBody.appendChild(shaderInfo);
-					refreshShaderPackInfo();
+					refreshShaderPackList();
+					initShaderPackLibrary();
 				}
 				if (mod.id === "custom-music") {
 					var musicInfo = document.createElement("div");
@@ -1971,11 +2292,13 @@
 			window.CastleClient.customFontName = String(savedCustomFont);
 			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
 			window.CastleClient.killMessage = state["kill-message"] === undefined ? true : !!state["kill-message"];
-			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? false : !!state["shader-packs"];
+			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;
-			window.CastleClient.shaderPackPreview = state["shader-packs.previewFinal"] === undefined ? false : !!state["shader-packs.previewFinal"];
-			window.CastleClient.shaderPackPipeline = state["shader-packs.applyPipeline"] === undefined ? false : !!state["shader-packs.applyPipeline"];
+			// No test-render switch: the card's own on/off state controls the pipeline.
+			window.CastleClient.shaderPackPreview = false;
+			window.CastleClient.shaderPackPipeline = state["shader-packs"] === undefined
+				? true : !!state["shader-packs"];
 			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
 			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
 			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;
@@ -2084,6 +2407,9 @@
 					window.CastleClient.shaderPackPreview = false;
 					window.CastleClient.shaderPackPipeline = false;
 				}
+				// Load the user's saved shader-pack list in the background so the card
+				// already has it when it is opened.
+				if (SHADERS_ENABLED) initShaderPackLibrary();
 				applyKeybinds();
 				renderSidebar();
 				render();

@@ -161,6 +161,13 @@ public final class PackPrograms {
 	/** All resolved Iris world/shadow programs keyed by requested program id (e.g. {@code gbuffers_clouds}). */
 	public final Map<String, Program> worldPrograms = new LinkedHashMap<>();
 	/**
+	 * True when the pack's {@code gbuffers_skybasic} is a discard-only shell
+	 * (Photon), meaning the pack draws its sky in deferred/final and the vanilla
+	 * sky must not be seeded into colortex0. Seeding it there double-counts the
+	 * LDR vanilla sky, producing the over-saturated mirrored-sky picture.
+	 */
+	public boolean skyBasicDiscards;
+	/**
 	 * Every option's current value as a macro (defaults filled in), for shaders.properties.
 	 * Set by the caller before {@link #load}; when empty, populated via {@link PackOptions#parse}.
 	 */
@@ -887,6 +894,10 @@ public final class PackPrograms {
 		ShaderPack.collectDirectives(frag, this.directives);
 		int[] draw = ShaderPack.drawBuffers(frag);
 		String fragCode = frag.code.toString();
+		if (name.contains("skybasic") && fragCode.indexOf("discard") >= 0
+				&& fragCode.indexOf("iris_FragData") < 0) {
+			this.skyBasicDiscards = true;
+		}
 		String vertCode = vert.code.toString();
 		this.noteUnsupported(fragCode + vertCode);
 

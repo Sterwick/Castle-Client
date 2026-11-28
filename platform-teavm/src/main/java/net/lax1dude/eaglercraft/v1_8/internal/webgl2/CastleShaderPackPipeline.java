@@ -251,6 +251,7 @@ public final class CastleShaderPackPipeline {
 	private boolean targetBuildActive;
 	private boolean targetBuildFailed;
 	private boolean worldDeferredDone;
+	private boolean seedSceneBase = true;
 	private int debugWorldFrames;
 	private long worldDrawCalls;
 	private String debugStatus = "";
@@ -383,6 +384,15 @@ public final class CastleShaderPackPipeline {
 	public boolean beginWorld(final int frameWidth, final int frameHeight, final String targetSpec,
 			final String[] passSpecs, final String[] worldSpecs, final Map<String, float[]> uniforms,
 			final Map<String, byte[]> textures, final byte[] blockIdTable, final int blockIdRows) {
+		return this.beginWorld(frameWidth, frameHeight, targetSpec, passSpecs, worldSpecs, uniforms,
+			textures, blockIdTable, blockIdRows, true);
+	}
+
+	public boolean beginWorld(final int frameWidth, final int frameHeight, final String targetSpec,
+			final String[] passSpecs, final String[] worldSpecs, final Map<String, float[]> uniforms,
+			final Map<String, byte[]> textures, final byte[] blockIdTable, final int blockIdRows,
+			final boolean seedScene) {
+		this.seedSceneBase = seedScene;
 		if (this.failed || this.worldFailed || frameWidth <= 0 || frameHeight <= 0) {
 			this.worldActive = false;
 			return false;
@@ -1113,7 +1123,7 @@ public final class CastleShaderPackPipeline {
 	 * cleared black scene and the frame stays black.
 	 */
 	private void seedSceneBase(final Object mainColorObject) {
-		if (!(mainColorObject instanceof WebGL2Texture)) {
+		if (!this.seedSceneBase || !(mainColorObject instanceof WebGL2Texture)) {
 			return;
 		}
 		int[] solidBuffers = this.worldBuffersByKind.get("solid");

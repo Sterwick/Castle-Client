@@ -43,9 +43,22 @@ public final class ShaderVaryingPacker {
 		List<Varying> vertexVaryings = collectVaryings(vertex, true);
 		List<Varying> fragmentVaryings = collectVaryings(fragment, false);
 		int vertexRows = estimateRows(vertexVaryings);
-		int fragmentRows = estimateRows(fragmentVaryings);
+		// ANGLE also spends a varying row on the built-in fragment inputs
+		// (gl_FragCoord/gl_PointCoord). Packs such as MakeUp use gl_FragCoord in
+		// gbuffers_water, so ignoring it packs to exactly the limit and the link
+		// still fails with "Could not pack varying gl_FragCoord".
+		int fragmentRows = estimateRows(fragmentVaryings) + builtinFragmentRows(fragment);
 		if (Math.max(vertexRows, fragmentRows) <= budget) {
 			return result;
+		}
+
+		// If a shader still does not fit, drop varying components the fragment
+		// never reads (for example MakeUp's water shader reads only lmcoord.y and
+		// worldposition.xyz). This is lossless for the fragment and keeps the
+		// vertex-side value alive in a local so vertex maths is unchanged.
+		String[] shrunk = shrinkVaryings(vertex, fragment);
+		if (shrunk != null) {
+			return pack(shrunk[0], shrunk[1], requestedBudget);
 		}
 
 		Map<String, Varying> union = new TreeMap<>();
@@ -96,6 +109,230 @@ public final class ShaderVaryingPacker {
 		result[0] = apply(vertex, true, vertexVaryings, union, packFlat, packSmooth);
 		result[1] = apply(fragment, false, fragmentVaryings, union, packFlat, packSmooth);
 		return result;
+	}
+
+	private static String[] shrinkVaryings(String vertex, String fragment) {
+		boolean changed = false;
+		while (true) {
+			List<Varying> fragmentVaryings = collectVaryings(fragment, false);
+			List<Varying> vertexVaryings = collectVaryings(vertex, true);
+			Varying fragmentVarying = null;
+			Varying vertexVarying = null;
+			boolean[] used = null;
+			for (Varying f : fragmentVaryings) {
+				if (!f.packable || f.arraySize != 1 || !isScalarOrVector(f.type)) {
+					continue;
+				}
+				Varying v = findVarying(vertexVaryings, f.name);
+				if (v == null || !v.type.equals(f.type)) {
+					continue;
+				}
+				boolean[] mask = new boolean[f.components];
+				if (!markFragmentUses(fragment, f, mask)) {
+					continue;
+				}
+				int kept = countUsed(mask);
+				if (kept == 0 || kept == f.components) {
+					continue;
+				}
+				fragmentVarying = f;
+				vertexVarying = v;
+				used = mask;
+				break;
+			}
+			if (fragmentVarying == null) {
+				break;
+			}
+			int[] keptIndices = usedIndices(used);
+			String newType = keptIndices.length == 1 ? "float" : "vec" + keptIndices.length;
+			String swizzle = swizzleOf(keptIndices);
+			fragment = shrinkFragmentVarying(fragment, fragmentVarying, keptIndices, newType);
+			vertex = shrinkVertexVarying(vertex, vertexVarying, newType, swizzle);
+			changed = true;
+		}
+		return changed ? new String[] { vertex, fragment } : null;
+	}
+
+	private static Varying findVarying(final List<Varying> varyings, final String name) {
+		for (Varying varying : varyings) {
+			if (varying.name.equals(name)) {
+				return varying;
+			}
+		}
+		return null;
+	}
+
+	private static boolean isScalarOrVector(final String type) {
+		return type.equals("float") || type.equals("vec2") || type.equals("vec3") || type.equals("vec4");
+	}
+
+	/**
+	 * Marks every component of {@code declaration.name} read by the fragment.
+	 * Returns false when the varying is not referenced at all.
+	 */
+	private static boolean markFragmentUses(final String source, final Varying declaration,
+			final boolean[] used) {
+		java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
+			"\\b" + java.util.regex.Pattern.quote(declaration.name)
+			+ "\\b(?:\\s*\\.\\s*([xyzwrgba]{1,4}))?");
+		java.util.regex.Matcher matcher = pattern.matcher(source);
+		boolean referenced = false;
+		while (matcher.find()) {
+			if (matcher.start() >= declaration.start && matcher.start() < declaration.end) {
+				continue;
+			}
+			if (insideComment(source, matcher.start())) {
+				continue;
+			}
+			referenced = true;
+			if (matcher.group(1) == null) {
+				java.util.Arrays.fill(used, true);
+				return true;
+			}
+			for (int i = 0; i < matcher.group(1).length(); i++) {
+				int index = componentIndex(matcher.group(1).charAt(i));
+				if (index >= 0 && index < used.length) {
+					used[index] = true;
+				}
+			}
+		}
+		return referenced;
+	}
+
+	private static boolean insideComment(final String source, final int position) {
+		int lineStart = source.lastIndexOf('\n', position) + 1;
+		int lineComment = source.lastIndexOf("//", position);
+		if (lineComment >= lineStart) {
+			return true;
+		}
+		int blockStart = source.lastIndexOf("/*", position);
+		int blockEnd = source.lastIndexOf("*/", position);
+		return blockStart > blockEnd;
+	}
+
+	private static int countUsed(final boolean[] used) {
+		int count = 0;
+		for (boolean b : used) {
+			if (b) {
+				count++;
+			}
+		}
+		return count;
+	}
+
+	private static int[] usedIndices(final boolean[] used) {
+		int[] indices = new int[countUsed(used)];
+		int at = 0;
+		for (int i = 0; i < used.length; i++) {
+			if (used[i]) {
+				indices[at++] = i;
+			}
+		}
+		return indices;
+	}
+
+	private static String swizzleOf(final int[] indices) {
+		StringBuilder out = new StringBuilder(indices.length);
+		for (int index : indices) {
+			out.append(COMPONENTS.charAt(index));
+		}
+		return out.toString();
+	}
+
+	private static int componentIndex(final char c) {
+		switch (c) {
+			case 'x': case 'r': return 0;
+			case 'y': case 'g': return 1;
+			case 'z': case 'b': return 2;
+			case 'w': case 'a': return 3;
+			default: return -1;
+		}
+	}
+
+	private static String shrinkFragmentVarying(final String source, final Varying declaration,
+			final int[] kept, final String newType) {
+		java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
+			"\\b" + java.util.regex.Pattern.quote(declaration.name)
+			+ "\\b(?:\\s*\\.\\s*([xyzwrgba]{1,4}))?");
+		java.util.regex.Matcher matcher = pattern.matcher(source);
+		String declarationText = source.substring(declaration.start, declaration.end);
+		declarationText = declarationText.replaceFirst(
+			"\\b" + java.util.regex.Pattern.quote(declaration.type) + "\\b", newType);
+		StringBuilder out = new StringBuilder(source.length());
+		int from = 0;
+		boolean declarationDone = false;
+		while (matcher.find()) {
+			if (!declarationDone && matcher.start() >= declaration.start
+					&& matcher.start() < declaration.end) {
+				out.append(source, from, declaration.start).append(declarationText);
+				from = declaration.end;
+				declarationDone = true;
+				continue;
+			}
+			String group = matcher.group(1);
+			if (group == null) {
+				continue;
+			}
+			out.append(source, from, matcher.start());
+			out.append(declaration.name).append('.');
+			for (int i = 0; i < group.length(); i++) {
+				int oldIndex = componentIndex(group.charAt(i));
+				int newIndex = indexOf(kept, oldIndex);
+				out.append(newIndex >= 0 ? COMPONENTS.charAt(newIndex) : 'x');
+			}
+			from = matcher.end();
+		}
+		out.append(source, from, source.length());
+		if (!declarationDone) {
+			return replaceDeclaration(out.toString(), declaration, newType);
+		}
+		return out.toString();
+	}
+
+	private static int indexOf(final int[] values, final int value) {
+		for (int i = 0; i < values.length; i++) {
+			if (values[i] == value) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static String replaceDeclaration(final String source, final Varying declaration,
+			final String newType) {
+		String text = source.substring(declaration.start, declaration.end);
+		text = text.replaceFirst("\\b" + java.util.regex.Pattern.quote(declaration.type) + "\\b", newType);
+		return source.substring(0, declaration.start) + text + source.substring(declaration.end);
+	}
+
+	private static String shrinkVertexVarying(final String vertex, final Varying declaration,
+			final String newType, final String swizzle) {
+		// Keep the original type as a local so any vertex-side maths still sees the
+		// full value; only the exported varying shrinks.
+		String local = "castle_v_" + declaration.name;
+		String replacement = declaration.type + " " + local + ";\n"
+			+ (declaration.flat ? "flat " : "") + "out " + newType + " " + declaration.name + ";";
+		String result = vertex.substring(0, declaration.start) + replacement
+			+ vertex.substring(declaration.end);
+
+		int declarationEnd = declaration.start + replacement.length();
+		java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
+			"\\b" + java.util.regex.Pattern.quote(declaration.name) + "\\b");
+		java.util.regex.Matcher matcher = pattern.matcher(result);
+		StringBuilder out = new StringBuilder(result.length());
+		int from = 0;
+		while (matcher.find()) {
+			if (matcher.start() >= declaration.start && matcher.start() < declarationEnd) {
+				continue;
+			}
+			out.append(result, from, matcher.start()).append(local);
+			from = matcher.end();
+		}
+		out.append(result, from, result.length());
+		result = out.toString();
+		List<String> statements = new ArrayList<>(1);
+		statements.add(declaration.name + " = " + local + "." + swizzle + ";");
+		return insertIntoMain(result, statements, true);
 	}
 
 	private static List<Varying> collectVaryings(final String source, final boolean vertex) {
@@ -355,6 +592,17 @@ public final class ShaderVaryingPacker {
 		int rows = 0;
 		for (Varying varying : varyings) {
 			rows += varying.rows();
+		}
+		return rows;
+	}
+
+	private static int builtinFragmentRows(final String source) {
+		int rows = 0;
+		if (java.util.regex.Pattern.compile("\\bgl_FragCoord\\b").matcher(source).find()) {
+			rows++;
+		}
+		if (java.util.regex.Pattern.compile("\\bgl_PointCoord\\b").matcher(source).find()) {
+			rows++;
 		}
 		return rows;
 	}

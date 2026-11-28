@@ -99,7 +99,8 @@ public final class ShaderPackManager {
          if (!program.gpuTried) {
             program.gpuTried = true;
             program.gpuProgram = program.name.equals("final")
-               ? net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.compileFullscreen(program.name, program.fragment)
+               ? net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.compileFullscreen(
+                  program.name, program.vertex, program.fragment)
                : net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime.compileProgram(
                   program.name, program.vertex, program.fragment
                );

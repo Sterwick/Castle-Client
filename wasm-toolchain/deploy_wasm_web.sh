@@ -66,6 +66,14 @@ cp "$SRC/index.html" "$WEB/index.html"
 cp "$SRC/worker-bootstrap.js" "$WEB/worker-bootstrap.js"
 cp "$REPO/game/src/main/resources/pack.png" "$WEB/favicon.png"
 
+# Bundled shader packs (selectable from the Shader Packs card). The packs are
+# third-party works; see shaderpacks/CREDITS.md. Replace the folder wholesale so
+# a removed pack cannot linger in a deployed build.
+rm -rf "$WEB/shaderpacks"
+if [ -d "$REPO/shaderpacks" ]; then
+	cp -R "$REPO/shaderpacks" "$WEB/shaderpacks"
+fi
+
 # 2. wasm binary (symlink -> the freshly generated one; the client emits only classes.wasm)
 ln -sf "$GEN/classes.wasm" "$WEB/classes.wasm"
 ln -sf "$MESH_GEN/mesh-worker.wasm" "$WEB/mesh-worker.wasm"
@@ -111,6 +119,13 @@ fi
 for e in assets sounds; do
 	if [ -f "$JSWEB/$e.epk" ]; then
 		BUILD_INPUTS+=("$JSWEB/$e.epk")
+	fi
+done
+# The selectable bundled packs are browser assets too; a changed zip must not
+# hide behind an older immutable shell cache entry.
+for f in "$REPO"/shaderpacks/*; do
+	if [ -f "$f" ]; then
+		BUILD_INPUTS+=("$f")
 	fi
 done
 BUILD_ID="$(hash256 "${BUILD_INPUTS[@]}" | hash256 | cut -c1-16)"

@@ -106,7 +106,7 @@ public final class ShaderPackPipeline {
       }
       this.worldStarted = CastleShaderRuntime.beginPackWorld(
          main.width, main.height, this.targetSpec, this.passSpecs, this.worldSpecs, values, this.textures,
-         blockIds, blockRows
+         blockIds, blockRows, !active.skyBasicDiscards
       );
       this.worldThisFrame = this.worldStarted;
       String platformStatus = CastleShaderRuntime.packWorldStatus();

@@ -39,7 +39,11 @@ const REQUIRED = [
   "assets.epk",
   "sounds.epk",
   "mesh-worker.wasm",
-  "server-worker.wasm"
+  "server-worker.wasm",
+  "shaderpacks/photon_v1.4.zip",
+  "shaderpacks/ComplementaryReimagined_r5.10.zip",
+  "shaderpacks/MakeUp-UltraFast-9.6a.zip",
+  "shaderpacks/Solas-Shader-V3.9.zip"
 ];
 
 const rawArgs = process.argv.slice(2);

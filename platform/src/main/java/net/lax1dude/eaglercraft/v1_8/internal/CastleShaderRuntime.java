@@ -18,6 +18,10 @@ public final class CastleShaderRuntime {
 		return 0;
 	}
 
+	public static int compileFullscreen(String name, String vertex, String fragment) {
+		return 0;
+	}
+
 	public static boolean drawFinal(Object input, Object output, int program, int width, int height, float seconds) {
 		return false;
 	}
@@ -35,6 +39,12 @@ public final class CastleShaderRuntime {
 	public static boolean beginPackWorld(int width, int height, String targetSpec, String[] passSpecs,
 			String[] worldSpecs, java.util.Map<String, float[]> uniforms, java.util.Map<String, byte[]> textures,
 			byte[] blockIdTable, int blockIdRows) {
+		return false;
+	}
+
+	public static boolean beginPackWorld(int width, int height, String targetSpec, String[] passSpecs,
+			String[] worldSpecs, java.util.Map<String, float[]> uniforms, java.util.Map<String, byte[]> textures,
+			byte[] blockIdTable, int blockIdRows, boolean seedScene) {
 		return false;
 	}
 

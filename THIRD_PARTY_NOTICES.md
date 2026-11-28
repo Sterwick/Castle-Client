@@ -33,6 +33,22 @@ The shader-pack parser and GLSL compiler under
 extension interfaces and `CastleShaderRuntime`; they are used to validate and
 link uploaded packs in this phase.
 
+## Bundled shader packs
+
+The four zips in `shaderpacks/` are third-party shader packs redistributed
+unchanged for use with Castle Client's Shader Packs card. They are **not** Castle
+Client's work and remain under their authors' licences:
+
+- **Photon** — Copyright © 2021-2025 Benjamin Stott ("SixthSurge").
+  See `shaderpacks/` and https://github.com/sixthsurge/photon.
+- **Complementary Reimagined** — EminGT / Complementary Development.
+  See https://www.complementary.dev/shaders/.
+- **MakeUp Ultra Fast** — Javier Garduño (javiergcim), LGPL-3.0.
+  See https://github.com/javiergcim/MakeUpUltraFast.
+- **Solas Shader** — Septonious. See https://modrinth.com/shader/solas-shader.
+
+See `shaderpacks/CREDITS.md` for the per-pack list.
+
 ## Resource and mod ports
 
 - **Mace but 3D** resource pack (MIT): `game/src/main/resources/assets/castle/models/item/mace_in_hand.json`,

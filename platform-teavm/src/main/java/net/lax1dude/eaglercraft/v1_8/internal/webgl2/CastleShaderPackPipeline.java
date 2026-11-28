@@ -854,6 +854,7 @@ public final class CastleShaderPackPipeline {
 		GlApi.glDisable(GL_DEPTH_TEST);
 		GlApi.glDisable(GL_CULL_FACE);
 		GlApi.glDisable(GL_SCISSOR_TEST);
+		GlApi.glColorMask(true, true, true, true);
 		int program = this.scaleCopyProgram != 0 ? this.scaleCopyProgram : this.copyProgram;
 		GlApi.glUseProgram(program);
 		int location = this.location(program, "castle_source");
@@ -1016,6 +1017,7 @@ public final class CastleShaderPackPipeline {
 			GlApi.glDisable(GL_DEPTH_TEST);
 			GlApi.glDisable(GL_CULL_FACE);
 			GlApi.glDisable(GL_SCISSOR_TEST);
+			GlApi.glColorMask(true, true, true, true);
 			// The pack final already wrote the scene to the main target. Overlay
 			// vanilla entities/hand only where the composite shader selects them;
 			// alpha 0 keeps the pack pixel, so no extra full-res result buffer.
@@ -1737,6 +1739,7 @@ public final class CastleShaderPackPipeline {
 		GlApi.glDisable(GL_DEPTH_TEST);
 		GlApi.glDisable(GL_CULL_FACE);
 		GlApi.glDisable(GL_SCISSOR_TEST);
+		GlApi.glColorMask(true, true, true, true);
 		GlApi.glUseProgram(pass.program);
 		this.bindSamplers(pass.program, buffers);
 		this.applyUniforms(pass.program, uniforms);
@@ -1780,6 +1783,7 @@ public final class CastleShaderPackPipeline {
 			GlApi.glDisable(GL_DEPTH_TEST);
 			GlApi.glDisable(GL_CULL_FACE);
 			GlApi.glDisable(GL_SCISSOR_TEST);
+			GlApi.glColorMask(true, true, true, true);
 			GlApi.glUseProgram(program);
 			this.bindSamplers(program, null);
 			this.applyUniforms(program, uniforms);

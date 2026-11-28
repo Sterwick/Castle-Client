@@ -4,14 +4,13 @@ import incari.via.IncariVia;
 import incari.via.ViaPipeline;
 import io.netty.channel.Channel;
 import java.io.File;
-import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.HandlerNames;
 
 /**
- * Background ViaVersion support. The mod card is only a switch; the actual
- * translation is installed on each outgoing connection when the server's pinged
- * protocol differs from this client's protocol.
+ * Background ViaVersion support. It has no mod card or switch: every outgoing
+ * connection whose pinged server protocol differs from this client's protocol
+ * gets the translation stage installed automatically.
  *
  * <p>Called from the server-connector thread, never the render thread. Via loads
  * its mapping data on first use, which is why this must stay off the main thread.
@@ -24,7 +23,7 @@ public final class ViaVersionSupport {
    }
 
    public static boolean install(final Channel channel, final int serverProtocol) {
-      if (channel == null || !CastleClientBridge.getCastleBoolean("viaVersion")) {
+      if (channel == null) {
          return false;
       }
       int nativeProtocol = SharedConstants.getCurrentVersion().protocolVersion();

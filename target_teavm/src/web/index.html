@@ -1481,10 +1481,6 @@
 							window.CastleClient.shaderPackPipeline = !!on;
 						}
 					} },
-				{ id: "viaversion", name: "ViaVersion", flag: "viaVersion", category: "misc",
-					description: "Runs ViaVersion in the background so servers on other Minecraft versions can be joined.",
-					enabled: true,
-					onToggle: function (on) { setModFlag("viaVersion", on); } },
 				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
 					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost.",
 					enabled: false,
@@ -1628,10 +1624,6 @@
 					description: "Removes the dark box behind chat, like Incari's Clear Chat.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("clearChat", on); } },
-				{ id: "wavey-capes", name: "Wavey Capes", flag: "waveyCapes", category: "misc",
-					description: "Makes player capes ripple in the wind instead of hanging stiffly.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("waveyCapes", on); } },
 				{ id: "wispcraft", name: "WispCraft", flag: "wispcraft", category: "misc",
 					description: "Right-click for account settings. On uses your Microsoft account through WispCraft; off uses the cracked/offline name.",
 					enabled: false,
@@ -1641,6 +1633,10 @@
 						{ key: "open", label: "WispCraft settings", type: "button", action: "openWispcraftSettings", buttonLabel: "Open..." }
 					],
 					onToggle: function (on) { setModFlag("wispcraft", on); } },
+				{ id: "wavey-capes", name: "Wavey Capes", flag: "waveyCapes", category: "misc",
+					description: "Makes player capes ripple in the wind instead of hanging stiffly.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("waveyCapes", on); } },
 				{ id: "custom-scoreboard", name: "Custom Scoreboard", flag: "customScoreboard", category: "gui",
 					description: "Moves and scales the server scoreboard. Right-click for horizontal and vertical offsets and scale.",
 					enabled: true,
@@ -2337,7 +2333,6 @@
 			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
 			window.CastleClient.waveyCapes = state["wavey-capes"] === undefined ? false : !!state["wavey-capes"];
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];
-			window.CastleClient.viaVersion = state["viaversion"] === undefined ? true : !!state["viaversion"];
 			window.CastleClient.wispcraft = state["wispcraft"] === undefined ? false : !!state["wispcraft"];
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;

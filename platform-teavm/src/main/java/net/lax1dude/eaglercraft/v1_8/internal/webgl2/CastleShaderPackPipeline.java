@@ -283,7 +283,8 @@ public final class CastleShaderPackPipeline {
 	private int shadowCompareSampler;
 	private boolean shadowCleared;
 	private boolean inShadowPass;
-	private int shadowFrame;
+	private boolean shadowValid;
+	private int shadowFrame = -1;
 	private int shadowSamplerProgram = -1;
 	private Map<String, float[]> shadowUniforms = new HashMap<>();
 	private final java.util.Set<Integer> shadowUniformsApplied = new java.util.HashSet<>();
@@ -694,6 +695,7 @@ public final class CastleShaderPackPipeline {
 			GlApi.glClearDepth(1.0D);
 			GlApi.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 			this.shadowCleared = true;
+			this.shadowValid = true;
 		}
 		GlApi.glUseProgram(program);
 		this.mapWorldUbo(program, vanillaProgram, "iris_Globals", "Globals");
@@ -2059,16 +2061,16 @@ public final class CastleShaderPackPipeline {
 			return noise == null ? this.white2D : noise;
 		}
 		if (sampler.equals("shadowtex0")) {
-			return this.shadowDepthTexture != 0 ? this.shadowDepthTexture : this.shadowDepth;
+			return this.shadowValid && this.shadowDepthTexture != 0 ? this.shadowDepthTexture : this.shadowDepth;
 		}
 		if (sampler.equals("shadowtex1") || sampler.equals("watershadow")) {
-			if (this.shadowDepthTexture != 0) {
+			if (this.shadowValid && this.shadowDepthTexture != 0) {
 				return this.shadowDepthTexture;
 			}
 			return samplerType == 35682 ? this.shadowCompare : this.shadowDepth;
 		}
 		if (sampler.equals("shadowcolor0")) {
-			return this.shadowColorTexture != 0 ? this.shadowColorTexture : this.shadowColor;
+			return this.shadowValid && this.shadowColorTexture != 0 ? this.shadowColorTexture : this.shadowColor;
 		}
 		if (sampler.equals("castle_shadow_pack")) {
 			return this.shadowPack;
@@ -2553,6 +2555,8 @@ public final class CastleShaderPackPipeline {
 		}
 		this.worldActive = false;
 		this.worldFailed = false;
+		this.shadowValid = false;
+		this.shadowFrame = -1;
 		this.worldBeginFailures = 0;
 		this.worldDrawCalls = 0;
 		this.debugPassChecks = 0;

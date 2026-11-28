@@ -894,10 +894,6 @@ public final class PackPrograms {
 		ShaderPack.collectDirectives(frag, this.directives);
 		int[] draw = ShaderPack.drawBuffers(frag);
 		String fragCode = frag.code.toString();
-		if (name.contains("skybasic") && fragCode.indexOf("discard") >= 0
-				&& fragCode.indexOf("iris_FragData") < 0) {
-			this.skyBasicDiscards = true;
-		}
 		String vertCode = vert.code.toString();
 		this.noteUnsupported(fragCode + vertCode);
 
@@ -906,6 +902,10 @@ public final class PackPrograms {
 		boolean flipZ = false;
 		GlslTranslator.Output v = GlslTranslator.translate(vertCode, true, vert.version, gbuffers, flipZ, entity);
 		GlslTranslator.Output f = GlslTranslator.translate(fragCode, false, frag.version, gbuffers, flipZ, entity);
+		if (name.contains("skybasic") && f.source.indexOf("discard") >= 0
+				&& f.source.indexOf("iris_FragData") < 0) {
+			this.skyBasicDiscards = true;
+		}
 		p.notes.addAll(v.notes);
 		p.notes.addAll(f.notes);
 		p.vertex = clampShadowResolution(matchVaryings(v.source, f.source));

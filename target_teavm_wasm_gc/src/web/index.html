@@ -544,6 +544,7 @@
 			var state = {};
 			try { state = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (e) { state = {}; }
 			var mods = [];
+			var SHADERS_ENABLED = new URLSearchParams(window.location.search).get("shaders") === "on";
 			var root = null, list = null, panel = null, search = null, count = null;
 			var settingsView = null, settingsTitle = null, settingsBody = null, settingsMod = null;
 			var sidebar = null;
@@ -1193,6 +1194,7 @@
 						{ key: "previewFinal", label: "Preview pack final pass", type: "checkbox", def: false }
 					],
 					onSettings: function (values) {
+						if (!SHADERS_ENABLED) return;
 						if (!window.CastleClient) window.CastleClient = {};
 						window.CastleClient.shaderPackPreview = !!values.previewFinal;
 						window.CastleClient.shaderPackPipeline = !!values.applyPipeline;
@@ -2056,6 +2058,7 @@
 			// Per-mod settings (currently the block outline colour) must be
 			// pushed before the game boots, not only when their panel is opened.
 			BUILTIN_MODS.forEach(function (mod) {
+				if (!SHADERS_ENABLED && mod.id === "shader-packs") return;
 				if (typeof mod.onSettings === "function") applySettings(mod);
 			});
 			window.CastleClient.smartHitboxes = state["smart-hitboxes"] === undefined ? false : !!state["smart-hitboxes"];
@@ -2119,6 +2122,7 @@
 				// Built-in mods come first; anything registered through
 				// CastleClient.mods.register() is appended after them.
 				BUILTIN_MODS.forEach(function (mod) {
+					if (!SHADERS_ENABLED && mod.id === "shader-packs") return;
 					if (!mods.some(function (existing) { return existing.id === mod.id; })) mods.push(mod);
 				});
 				if (search) {
@@ -2135,8 +2139,14 @@
 				}, true);
 				// Restore the persisted state of every flag-backed mod on boot.
 				BUILTIN_MODS.forEach(function (mod) {
+					if (!SHADERS_ENABLED && mod.id === "shader-packs") return;
 					if (mod.flag) setModFlag(mod.flag, isEnabled(mod));
 				});
+				if (!SHADERS_ENABLED) {
+					window.CastleClient.shaderPacks = false;
+					window.CastleClient.shaderPackPreview = false;
+					window.CastleClient.shaderPackPipeline = false;
+				}
 				applyKeybinds();
 				renderSidebar();
 				render();

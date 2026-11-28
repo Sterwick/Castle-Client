@@ -160,7 +160,11 @@ public final class GlApi {
 
 	public static void init(final WebGL2RenderingContextExt context) {
 		gl = context;
-		bindFilter = !"false".equals(System.getProperty("web263.glBindFilter"));
+		// The pack pipeline and the frame-graph encoder both issue GL calls; the
+		// encoder bypasses GlApi, so the shadow caches here can skip a required
+		// bind (stale program/texture/viewport -> uniform1i/texture/feedback
+		// errors). Always forward; opt back in explicitly only for isolated use.
+		bindFilter = "true".equals(System.getProperty("web263.glBindFilter"));
 		resetStateCaches();
 		markEngineStd140(context);
 		JSObject extension = context.getExtension("OES_draw_buffers_indexed");

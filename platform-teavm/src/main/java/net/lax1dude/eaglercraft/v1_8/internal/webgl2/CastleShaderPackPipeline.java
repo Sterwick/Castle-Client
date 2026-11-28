@@ -211,6 +211,8 @@ public final class CastleShaderPackPipeline {
 	private int depthTexture;
 	private int depthFramebuffer;
 	private int white2D;
+	private int white2DArray;
+	private int whiteCube;
 	private int white3D;
 	private int black2D;
 	private int shadowPack;
@@ -735,7 +737,7 @@ public final class CastleShaderPackPipeline {
 			int texture = this.resolveWorldTexture(program, base, type, writtenBuffers,
 				atlasTexture, lightmapTexture);
 			if (texture == 0) {
-				texture = samplerTarget == GL_TEXTURE_3D ? this.white3D : this.white2D;
+				texture = this.fallbackTexture(samplerTarget);
 			}
 			if (unit >= maxUnits) {
 				break;
@@ -1337,6 +1339,8 @@ public final class CastleShaderPackPipeline {
 		if (this.white2D == 0) {
 			this.white2D = this.createSolidTexture2D(255, 255, 255, 255);
 			this.black2D = this.createSolidTexture2D(0, 0, 0, 255);
+			this.white2DArray = this.createSolidTexture2DArray();
+			this.whiteCube = this.createSolidTextureCube();
 			this.white3D = this.createSolidTexture3D(255, 255, 255, 255);
 			this.shadowDepth = this.createSolidTexture2D(2048, 255, 255, 255, 255);
 			this.shadowCompare = this.createDepthTexture1x1(true);
@@ -1390,6 +1394,48 @@ public final class CastleShaderPackPipeline {
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 		return texture;
+	}
+
+	private int createSolidTexture2DArray() {
+		int texture = GlApi.glGenTextures();
+		GlApi.glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
+		ByteBuffer data = ByteBuffer.allocateDirect(4);
+		data.put((byte)255).put((byte)255).put((byte)255).put((byte)255).flip();
+		GlApi.glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, 1, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+		GlApi.glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		GlApi.glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		return texture;
+	}
+
+	private int createSolidTextureCube() {
+		int texture = GlApi.glGenTextures();
+		GlApi.glBindTexture(34067, texture);
+		ByteBuffer data = ByteBuffer.allocateDirect(4);
+		data.put((byte)255).put((byte)255).put((byte)255).put((byte)255).flip();
+		for (int face = 0; face < 6; face++) {
+			GlApi.glTexImage2D(34069 + face, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+			data.rewind();
+		}
+		GlApi.glTexParameteri(34067, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(34067, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		GlApi.glTexParameteri(34067, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		GlApi.glTexParameteri(34067, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		return texture;
+	}
+
+	private int fallbackTexture(final int samplerTarget) {
+		if (samplerTarget == GL_TEXTURE_3D) {
+			return this.white3D;
+		}
+		if (samplerTarget == GL_TEXTURE_2D_ARRAY) {
+			return this.white2DArray;
+		}
+		if (samplerTarget == 34067) {
+			return this.whiteCube;
+		}
+		return this.white2D;
 	}
 
 	private int createSolidTexture3D(final int r, final int g, final int b, final int a) {
@@ -1733,7 +1779,7 @@ public final class CastleShaderPackPipeline {
 			String base = stripArray(name);
 			int texture = this.resolveTexture(program, base, type, writtenBuffers);
 			if (texture == 0) {
-				texture = samplerTarget == GL_TEXTURE_3D ? this.white3D : this.white2D;
+				texture = this.fallbackTexture(samplerTarget);
 			}
 			if (unit >= maxUnits) {
 				break;
@@ -2169,6 +2215,14 @@ public final class CastleShaderPackPipeline {
 		if (this.white3D != 0) {
 			GlApi.glDeleteTextures(this.white3D);
 			this.white3D = 0;
+		}
+		if (this.white2DArray != 0) {
+			GlApi.glDeleteTextures(this.white2DArray);
+			this.white2DArray = 0;
+		}
+		if (this.whiteCube != 0) {
+			GlApi.glDeleteTextures(this.whiteCube);
+			this.whiteCube = 0;
 		}
 		if (this.black2D != 0) {
 			GlApi.glDeleteTextures(this.black2D);

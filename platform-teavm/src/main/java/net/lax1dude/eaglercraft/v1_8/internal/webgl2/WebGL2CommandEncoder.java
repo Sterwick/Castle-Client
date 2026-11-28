@@ -175,7 +175,9 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 
 	@Override
 	public RenderPassBackend createRenderPass(final RenderPassDescriptor descriptor) {
-		this.invalidateBindingStateCache();
+		// A pack post pass may have changed the program/VAO/textures through GlApi;
+		// forget everything so the next vanilla pass rebinds.
+		this.invalidateStateCache();
 		List<RenderPassDescriptor.Attachment<Optional<Vector4fc>>> colorAttachments = descriptor.colorAttachments();
 		List<WebGL2Texture> colorTextures = new ArrayList<>();
 		for (RenderPassDescriptor.Attachment<Optional<Vector4fc>> a : colorAttachments) {
@@ -777,8 +779,7 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 					renderPass.getScissorHeight());
 		}
 		this.lastDrawBufferCount = -1;
-		this.lastProgram = null;
-		this.lastPipeline = null;
+		this.invalidateStateCache();
 	}
 
 	/**

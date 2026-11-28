@@ -2046,7 +2046,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
       net.minecraft.client.castle.freelook.FreelookManager.INSTANCE.tick(this);
       net.minecraft.client.castle.options.CastleOptionSync.tick(this);
       net.minecraft.client.castle.combo.ComboCounter.tick(this);
-      net.minecraft.client.castle.killfeed.KillFeed.tick(this);
+      net.minecraft.client.castle.resourcepack.LightweightShaders.tick(this);
       net.minecraft.client.castle.font.CastleFonts.tick(this);
       net.minecraft.client.castle.autogg.AutoGG.tick(this);
       net.minecraft.client.castle.shaderpack.ShaderPackManager.tick(this);

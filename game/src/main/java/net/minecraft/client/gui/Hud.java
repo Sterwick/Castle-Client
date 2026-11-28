@@ -318,7 +318,6 @@ public class Hud {
             net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.extractHud(graphics);
             this.extractCastleClock(graphics);
             this.extractCastleComboCounter(graphics);
-            net.minecraft.client.castle.killfeed.KillFeed.extractHud(graphics);
             this.extractCastleTntTimers(graphics);
             net.minecraft.client.castle.elytra.ElytraPitch.INSTANCE.extractHud(graphics);
             this.extractCastleHealthBars(graphics);

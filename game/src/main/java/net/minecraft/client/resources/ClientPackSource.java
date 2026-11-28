@@ -3,8 +3,10 @@ package net.minecraft.client.resources;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import net.minecraft.SharedConstants;
@@ -109,5 +111,44 @@ public class ClientPackSource extends BuiltInPackSource {
       if (this.externalAssetDir != null) {
          this.discoverPacksInPath(this.externalAssetDir, discoveredPacks);
       }
+      this.populateBundledLightweightShaders(discoveredPacks);
+   }
+
+   /**
+    * Castle Client: expose the bundled ReShaded pack as a normal built-in
+    * resource pack under the id {@code reshaded}. The Lightweight Shaders mod
+    * only adds/removes this id from the selected pack list, so the normal
+    * resource reload path (and the normal Resource Packs screen) still owns it.
+    *
+    * <p>The files are unzipped into {@code reshaded/} under the asset EPK rather
+    * than kept as a zip because the web pack reader cannot open nested archives.
+    */
+   private void populateBundledLightweightShaders(
+         final BiConsumer<String, Function<String, Pack>> discoveredPacks) {
+      if (!net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isActive()
+            || net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.webAssetMapSupplier == null) {
+         return;
+      }
+      Map<String, byte[]> all = net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.webAssetMapSupplier.get();
+      if (all == null || !all.containsKey("reshaded/pack.mcmeta")) {
+         return;
+      }
+      final String prefix = "reshaded/";
+      Map<String, byte[]> packAssets = new HashMap<>();
+      for (Map.Entry<String, byte[]> entry : all.entrySet()) {
+         if (entry.getKey().startsWith(prefix)) {
+            packAssets.put(entry.getKey().substring(prefix.length()), entry.getValue());
+         }
+      }
+      Set<String> namespaces = net.lax1dude.eaglercraft.v1_8.minecraft.EaglerEPKPackResources
+         .discoverNamespaces(PackType.CLIENT_RESOURCES,
+            Set.of("minecraft", "sodium", "sodiumcoreshadersupport"), packAssets);
+      PackLocationInfo location = new PackLocationInfo("reshaded",
+         Component.literal("Lightweight Shaders"), PackSource.BUILT_IN, Optional.empty());
+      final net.lax1dude.eaglercraft.v1_8.minecraft.EaglerEPKPackResources resources =
+         new net.lax1dude.eaglercraft.v1_8.minecraft.EaglerEPKPackResources(
+            location, BUILT_IN_METADATA, namespaces, packAssets);
+      discoveredPacks.accept("reshaded", id -> Pack.readMetaAndCreate(location,
+         fixedResources(resources), PackType.CLIENT_RESOURCES, BUILT_IN_SELECTION_CONFIG));
    }
 }

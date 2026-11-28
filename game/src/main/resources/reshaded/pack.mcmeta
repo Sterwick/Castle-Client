@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": "§b§lBetter Shades for Minecraft!§7 By DR7",
+    "pack_format": 46, 
+    "supported_formats": [46,	84], 
+    "min_format": 46, 
+    "max_format":	84
+  }
+}

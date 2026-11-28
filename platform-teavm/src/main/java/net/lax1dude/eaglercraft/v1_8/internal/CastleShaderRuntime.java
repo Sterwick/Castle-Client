@@ -332,7 +332,7 @@ public final class CastleShaderRuntime {
 	}
 
 	public static boolean packWorldActive() {
-		return available() && PACK_PIPELINE.worldActive();
+		return available() && PACK_PIPELINE.worldActive() && !PACK_PIPELINE.worldBroken();
 	}
 
 	public static String packWorldStatus() {

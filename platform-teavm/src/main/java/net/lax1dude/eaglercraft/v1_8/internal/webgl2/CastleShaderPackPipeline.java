@@ -359,10 +359,15 @@ public final class CastleShaderPackPipeline {
 		return this.worldActive;
 	}
 
+	public boolean worldBroken() {
+		return this.failed || this.worldFailed;
+	}
+
 	public boolean beginWorld(final int frameWidth, final int frameHeight, final String targetSpec,
 			final String[] passSpecs, final String[] worldSpecs, final Map<String, float[]> uniforms,
 			final Map<String, byte[]> textures, final byte[] blockIdTable, final int blockIdRows) {
 		if (this.failed || this.worldFailed || frameWidth <= 0 || frameHeight <= 0) {
+			this.worldActive = false;
 			return false;
 		}
 		try {
@@ -956,6 +961,7 @@ public final class CastleShaderPackPipeline {
 			final int frameWidth, final int frameHeight) {
 		if (!this.worldActive || this.failed || this.worldFailed || !this.initialized
 				|| this.targets[0] == null || !(mainColorObject instanceof WebGL2Texture)) {
+			this.worldActive = false;
 			return false;
 		}
 		try {

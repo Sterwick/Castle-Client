@@ -1741,15 +1741,18 @@ public final class CastleShaderPackPipeline {
 		this.bindSamplers(pass.program, buffers);
 		this.applyUniforms(pass.program, uniforms);
 		this.drawFullscreen(pass.program);
-		if (this.debugPassChecks < 30) {
+		if (this.debugPassChecks < 14) {
 			this.debugPassChecks++;
 			int x = this.width / 2;
 			int y = Math.max(1, this.height / 3);
-			System.out.println("[shaderpack] pass " + pass.name
+			System.out.println("[shaderpack] pass " + pass.name + " db="
+				+ java.util.Arrays.toString(buffers)
 				+ " c0=" + readTarget(this.targets[0], x, y)
-				+ " c1=" + readTarget(this.targets[1], x, y)
 				+ " c4=" + readTarget(this.targets[4], x, y)
-				+ " c8=" + readTarget(this.targets[8], x, y));
+				+ " c5=" + readTarget(this.targets[5], x, y)
+				+ " c6=" + readTarget(this.targets[6], x / 2, y / 2)
+				+ " c8=" + readTarget(this.targets[8], x / 4, y / 4)
+				+ " c14=" + readTarget(this.targets[14], x / 2, y / 2));
 		}
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		for (int buffer : buffers) {

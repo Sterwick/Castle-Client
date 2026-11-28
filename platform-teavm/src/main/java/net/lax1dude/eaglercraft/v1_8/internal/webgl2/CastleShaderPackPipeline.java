@@ -260,6 +260,7 @@ public final class CastleShaderPackPipeline {
 	private final Map<String, String> worldAlphaTestByKind = new HashMap<>();
 	private Map<String, float[]> worldUniforms = new HashMap<>();
 	private final java.util.Set<Integer> worldUniformsApplied = new java.util.HashSet<>();
+	private int worldSamplerProgram = -1;
 	private boolean worldStartReported;
 	private int worldFbo;
 	private int blockIdTexture;
@@ -393,6 +394,7 @@ public final class CastleShaderPackPipeline {
 			}
 			this.worldUniforms = uniforms == null ? new HashMap<>() : uniforms;
 			this.worldUniformsApplied.clear();
+			this.worldSamplerProgram = -1;
 			this.worldChainPasses = passSpecs == null ? new String[0] : passSpecs;
 			this.parseWorldSpecs(worldSpecs);
 			if (!this.worldProgramByKind.containsKey("solid")) {
@@ -634,7 +636,10 @@ public final class CastleShaderPackPipeline {
 		GlApi.glUseProgram(program);
 		this.mapWorldUbo(program, vanillaProgram, "iris_Globals", "Globals");
 		this.mapWorldUbo(program, vanillaProgram, "iris_ChunkSection", "ChunkSection");
-		this.bindWorldSamplers(program, atlasTexture, lightmapTexture, buffers);
+		if (program != this.worldSamplerProgram) {
+			this.bindWorldSamplers(program, atlasTexture, lightmapTexture, buffers);
+			this.worldSamplerProgram = program;
+		}
 		// Uniform values are program state and survive useProgram switches, so
 		// applying the per-frame set once per program avoids hundreds of calls per
 		// section group (64 groups/frame on a normal view).

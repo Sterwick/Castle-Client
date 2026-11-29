@@ -1071,6 +1071,22 @@
 				try { closeSettings(); } catch (e) {}
 				try { close(); } catch (e) {}
 				w.showSettingsUI();
+				setTimeout(injectWispcraftDisconnect, 0);
+			}
+			function injectWispcraftDisconnect() {
+				var remove = document.getElementById("removebutton");
+				if (!remove || document.getElementById("castle_wispcraft_disconnect")) return;
+				var button = document.createElement("button");
+				button.className = remove.className || "button";
+				button.id = "castle_wispcraft_disconnect";
+				button.type = "button";
+				button.textContent = "Disconnect";
+				button.style.marginLeft = "0.5rem";
+				button.addEventListener("click", function () {
+					disconnectWispcraftAccount();
+					button.textContent = "Disconnected";
+				});
+				remove.parentNode.appendChild(button);
 			}
 			function disconnectWispcraftAccount() {
 				var w = globalThis.wispcraft;
@@ -1082,6 +1098,8 @@
 					a.msToken = "";
 				}
 				try { localStorage["wispcraft_last_used_account"] = "no-account"; } catch (e) {}
+				var select = document.getElementById("account_select");
+				if (select) select.value = "no-account";
 				setWispcraftStatus("Disconnected. Joining with the cracked/offline name.");
 			}
 			function setWispcraftStatus(text, link) {
@@ -1666,13 +1684,8 @@
 					enabled: false,
 					onToggle: function (on) { setModFlag("clearChat", on); } },
 				{ id: "wispcraft", name: "WispCraft", flag: "wispcraft", category: "misc",
-					description: "Right-click for account settings. On uses your Microsoft account through WispCraft; off uses the cracked/offline name.",
+					description: "Right-click to open the normal WispCraft account GUI. On uses your Microsoft account; off uses the cracked/offline name.",
 					enabled: false,
-					settings: [
-						{ key: "connect", label: "Microsoft account", type: "button", action: "connectWispcraft", buttonLabel: "Connect..." },
-						{ key: "disconnect", label: "Current account", type: "button", action: "disconnectWispcraft", buttonLabel: "Disconnect" },
-						{ key: "open", label: "WispCraft settings", type: "button", action: "openWispcraftSettings", buttonLabel: "Open..." }
-					],
 					onToggle: function (on) { setModFlag("wispcraft", on); } },
 				{ id: "wavey-capes", name: "Wavey Capes", flag: "waveyCapes", category: "misc",
 					description: "Makes player capes ripple in the wind instead of hanging stiffly.",
@@ -1720,11 +1733,15 @@
 						+ (mod.settings ? '<div class="castle-mod-hint">Right-click for settings</div>' : '')
 						+ '</div><button type="button" class="castle-toggle" role="switch" aria-checked="' + on
 						+ '" aria-label="Toggle ' + esc(mod.name || mod.id) + '">' + (on ? "On" : "Off") + '</button>';
-					if (mod.settings) {
+					if (mod.settings || mod.id === "wispcraft") {
 						row.addEventListener("contextmenu", function (ev) {
 							ev.preventDefault();
 							ev.stopPropagation();
-							openSettings(mod);
+							if (mod.id === "wispcraft") {
+								openWispcraftSettingsUI();
+							} else {
+								openSettings(mod);
+							}
 						});
 					}
 					row.querySelector(".castle-toggle").addEventListener("click", function (ev) {

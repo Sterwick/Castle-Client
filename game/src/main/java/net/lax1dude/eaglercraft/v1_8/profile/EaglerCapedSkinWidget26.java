@@ -77,15 +77,17 @@ public class EaglerCapedSkinWidget26 extends AbstractWidget {
 		PlayerSkin playerSkin = this.skin.get();
 		Model.Simple model = playerSkin.model() == PlayerModelType.SLIM ? this.slimModel : this.wideModel;
 		if (this.animateArms) {
-			// Title-screen showcase: a small idle sway, not a walking animation.
-			float phase = (float)(Util.getMillis() % 2400L) / 2400.0F * (float)(Math.PI * 2.0);
+			// Title-screen showcase: a barely-there breathing sway. The arms
+			// hang at the sides (a tiny outward z keeps them off the torso) and
+			// only rock a couple of degrees forward/back.
+			float phase = (float)(Util.getMillis() % 3600L) / 3600.0F * (float)(Math.PI * 2.0);
 			ModelPart left = model.root().getChild("left_arm");
 			ModelPart right = model.root().getChild("right_arm");
-			left.xRot = 0.05F + Mth.sin(phase * 0.7F) * 0.12F;
-			right.xRot = 0.05F + Mth.sin(phase * 0.7F + (float)Math.PI) * 0.12F;
-			// The z rotation stays outward, so the arms never sweep through the torso.
-			left.zRot = 0.34F + (Mth.sin(phase) * 0.5F + 0.5F) * 0.18F;
-			right.zRot = -left.zRot;
+			float sway = Mth.sin(phase) * 0.045F;
+			left.xRot = 0.02F + sway;
+			right.xRot = 0.02F + sway;
+			left.zRot = 0.05F;
+			right.zRot = -0.05F;
 		}
 		Identifier cape = capeTexture != null ? capeTexture.get() : null;
 		graphics.skin(model, playerSkin.body().texturePath(), cape != null ? this.capeModel : null, cape, scale,

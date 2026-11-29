@@ -72,6 +72,8 @@ public class EaglerProfileScreen26 extends Screen {
 
 	protected int selectedSlot;
 	private boolean newSkinWaitSteveOrAlex = false;
+	/** True only for the screen instance that just fetched a Java skin. */
+	private boolean showJavaSkinInList = false;
 
 	public EaglerProfileScreen26(Screen parent) {
 		super(Component.translatableWithFallback("editProfile.title", "Edit Profile"));
@@ -124,14 +126,36 @@ public class EaglerProfileScreen26 extends Screen {
 		}
 	}
 
-	private List<String> buildOptions() {
-		List<String> names = new ArrayList<>();
-		for(int i = 0, l = EaglerProfile.customSkins.size(); i < l; ++i) {
-			names.add(EaglerProfile.customSkins.get(i).name);
+	/**
+	 * Maps each dropdown row back to a real skin slot. Java-fetched skins are
+	 * skipped unless this screen instance is the one that just fetched them, so
+	 * they do not pile up in the selection list across reloads.
+	 */
+	private List<Integer> buildOptionSlots() {
+		List<Integer> slots = new ArrayList<>();
+		int customLen = EaglerProfile.customSkins.size();
+		for(int i = 0; i < customLen; ++i) {
+			if(EaglerProfile.customSkins.get(i).javaSkin && !showJavaSkinInList) {
+				continue;
+			}
+			slots.add(i);
 		}
 		for(int i = 0, l = DefaultSkins.defaultSkinsMap.length; i < l; ++i) {
-			DefaultSkins skin = DefaultSkins.defaultSkinsMap[i];
-			names.add(Component.translatableWithFallback("eagler.skin." + skin.id, skin.name).getString());
+			slots.add(customLen + i);
+		}
+		return slots;
+	}
+
+	private List<String> buildOptions(List<Integer> optionSlots) {
+		List<String> names = new ArrayList<>();
+		int customLen = EaglerProfile.customSkins.size();
+		for(int slot : optionSlots) {
+			if(slot >= 0 && slot < customLen) {
+				names.add(EaglerProfile.customSkins.get(slot).name);
+			}else if(slot >= customLen && slot - customLen < DefaultSkins.defaultSkinsMap.length) {
+				DefaultSkins skin = DefaultSkins.defaultSkinsMap[slot - customLen];
+				names.add(Component.translatableWithFallback("eagler.skin." + skin.id, skin.name).getString());
+			}
 		}
 		return names;
 	}
@@ -257,12 +281,21 @@ public class EaglerProfileScreen26 extends Screen {
 				.bounds(this.width / 2 - 100, doneButtonY(this.height), 200, 20).build());
 
 		// added last so the open overlay list renders above every other widget
+		List<Integer> optionSlots = buildOptionSlots();
+		int dropdownIndex = optionSlots.indexOf(selectedSlot);
 		this.skinDropdown = this.addRenderableWidget(new EaglerDropdownWidget26(x, y + 82, this.font,
-				buildOptions(), selectedSlot, this.height - 10, idx -> {
-					selectedSlot = idx;
+				buildOptions(optionSlots), dropdownIndex, this.height - 10, idx -> {
+					if(idx < 0 || idx >= optionSlots.size()) {
+						return;
+					}
+					selectedSlot = optionSlots.get(idx);
 					updateCapesButtonVisibility();
 					updateModelButton();
 				}));
+		if(dropdownIndex < 0 && selectedSlot >= 0 && selectedSlot < EaglerProfile.customSkins.size()) {
+			// Keep the name visible without adding the fetched skin back to the list.
+			this.skinDropdown.setSelectedLabel(EaglerProfile.customSkins.get(selectedSlot).name);
+		}
 	}
 
 	private void updateCapesButtonVisibility() {
@@ -502,14 +535,20 @@ public class EaglerProfileScreen26 extends Screen {
 			NativeImage image = NativeImage.read(png);
 			int width = image.getWidth();
 			int height = image.getHeight();
-			byte[] rgba = image.getPixelsRGBABytes();
-			image.close();
 			ImageData data = new ImageData(width, height, true);
-			for(int i = 0; i < width * height; ++i) {
-				int o = i << 2;
-				data.pixels[i] = ((rgba[o] & 0xFF) << 24) | ((rgba[o + 1] & 0xFF) << 16)
-					| ((rgba[o + 2] & 0xFF) << 8) | (rgba[o + 3] & 0xFF);
+			for(int y = 0; y < height; ++y) {
+				for(int x = 0; x < width; ++x) {
+					int argb = image.getPixel(x, y);
+					int a = (argb >>> 24) & 0xFF;
+					int r = (argb >>> 16) & 0xFF;
+					int g = (argb >>> 8) & 0xFF;
+					int b = argb & 0xFF;
+					// ImageData pixels are ABGR-packed so the byte order matches the
+					// profile skin format (A, B, G, R).
+					data.pixels[y * width + x] = (a << 24) | (b << 16) | (g << 8) | r;
+				}
 			}
+			image.close();
 			if(width == 64 && height == 32) {
 				ImageData converted = new ImageData(64, 64, true);
 				SkinConverter.convert64x32to64x64(data, converted);
@@ -528,11 +567,26 @@ public class EaglerProfileScreen26 extends Screen {
 				rawSkin[j + 2] = (byte)(k >>> 8);
 				rawSkin[j + 3] = (byte)k;
 			}
-			int slot = EaglerProfile.addCustomSkin(this.javaUsernameField.getValue().trim(), rawSkin, model);
+			// Keep exactly one fetched Java skin instead of appending every lookup
+			// to the saved list. Old builds saved fetched skins without the flag, so
+			// drop same-name duplicates from those profiles as well.
+			String fetchedName = this.javaUsernameField.getValue().trim();
+			EaglerProfile.removeJavaSkins();
+			for(int i = EaglerProfile.customSkins.size() - 1; i >= 0; --i) {
+				String existing = EaglerProfile.customSkins.get(i).name.toLowerCase();
+				String wanted = fetchedName.toLowerCase();
+				if(existing.equals(wanted)
+						|| (existing.startsWith(wanted + " (") && existing.endsWith(")"))) {
+					EaglerProfile.customSkins.get(i).delete();
+					EaglerProfile.customSkins.remove(i);
+				}
+			}
+			int slot = EaglerProfile.addCustomSkin(fetchedName, rawSkin, model, true);
 			if(slot < 0) {
 				this.fetchFailed("Could not add the skin.");
 				return;
 			}
+			this.showJavaSkinInList = true;
 			this.selectedSlot = slot;
 			this.safeProfile();
 			EaglerProfile.save();

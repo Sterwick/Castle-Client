@@ -102,7 +102,7 @@ public class TitleScreen extends Screen {
       this.panelY = Math.max(24, this.height / 2 - PANEL_HEIGHT / 2);
       this.logoX = this.menuX + MENU_WIDTH / 2 - LogoRenderer.LOGO_WIDTH / 2;
       this.logoY = Math.max(20, this.height / 4 - 20);
-      int topPos = this.height / 4 + 100;
+      int topPos = this.height / 4 + 78;
       boolean liteMode = net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.liteModeEnabled;
       boolean demoMode = !liteMode && this.minecraft.isDemo();
       if (demoMode) {
@@ -402,7 +402,7 @@ public class TitleScreen extends Screen {
          this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
       if (this.splash != null && !this.minecraft.options.hideSplashTexts().get()) {
          this.splash.extractRenderStateAt(graphics, this.logoX + LogoRenderer.LOGO_WIDTH / 2.0F + 60.0F,
-            this.logoY + LogoRenderer.LOGO_HEIGHT + 16, this.font, widgetFade);
+            this.logoY + LogoRenderer.LOGO_HEIGHT - 14, this.font, widgetFade);
       }
 
       String versionString = "Castle Client · Minecraft " + SharedConstants.getCurrentVersion().name();

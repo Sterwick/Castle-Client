@@ -213,6 +213,10 @@ public class EaglerProfile {
 	}
 
 	public static int addCustomSkin(String fileName, byte[] rawSkin, SkinModel model) {
+		return addCustomSkin(fileName, rawSkin, model, false);
+	}
+
+	public static int addCustomSkin(String fileName, byte[] rawSkin, SkinModel model, boolean javaSkin) {
 		if(doesSkinExist(fileName)) {
 			String newName;
 			int i = 2;
@@ -221,10 +225,20 @@ public class EaglerProfile {
 			}
 			fileName = newName;
 		}
-		CustomSkin newSkin = new CustomSkin(fileName, rawSkin, model == null ? SkinModel.STEVE : model);
+		CustomSkin newSkin = new CustomSkin(fileName, rawSkin, model == null ? SkinModel.STEVE : model, javaSkin);
 		int r = customSkins.size();
 		customSkins.add(newSkin);
 		return r;
+	}
+
+	/** Replaces any previously fetched Java skin so only one is ever saved. */
+	public static void removeJavaSkins() {
+		for(int i = customSkins.size() - 1; i >= 0; --i) {
+			if(customSkins.get(i).javaSkin) {
+				customSkins.get(i).delete();
+				customSkins.remove(i);
+			}
+		}
 	}
 
 	public static void clearCustomSkins() {
@@ -335,7 +349,8 @@ public class EaglerProfile {
 				}
 			}
 			int skinModel = skin.getByteOr("model", (byte)0);
-			customSkins.add(new CustomSkin(skinName, skinData, SkinModel.getModelFromId(skinModel)));
+			boolean javaSkin = skin.getBooleanOr("java", false);
+			customSkins.add(new CustomSkin(skinName, skinData, SkinModel.getModelFromId(skinModel), javaSkin));
 		}
 
 		clearCustomCapes();
@@ -390,6 +405,9 @@ public class EaglerProfile {
 			skin.putString("name", sk.name);
 			skin.putByteArray("data", sk.texture);
 			skin.putByte("model", (byte)sk.model.id);
+			if(sk.javaSkin) {
+				skin.putBoolean("java", true);
+			}
 			skinsList.add(skin);
 		}
 		profile.put("skins", skinsList);

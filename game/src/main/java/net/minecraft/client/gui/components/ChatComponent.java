@@ -4,8 +4,11 @@ import com.google.common.collect.Lists;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -45,6 +48,10 @@ import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 
 public class ChatComponent {
    private static final Logger LOGGER = LogUtils.getLogger();
+   /** Wall-clock start time per chat entry, so the animation runs per frame not per tick. */
+   private final Map<GuiMessage, Long> smoothChatStarts = new IdentityHashMap<>();
+   private long smoothChatLastCleanup = 0L;
+
    /** More Chat History mod: vanilla keeps 100; the mod raises it to 1000. */
    private static int chatHistoryLimit() {
       return CastleClientBridge.getCastleBoolean("moreChatHistory") ? 1000 : 100;
@@ -55,9 +62,31 @@ public class ChatComponent {
       if (foreground || !CastleClientBridge.getCastleBoolean("smoothChat")) {
          return 1.0F;
       }
-      double seconds = CastleClientBridge.getCastleNumber("smoothChatDuration", 0.25D);
-      int duration = Math.max(1, (int)Math.round(Math.max(0.05D, Math.min(0.75D, seconds)) * 20.0D));
-      return Mth.clamp((ticks - line.addedTime()) / (float)duration, 0.0F, 1.0F);
+      double seconds = CastleClientBridge.getCastleNumber("smoothChatDuration", 0.6D);
+      long durationMillis = Math.max(40L, Math.round(Math.max(0.05D, Math.min(1.5D, seconds)) * 1000.0D));
+      GuiMessage message = line.parent();
+      long now = System.currentTimeMillis();
+      Long start = this.smoothChatStarts.get(message);
+      if (start == null) {
+         // Anchor lines that already existed when the feature first drew, so
+         // loading a world does not replay the animation over old chat.
+         long elapsedTicks = Math.max(0L, (long)ticks - message.addedTime());
+         start = now - Math.min(elapsedTicks * 50L, durationMillis);
+         this.smoothChatStarts.put(message, start);
+      }
+      if (now - this.smoothChatLastCleanup > 4000L) {
+         this.smoothChatLastCleanup = now;
+         Iterator<Map.Entry<GuiMessage, Long>> it = this.smoothChatStarts.entrySet().iterator();
+         while (it.hasNext()) {
+            if (now - it.next().getValue() > 30000L) {
+               it.remove();
+            }
+         }
+      }
+      float t = Mth.clamp((now - start) / (float)durationMillis, 0.0F, 1.0F);
+      // ease-out cubic: quick start, soft landing, much less steppy at 20 TPS
+      float inv = 1.0F - t;
+      return 1.0F - inv * inv * inv;
    }
    private static final int MESSAGE_INDENT = 4;
    private static final int BOTTOM_MARGIN = 40;

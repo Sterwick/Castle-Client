@@ -1652,17 +1652,17 @@
 					},
 					onToggle: function (on) { setModFlag("chatShrink", on); } },
 				{ id: "smooth-chat", name: "Smooth Chat", flag: "smoothChat", category: "gui",
-					description: "Animates new chat lines with a short slide and fade. Right-click for speed and animation settings.",
-					enabled: false,
+					description: "Animates new chat lines with a short slide and fade. On by default; right-click for speed and animation settings.",
+					enabled: true,
 					settings: [
-						{ key: "duration", label: "Animation time", type: "range", min: 0.05, max: 0.75, step: 0.05, def: 0.25 },
+						{ key: "duration", label: "Animation time", type: "range", min: 0.05, max: 1.0, step: 0.05, def: 0.6 },
 						{ key: "slide", label: "Slide in", type: "checkbox", def: true },
 						{ key: "fade", label: "Fade in", type: "checkbox", def: true }
 					],
 					onSettings: function (values) {
 						if (!window.CastleClient) window.CastleClient = {};
 						var duration = parseFloat(values.duration);
-						window.CastleClient.smoothChatDuration = isFinite(duration) ? duration : 0.25;
+						window.CastleClient.smoothChatDuration = isFinite(duration) ? duration : 0.6;
 						window.CastleClient.smoothChatSlide = !!values.slide;
 						window.CastleClient.smoothChatFade = !!values.fade;
 					},
@@ -2367,9 +2367,9 @@
 			window.CastleClient.customFontName = String(savedCustomFont);
 			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
 			window.CastleClient.moreChatHistory = state["more-chat-history"] === undefined ? false : !!state["more-chat-history"];
-			window.CastleClient.smoothChat = state["smooth-chat"] === undefined ? false : !!state["smooth-chat"];
+			window.CastleClient.smoothChat = state["smooth-chat"] === undefined ? true : !!state["smooth-chat"];
 			var smoothChatDuration = parseFloat(state["smooth-chat.duration"]);
-			window.CastleClient.smoothChatDuration = isFinite(smoothChatDuration) ? smoothChatDuration : 0.25;
+			window.CastleClient.smoothChatDuration = isFinite(smoothChatDuration) ? smoothChatDuration : 0.6;
 			window.CastleClient.smoothChatSlide = state["smooth-chat.slide"] === undefined ? true : !!state["smooth-chat.slide"];
 			window.CastleClient.smoothChatFade = state["smooth-chat.fade"] === undefined ? true : !!state["smooth-chat.fade"];
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];

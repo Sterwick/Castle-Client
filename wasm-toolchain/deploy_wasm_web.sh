@@ -64,9 +64,6 @@ mkdir -p "$WEB" "$WEB/lang"
 #    — server worker + mesh pool — is spawned from)
 cp "$SRC/index.html" "$WEB/index.html"
 cp "$SRC/worker-bootstrap.js" "$WEB/worker-bootstrap.js"
-if [ -f "$SRC/wispcraft.js" ]; then
-	cp "$SRC/wispcraft.js" "$WEB/wispcraft.js"
-fi
 if [ -f "$SRC/sw.js" ]; then
 	cp "$SRC/sw.js" "$WEB/sw.js"
 fi
@@ -112,9 +109,6 @@ BUILD_INPUTS=(
 	"$SRC/index.html"
 	"$SRC/worker-bootstrap.js"
 )
-if [ -f "$SRC/wispcraft.js" ]; then
-	BUILD_INPUTS+=("$SRC/wispcraft.js")
-fi
 if [ -f "$SRC/sw.js" ]; then
 	BUILD_INPUTS+=("$SRC/sw.js")
 fi

@@ -1,7 +1,6 @@
 package net.minecraft.client.gui.screens;
 
 import com.mojang.logging.LogUtils;
-import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.castle.via.ViaVersionSupport;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.ChannelFuture;

@@ -81,15 +81,16 @@ public class EaglerCapedSkinWidget26 extends AbstractWidget {
 			float phase = (float)(Util.getMillis() % 2400L) / 2400.0F * (float)(Math.PI * 2.0);
 			ModelPart left = model.root().getChild("left_arm");
 			ModelPart right = model.root().getChild("right_arm");
-			left.xRot = 0.08F + Mth.sin(phase) * 0.38F;
-			right.xRot = 0.08F + Mth.sin(phase + (float)Math.PI) * 0.38F;
-			left.zRot = 0.12F + Mth.sin(phase * 0.5F) * 0.06F;
-			right.zRot = -0.12F - Mth.sin(phase * 0.5F) * 0.06F;
+			left.xRot = 0.05F + Mth.sin(phase * 0.7F) * 0.12F;
+			right.xRot = 0.05F + Mth.sin(phase * 0.7F + (float)Math.PI) * 0.12F;
+			// The z rotation stays outward, so the arms never sweep through the torso.
+			left.zRot = 0.34F + (Mth.sin(phase) * 0.5F + 0.5F) * 0.18F;
+			right.zRot = -left.zRot;
 		}
 		Identifier cape = capeTexture != null ? capeTexture.get() : null;
 		graphics.skin(model, playerSkin.body().texturePath(), cape != null ? this.capeModel : null, cape, scale,
 				this.rotationX, this.rotationY, -1.0625F, this.getX(), this.getY(), this.getRight(),
-				this.getBottom());
+				this.getBottom(), this.alpha);
 	}
 
 	@Override

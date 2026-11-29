@@ -14,7 +14,6 @@ const CORE = [
   "server-worker.wasm" + V,
   "assets.epk" + V,
   "sounds.epk" + V,
-  "wispcraft.js",
   "favicon.png",
   "lang/en_us.json"
 ];

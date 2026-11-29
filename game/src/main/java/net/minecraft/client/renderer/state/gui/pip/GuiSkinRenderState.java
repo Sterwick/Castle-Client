@@ -19,6 +19,7 @@ public record GuiSkinRenderState(
    int x1,
    int y1,
    float scale,
+   float alpha,
    @Nullable ScreenRectangle scissorArea,
    @Nullable ScreenRectangle bounds
 ) implements PictureInPictureRenderState {
@@ -35,7 +36,7 @@ public record GuiSkinRenderState(
       final float scale,
       final @Nullable ScreenRectangle scissorArea
    ) {
-      this(playerModel, texture, null, null, rotationX, rotationY, pivotY, x0, y0, x1, y1, scale, scissorArea);
+      this(playerModel, texture, null, null, rotationX, rotationY, pivotY, x0, y0, x1, y1, scale, 1.0F, scissorArea);
    }
 
    // Eagler 26.2: convenience constructor carrying the optional cape pass
@@ -67,6 +68,42 @@ public record GuiSkinRenderState(
          x1,
          y1,
          scale,
+         1.0F,
+         scissorArea,
+         PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissorArea)
+      );
+   }
+
+   public GuiSkinRenderState(
+      final Model.Simple playerModel,
+      final Identifier texture,
+      final Model.@Nullable Simple eaglerCapeModel,
+      final @Nullable Identifier eaglerCapeTexture,
+      final float rotationX,
+      final float rotationY,
+      final float pivotY,
+      final int x0,
+      final int y0,
+      final int x1,
+      final int y1,
+      final float scale,
+      final float alpha,
+      final @Nullable ScreenRectangle scissorArea
+   ) {
+      this(
+         playerModel,
+         texture,
+         eaglerCapeModel,
+         eaglerCapeTexture,
+         rotationX,
+         rotationY,
+         pivotY,
+         x0,
+         y0,
+         x1,
+         y1,
+         scale,
+         alpha,
          scissorArea,
          PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissorArea)
       );

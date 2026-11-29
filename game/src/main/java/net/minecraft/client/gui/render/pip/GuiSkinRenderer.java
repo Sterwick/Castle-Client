@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.gui.pip.GuiSkinRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Unit;
 
 public class GuiSkinRenderer extends PictureInPictureRenderer<GuiSkinRenderState> {
@@ -23,13 +24,17 @@ public class GuiSkinRenderer extends PictureInPictureRenderer<GuiSkinRenderState
       RenderSystem.getModelViewStack().rotateAround(Axis.XP.rotationDegrees(skinState.rotationX()), 0.0F, scale * -skinState.pivotY(), 0.0F);
       modelStack.mulPose(Axis.YP.rotationDegrees(-skinState.rotationY()));
       modelStack.translate(0.0F, -1.6010001F, 0.0F);
-      submitNodeCollector.submitModel(skinState.playerModel(), Unit.INSTANCE, modelStack, skinState.texture(), 15728880, OverlayTexture.NO_OVERLAY, 0, null);
+      submitNodeCollector.submitModel(skinState.playerModel(), Unit.INSTANCE, modelStack,
+         skinState.playerModel().renderType(skinState.texture()), 15728880, OverlayTexture.NO_OVERLAY,
+         ARGB.white(skinState.alpha()), null, 0, null);
       // Eagler 26.2: profile screens preview the player's cape in the same PIP pass so depth-occlusion is correct
       if (net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isActive()
          && skinState.eaglerCapeModel() != null
          && skinState.eaglerCapeTexture() != null) {
          submitNodeCollector.submitModel(
-            skinState.eaglerCapeModel(), Unit.INSTANCE, modelStack, skinState.eaglerCapeTexture(), 15728880, OverlayTexture.NO_OVERLAY, 0, null
+            skinState.eaglerCapeModel(), Unit.INSTANCE, modelStack,
+            skinState.eaglerCapeModel().renderType(skinState.eaglerCapeTexture()),
+            15728880, OverlayTexture.NO_OVERLAY, ARGB.white(skinState.alpha()), null, 0, null
          );
       }
    }

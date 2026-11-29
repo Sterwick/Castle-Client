@@ -96,13 +96,13 @@ public class TitleScreen extends Screen {
       int copyrightWidth = this.font.width(COPYRIGHT_TEXT);
       int copyrightX = this.width - copyrightWidth - 2;
       int spacing = 24;
-      int totalWidth = MENU_WIDTH + 40 + PANEL_WIDTH;
+      int totalWidth = MENU_WIDTH + 64 + PANEL_WIDTH;
       this.menuX = Math.max(8, this.width / 2 - totalWidth / 2);
-      this.panelX = this.menuX + MENU_WIDTH + 40;
+      this.panelX = this.menuX + MENU_WIDTH + 64;
       this.panelY = Math.max(24, this.height / 2 - PANEL_HEIGHT / 2);
       this.logoX = this.menuX + MENU_WIDTH / 2 - LogoRenderer.LOGO_WIDTH / 2;
-      this.logoY = Math.max(20, this.height / 4 - 45);
-      int topPos = this.height / 4 + 70;
+      this.logoY = Math.max(20, this.height / 4 - 20);
+      int topPos = this.height / 4 + 100;
       boolean liteMode = net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.liteModeEnabled;
       boolean demoMode = !liteMode && this.minecraft.isDemo();
       if (demoMode) {
@@ -401,8 +401,8 @@ public class TitleScreen extends Screen {
       this.logoRenderer.extractRenderStateAt(graphics, this.logoX, this.logoY,
          this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
       if (this.splash != null && !this.minecraft.options.hideSplashTexts().get()) {
-         this.splash.extractRenderStateAt(graphics, this.logoX + LogoRenderer.LOGO_WIDTH / 2.0F,
-            this.logoY + LogoRenderer.LOGO_HEIGHT + 4, this.font, widgetFade);
+         this.splash.extractRenderStateAt(graphics, this.logoX + LogoRenderer.LOGO_WIDTH / 2.0F + 60.0F,
+            this.logoY + LogoRenderer.LOGO_HEIGHT + 16, this.font, widgetFade);
       }
 
       String versionString = "Castle Client · Minecraft " + SharedConstants.getCurrentVersion().name();

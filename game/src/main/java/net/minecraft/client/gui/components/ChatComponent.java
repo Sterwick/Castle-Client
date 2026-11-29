@@ -49,6 +49,16 @@ public class ChatComponent {
    private static int chatHistoryLimit() {
       return CastleClientBridge.getCastleBoolean("moreChatHistory") ? 1000 : 100;
    }
+
+   /** Smooth Chat mod: 0..1 fade/slide progress for a newly added line. */
+   private float smoothChatProgress(final GuiMessage.Line line, final int ticks, final boolean foreground) {
+      if (foreground || !CastleClientBridge.getCastleBoolean("smoothChat")) {
+         return 1.0F;
+      }
+      double seconds = CastleClientBridge.getCastleNumber("smoothChatDuration", 0.25D);
+      int duration = Math.max(1, (int)Math.round(Math.max(0.05D, Math.min(0.75D, seconds)) * 20.0D));
+      return Mth.clamp((ticks - line.addedTime()) / (float)duration, 0.0F, 1.0F);
+   }
    private static final int MESSAGE_INDENT = 4;
    private static final int BOTTOM_MARGIN = 40;
    private static final int TOOLTIP_MAX_WIDTH = 210;
@@ -169,10 +179,14 @@ public class ChatComponent {
             pose.scale(scale, scale);
             pose.translate(4.0F, 0.0F);
          });
+         final boolean smoothFade = CastleClientBridge.getCastleBoolean("smoothChatFade");
+         final boolean smoothSlide = CastleClientBridge.getCastleBoolean("smoothChatSlide");
          int count = this.forEachLine(alphaCalculator, (var5x, lineIndex, alphax) -> {
             int entryBottom = chatBottom - lineIndex * entryHeight;
             int entryTop = entryBottom - entryHeight;
-            graphics.fill(-4, entryTop, maxWidth + 4 + 4, entryBottom, ARGB.black(alphax * backgroundOpacity));
+            float progress = this.smoothChatProgress(var5x, ticks, isForeground);
+            float alpha = alphax * (smoothFade ? progress : 1.0F);
+            graphics.fill(-4, entryTop, maxWidth + 4 + 4, entryBottom, ARGB.black(alpha * backgroundOpacity));
          });
          int lineAboveMessagesY = chatBottom - (count + 1) * entryHeight;
          if (queueSize > 0L) {
@@ -191,8 +205,10 @@ public class ChatComponent {
                int entryBottom = chatBottom - lineIndex * entryHeight;
                int entryTop = entryBottom - entryHeight;
                int textTop = entryBottom - entryBottomToMessageY;
-               int textX = 0;
-               boolean hoveredOverCurrentLine = graphics.handleMessage(textX, textTop, alpha * textOpacity, line.content());
+               float progress = ChatComponent.this.smoothChatProgress(line, ticks, isForeground);
+               float lineAlpha = alpha * (smoothFade ? progress : 1.0F);
+               int textX = smoothSlide ? (int)Math.round((1.0F - progress) * 8.0F) : 0;
+               boolean hoveredOverCurrentLine = graphics.handleMessage(textX, textTop, lineAlpha * textOpacity, line.content());
                this.hoveredOverCurrentMessage |= hoveredOverCurrentLine;
                boolean forceIconRendering;
                if (line.endOfEntry()) {
@@ -204,7 +220,7 @@ public class ChatComponent {
 
                GuiMessageTag tag = line.tag();
                if (tag != null) {
-                  graphics.handleTag(-4, entryTop, -2, entryBottom, alpha * textOpacity, tag);
+                  graphics.handleTag(-4 + textX, entryTop, -2 + textX, entryBottom, lineAlpha * textOpacity, tag);
                   if (tag.icon() != null) {
                      int iconLeft = textX + line.getTagIconLeft(ChatComponent.this.minecraft.font);
                      int textBottom = textTop + messageHeight;

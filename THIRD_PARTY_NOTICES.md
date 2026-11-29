@@ -33,14 +33,6 @@ The shader-pack parser and GLSL compiler under
 extension interfaces and `CastleShaderRuntime`; they are used to validate and
 link uploaded packs in this phase.
 
-## WispCraft
-
-The bundled `wispcraft.js` is a browser build of
-[WispCraft](https://github.com/MercuryWorkshop/wispcraft) (ISC), built from its
-`src/index.ts` with the global WebSocket/fetch replacements removed because the
-Castle client already has its own Wisp transport. WispCraft's Microsoft account
-device-code flow and settings UI are used by the WispCraft mod.
-
 ## ViaVersion / ViaBackwards
 
 The `incari.via` classes under `game/src/main/java/incari/via/` are adapted from

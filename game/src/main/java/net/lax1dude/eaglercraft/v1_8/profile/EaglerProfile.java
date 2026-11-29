@@ -209,6 +209,10 @@ public class EaglerProfile {
 	}
 
 	public static int addCustomSkin(String fileName, byte[] rawSkin) {
+		return addCustomSkin(fileName, rawSkin, SkinModel.STEVE);
+	}
+
+	public static int addCustomSkin(String fileName, byte[] rawSkin, SkinModel model) {
 		if(doesSkinExist(fileName)) {
 			String newName;
 			int i = 2;
@@ -217,7 +221,7 @@ public class EaglerProfile {
 			}
 			fileName = newName;
 		}
-		CustomSkin newSkin = new CustomSkin(fileName, rawSkin, SkinModel.STEVE);
+		CustomSkin newSkin = new CustomSkin(fileName, rawSkin, model == null ? SkinModel.STEVE : model);
 		int r = customSkins.size();
 		customSkins.add(newSkin);
 		return r;

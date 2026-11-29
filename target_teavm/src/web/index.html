@@ -512,11 +512,7 @@
 			.castle-mod-row { padding: 10px 12px; }
 		}
 
-		/* WispCraft's overlay is injected outside the mod panel; keep it above the game/canvas. */
-		#backdrop_blur { z-index: 2147483000 !important; }
-		#settings_ui { z-index: 2147483001 !important; }
 	</style>
-		<script type="text/javascript" src="wispcraft.js"></script>
 		<script type="text/javascript">
 			if ("serviceWorker" in navigator) {
 				window.addEventListener("load", function () {
@@ -1053,102 +1049,11 @@
 				var status = String((window.CastleClient && window.CastleClient.shaderPackStatus) || "No shader pack loaded.");
 				box.innerHTML = status.split("\n").map(esc).join("<br>");
 			}
-			function connectWispcraftInline() {
-				var w = globalThis.wispcraft;
-				if (!w || typeof w.signInDeviceCode !== "function") {
-					setWispcraftStatus("WispCraft is not loaded, so Microsoft sign-in is unavailable.");
-					return;
-				}
-				setWispcraftStatus("Requesting a Microsoft sign-in code...");
-				w.signInDeviceCode(function (code, link) {
-					setWispcraftStatus("Enter code " + code + " at", link);
-				}).then(function (user) {
-					setWispcraftStatus(user && user.name
-						? "Signed in as " + user.name
-						: "Signed in with Microsoft.");
-				}).catch(function (error) {
-					setWispcraftStatus("Microsoft sign-in failed: " + error);
-				});
-			}
-			function openWispcraftSettingsUI() {
-				var w = globalThis.wispcraft;
-				if (!w || typeof w.showSettingsUI !== "function") {
-					return;
-				}
-				// WispCraft's overlay has a low z-index; close the mod menu so it is
-				// not hidden behind the panel.
-				try { closeSettings(); } catch (e) {}
-				try { close(); } catch (e) {}
-				w.showSettingsUI();
-				setTimeout(injectWispcraftDisconnect, 0);
-			}
-			function injectWispcraftDisconnect() {
-				var remove = document.getElementById("removebutton");
-				if (!remove || document.getElementById("castle_wispcraft_disconnect")) return;
-				var button = document.createElement("button");
-				button.className = remove.className || "button";
-				button.id = "castle_wispcraft_disconnect";
-				button.type = "button";
-				button.textContent = "Disconnect";
-				button.style.marginLeft = "0.5rem";
-				button.addEventListener("click", function () {
-					disconnectWispcraftAccount();
-					button.textContent = "Disconnected";
-				});
-				remove.parentNode.appendChild(button);
-			}
-			function disconnectWispcraftAccount() {
-				var w = globalThis.wispcraft;
-				if (!w) return;
-				var a = w.authstore;
-				if (a) {
-					a.user = null;
-					a.yggToken = "";
-					a.msToken = "";
-				}
-				try { localStorage["wispcraft_last_used_account"] = "no-account"; } catch (e) {}
-				var select = document.getElementById("account_select");
-				if (select) select.value = "no-account";
-				setWispcraftStatus("Disconnected. Joining with the cracked/offline name.");
-			}
-			function setWispcraftStatus(text, link) {
-				if (!window.CastleClient) window.CastleClient = {};
-				window.CastleClient.wispcraftStatus = text || "";
-				window.CastleClient.wispcraftStatusLink = link || "";
-				refreshWispcraftInfo();
-			}
-			function refreshWispcraftInfo() {
-				if (!settingsBody) return;
-				var box = settingsBody.querySelector('[data-castle-info="wispcraft"]');
-				if (!box) return;
-				var status = String((window.CastleClient && window.CastleClient.wispcraftStatus) || "");
-				if (status) {
-					var link = String((window.CastleClient && window.CastleClient.wispcraftStatusLink) || "");
-					box.innerHTML = esc(status) + (link
-						? ' <a href="' + esc(link) + '" target="_blank" rel="noopener">microsoft.com/link</a>'
-						: "");
-					return;
-				}
-				var w = globalThis.wispcraft;
-				var user = w && w.authstore && w.authstore.user;
-				var enabled = !!(window.CastleClient && window.CastleClient.wispcraft);
-				box.textContent = !enabled
-					? "Off: joining with the cracked/offline name."
-					: (user && user.name
-						? "Microsoft account: " + user.name
-						: "No Microsoft account connected. Use Connect... to sign in through WispCraft.");
-			}
 			function runSettingAction(mod, setting) {
 				if (setting.action === "uploadShaderPack") {
 					uploadShaderPackFile();
 				} else if (setting.action === "clearShaderPack") {
 					clearShaderPack();
-				} else if (setting.action === "connectWispcraft") {
-					connectWispcraftInline();
-				} else if (setting.action === "openWispcraftSettings") {
-					openWispcraftSettingsUI();
-				} else if (setting.action === "disconnectWispcraft") {
-					disconnectWispcraftAccount();
 				} else if (setting.action === "uploadMusic") {
 					uploadMusicFile();
 				} else if (setting.action === "playMusic") {
@@ -1292,7 +1197,6 @@
 					if (!settingsMod || settingsMod !== mod) { stopSettingsRefresh(); return; }
 					if (mod.id === "schematics") refreshSchematicInfo();
 					if (mod.id === "shader-packs") refreshShaderPackInfo();
-					if (mod.id === "wispcraft") refreshWispcraftInfo();
 					if (mod.id === "waypoints") refreshWaypointList();
 				}, 600);
 			}
@@ -1684,6 +1588,22 @@
 						window.CastleClient.chatShrinkScale = isFinite(scale) ? Math.max(0.5, Math.min(1.0, scale)) : 0.75;
 					},
 					onToggle: function (on) { setModFlag("chatShrink", on); } },
+				{ id: "smooth-chat", name: "Smooth Chat", flag: "smoothChat", category: "gui",
+					description: "Animates new chat lines with a short slide and fade. Right-click for speed and animation settings.",
+					enabled: false,
+					settings: [
+						{ key: "duration", label: "Animation time", type: "range", min: 0.05, max: 0.75, step: 0.05, def: 0.25 },
+						{ key: "slide", label: "Slide in", type: "checkbox", def: true },
+						{ key: "fade", label: "Fade in", type: "checkbox", def: true }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var duration = parseFloat(values.duration);
+						window.CastleClient.smoothChatDuration = isFinite(duration) ? duration : 0.25;
+						window.CastleClient.smoothChatSlide = !!values.slide;
+						window.CastleClient.smoothChatFade = !!values.fade;
+					},
+					onToggle: function (on) { setModFlag("smoothChat", on); } },
 				{ id: "easy-f3", name: "Easy F3", flag: "easyF3", category: "gui",
 					description: "Shows or hides the F3 debug overlay from here.",
 					enabled: false,
@@ -1692,10 +1612,6 @@
 					description: "Removes the dark box behind chat, like Incari's Clear Chat.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("clearChat", on); } },
-				{ id: "wispcraft", name: "WispCraft", flag: "wispcraft", category: "misc",
-					description: "Right-click to open the normal WispCraft account GUI. On uses your Microsoft account; off uses the cracked/offline name.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("wispcraft", on); } },
 				{ id: "more-chat-history", name: "More Chat History", flag: "moreChatHistory", category: "misc",
 					description: "Keeps far more chat lines and command history instead of trimming at 100.",
 					enabled: false,
@@ -1742,15 +1658,11 @@
 						+ (mod.settings ? '<div class="castle-mod-hint">Right-click for settings</div>' : '')
 						+ '</div><button type="button" class="castle-toggle" role="switch" aria-checked="' + on
 						+ '" aria-label="Toggle ' + esc(mod.name || mod.id) + '">' + (on ? "On" : "Off") + '</button>';
-					if (mod.settings || mod.id === "wispcraft") {
+					if (mod.settings) {
 						row.addEventListener("contextmenu", function (ev) {
 							ev.preventDefault();
 							ev.stopPropagation();
-							if (mod.id === "wispcraft") {
-								openWispcraftSettingsUI();
-							} else {
-								openSettings(mod);
-							}
+							openSettings(mod);
 						});
 					}
 					row.querySelector(".castle-toggle").addEventListener("click", function (ev) {
@@ -2264,13 +2176,6 @@
 					refreshShaderPackList();
 					initShaderPackLibrary();
 				}
-				if (mod.id === "wispcraft") {
-					var wispInfo = document.createElement("div");
-					wispInfo.className = "castle-setting-info";
-					wispInfo.setAttribute("data-castle-info", "wispcraft");
-					settingsBody.appendChild(wispInfo);
-					refreshWispcraftInfo();
-				}
 				if (mod.id === "custom-music") {
 					var musicInfo = document.createElement("div");
 					musicInfo.className = "castle-setting-info";
@@ -2399,10 +2304,12 @@
 			window.CastleClient.customFontName = String(savedCustomFont);
 			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
 			window.CastleClient.moreChatHistory = state["more-chat-history"] === undefined ? false : !!state["more-chat-history"];
+			window.CastleClient.smoothChat = state["smooth-chat"] === undefined ? false : !!state["smooth-chat"];
+			var smoothChatDuration = parseFloat(state["smooth-chat.duration"]);
+			window.CastleClient.smoothChatDuration = isFinite(smoothChatDuration) ? smoothChatDuration : 0.25;
+			window.CastleClient.smoothChatSlide = state["smooth-chat.slide"] === undefined ? true : !!state["smooth-chat.slide"];
+			window.CastleClient.smoothChatFade = state["smooth-chat.fade"] === undefined ? true : !!state["smooth-chat.fade"];
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];
-			window.CastleClient.wispcraft = state["wispcraft"] === undefined ? false : !!state["wispcraft"];
-			window.CastleClient.wispcraftStatus = "";
-			window.CastleClient.wispcraftStatusLink = "";
 			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
 			window.CastleClient.shaderPackUpload = null;
 			// No test-render switch: the card's own on/off state controls the pipeline.

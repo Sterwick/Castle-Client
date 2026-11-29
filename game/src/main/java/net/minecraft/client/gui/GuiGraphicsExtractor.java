@@ -1104,6 +1104,27 @@ public class GuiGraphicsExtractor {
          );
    }
 
+   public void skin(
+      final Model.Simple playerModel,
+      final Identifier texture,
+      final Model.@Nullable Simple capeModel,
+      final @Nullable Identifier capeTexture,
+      final float scale,
+      final float rotationX,
+      final float rotationY,
+      final float pivotY,
+      final int x0,
+      final int y0,
+      final int x1,
+      final int y1,
+      final float alpha
+   ) {
+      this.guiRenderState
+         .addPicturesInPictureState(
+            new GuiSkinRenderState(playerModel, texture, capeModel, capeTexture, rotationX, rotationY, pivotY, x0, y0, x1, y1, scale, alpha, this.scissorStack.peek())
+         );
+   }
+
    public void book(
       final BookModel bookModel,
       final Identifier texture,

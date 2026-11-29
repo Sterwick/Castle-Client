@@ -86,8 +86,8 @@ public class EaglerCapedSkinWidget26 extends AbstractWidget {
 			float sway = Mth.sin(phase) * 0.045F;
 			left.xRot = 0.02F + sway;
 			right.xRot = 0.02F + sway;
-			left.zRot = 0.05F;
-			right.zRot = -0.05F;
+			left.zRot = 0.10F;
+			right.zRot = -0.10F;
 		}
 		Identifier cape = capeTexture != null ? capeTexture.get() : null;
 		graphics.skin(model, playerSkin.body().texturePath(), cape != null ? this.capeModel : null, cape, scale,

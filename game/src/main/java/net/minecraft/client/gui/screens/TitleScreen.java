@@ -102,7 +102,7 @@ public class TitleScreen extends Screen {
       this.panelY = Math.max(24, this.height / 2 - PANEL_HEIGHT / 2);
       this.logoX = this.menuX + MENU_WIDTH / 2 - LogoRenderer.LOGO_WIDTH / 2;
       this.logoY = Math.max(20, this.height / 4 - 20);
-      int topPos = this.height / 4 + 78;
+      int topPos = this.height / 4 + 72;
       boolean liteMode = net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.liteModeEnabled;
       boolean demoMode = !liteMode && this.minecraft.isDemo();
       if (demoMode) {

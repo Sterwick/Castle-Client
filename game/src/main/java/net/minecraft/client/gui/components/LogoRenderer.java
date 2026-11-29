@@ -23,14 +23,18 @@ public class LogoRenderer {
    }
 
    public void extractRenderState(final GuiGraphicsExtractor graphics, final int width, final float alpha, final int heightOffset) {
-      int logoX = width / 2 - LOGO_WIDTH / 2;
+      this.extractRenderStateAt(graphics, width / 2 - LOGO_WIDTH / 2, heightOffset, alpha);
+   }
+
+   /** Draws the logo with its top-left at {@code x,y}. */
+   public void extractRenderStateAt(final GuiGraphicsExtractor graphics, final int x, final int y, final float alpha) {
       float effectiveAlpha = this.keepLogoThroughFade ? 1.0F : alpha;
       int color = ARGB.white(effectiveAlpha);
       graphics.blit(
          RenderPipelines.GUI_TEXTURED,
          CASTLE_LOGO,
-         logoX,
-         heightOffset,
+         x,
+         y,
          0.0F,
          0.0F,
          LOGO_WIDTH,

@@ -67,6 +67,9 @@ cp "$SRC/worker-bootstrap.js" "$WEB/worker-bootstrap.js"
 if [ -f "$SRC/wispcraft.js" ]; then
 	cp "$SRC/wispcraft.js" "$WEB/wispcraft.js"
 fi
+if [ -f "$SRC/sw.js" ]; then
+	cp "$SRC/sw.js" "$WEB/sw.js"
+fi
 cp "$REPO/game/src/main/resources/pack.png" "$WEB/favicon.png"
 
 # Bundled shader packs (selectable from the Shader Packs card). The packs are
@@ -112,6 +115,9 @@ BUILD_INPUTS=(
 if [ -f "$SRC/wispcraft.js" ]; then
 	BUILD_INPUTS+=("$SRC/wispcraft.js")
 fi
+if [ -f "$SRC/sw.js" ]; then
+	BUILD_INPUTS+=("$SRC/sw.js")
+fi
 if [ "$SERVER_WORKER_AVAILABLE" = true ]; then
 	BUILD_INPUTS+=("$SERVER_GEN/server-worker.wasm")
 fi
@@ -136,6 +142,9 @@ for f in "$REPO"/shaderpacks/*; do
 done
 BUILD_ID="$(hash256 "${BUILD_INPUTS[@]}" | hash256 | cut -c1-16)"
 sed_i "s/__EAGLER_BUILD_ID__/$BUILD_ID/g" "$WEB/index.html"
+if [ -f "$WEB/sw.js" ]; then
+	sed_i "s/__EAGLER_BUILD_ID__/$BUILD_ID/g" "$WEB/sw.js"
+fi
 
 ASSET_TOTAL_BYTES=0
 for e in assets sounds; do

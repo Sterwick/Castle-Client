@@ -518,6 +518,15 @@
 	</style>
 		<script type="text/javascript" src="wispcraft.js"></script>
 		<script type="text/javascript">
+			if ("serviceWorker" in navigator) {
+				window.addEventListener("load", function () {
+					navigator.serviceWorker.register("sw.js").catch(function (e) {
+						console.warn("[CastleClient] asset cache unavailable", e);
+					});
+				});
+			}
+		</script>
+		<script type="text/javascript">
 				/* ===== Castle Client :: mod menu ===== */
 		(function () {
 			"use strict";
@@ -1687,10 +1696,10 @@
 					description: "Right-click to open the normal WispCraft account GUI. On uses your Microsoft account; off uses the cracked/offline name.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("wispcraft", on); } },
-				{ id: "wavey-capes", name: "Wavey Capes", flag: "waveyCapes", category: "misc",
-					description: "Makes player capes ripple in the wind instead of hanging stiffly.",
+				{ id: "more-chat-history", name: "More Chat History", flag: "moreChatHistory", category: "misc",
+					description: "Keeps far more chat lines and command history instead of trimming at 100.",
 					enabled: false,
-					onToggle: function (on) { setModFlag("waveyCapes", on); } },
+					onToggle: function (on) { setModFlag("moreChatHistory", on); } },
 				{ id: "custom-scoreboard", name: "Custom Scoreboard", flag: "customScoreboard", category: "gui",
 					description: "Moves and scales the server scoreboard. Right-click for horizontal and vertical offsets and scale.",
 					enabled: true,
@@ -2389,7 +2398,7 @@
 			}
 			window.CastleClient.customFontName = String(savedCustomFont);
 			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
-			window.CastleClient.waveyCapes = state["wavey-capes"] === undefined ? false : !!state["wavey-capes"];
+			window.CastleClient.moreChatHistory = state["more-chat-history"] === undefined ? false : !!state["more-chat-history"];
 			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];
 			window.CastleClient.wispcraft = state["wispcraft"] === undefined ? false : !!state["wispcraft"];
 			window.CastleClient.wispcraftStatus = "";

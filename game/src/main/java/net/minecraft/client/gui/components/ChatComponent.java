@@ -41,10 +41,14 @@ import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 
 public class ChatComponent {
    private static final Logger LOGGER = LogUtils.getLogger();
-   private static final int MAX_CHAT_HISTORY = 100;
+   /** More Chat History mod: vanilla keeps 100; the mod raises it to 1000. */
+   private static int chatHistoryLimit() {
+      return CastleClientBridge.getCastleBoolean("moreChatHistory") ? 1000 : 100;
+   }
    private static final int MESSAGE_INDENT = 4;
    private static final int BOTTOM_MARGIN = 40;
    private static final int TOOLTIP_MAX_WIDTH = 210;
@@ -65,7 +69,7 @@ public class ChatComponent {
    );
    private final Minecraft minecraft;
    private final CommandHistory commandHistory;
-   private final ArrayListDeque<String> recentChat = new ArrayListDeque<>(100);
+   private final ArrayListDeque<String> recentChat = new ArrayListDeque<>(1000);
    private final List<GuiMessage> allMessages = Lists.newArrayList();
    private final List<GuiMessage.Line> trimmedMessages = Lists.newArrayList();
    private int chatScrollbarPos;
@@ -307,7 +311,7 @@ public class ChatComponent {
          this.trimmedMessages.addFirst(new GuiMessage.Line(message, line, i == 0, endOfEntry));
       }
 
-      while (this.trimmedMessages.size() > 100) {
+      while (this.trimmedMessages.size() > chatHistoryLimit()) {
          this.trimmedMessages.removeLast();
       }
    }
@@ -315,7 +319,7 @@ public class ChatComponent {
    private void addMessageToQueue(final GuiMessage message) {
       this.allMessages.addFirst(message);
 
-      while (this.allMessages.size() > 100) {
+      while (this.allMessages.size() > chatHistoryLimit()) {
          this.allMessages.removeLast();
       }
    }
@@ -378,7 +382,7 @@ public class ChatComponent {
 
    public void addRecentChat(final String message) {
       if (!message.equals(this.recentChat.peekLast())) {
-         if (this.recentChat.size() >= 100) {
+         if (this.recentChat.size() >= chatHistoryLimit()) {
             this.recentChat.removeFirst();
          }
 

@@ -26,12 +26,18 @@ public class SplashRenderer {
    }
 
    public void extractRenderState(final GuiGraphicsExtractor graphics, final int screenWidth, final Font font, final float alpha) {
+      this.extractRenderStateAt(graphics, screenWidth / 2.0F + WIDTH_OFFSET, HEIGH_OFFSET, font, alpha);
+   }
+
+   /** Draws the splash centred on {@code centerX} at {@code y}. */
+   public void extractRenderStateAt(final GuiGraphicsExtractor graphics, final float centerX, final float y,
+         final Font font, final float alpha) {
       int textWidth = font.width(this.splash);
       ActiveTextCollector textRenderer = graphics.textRenderer();
       float textPhase = 1.8F - Mth.abs(Mth.sin((float)(Util.getMillis() % 1000L) / 1000.0F * (float) (Math.PI * 2)) * 0.1F);
       float textScale = textPhase * 100.0F / (textWidth + 32);
       Matrix3x2f transform = new Matrix3x2f(textRenderer.defaultParameters().pose())
-         .translate(screenWidth / 2.0F + WIDTH_OFFSET, HEIGH_OFFSET)
+         .translate(centerX, y)
          .rotate((float) (-Math.PI / 9))
          .scale(textScale);
       ActiveTextCollector.Parameters renderParameters = textRenderer.defaultParameters().withOpacity(alpha).withPose(transform);

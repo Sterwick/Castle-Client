@@ -130,7 +130,10 @@ public class WebGL2RenderPass implements RenderPassBackend {
 		this.dirtyUniforms.add(name);
 	}
 
-	@Override
+	public java.util.Map<String, GpuBufferSlice> pendingUniforms() {
+		return this.uniforms;
+	}
+
 	public void setUniform(final String name, final GpuBuffer value) {
 		this.uniforms.put(name, value.slice());
 		this.dirtyUniforms.add(name);

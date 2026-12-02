@@ -183,6 +183,28 @@ public final class PackPrograms {
 	private final Map<String, Program> builtWorldCache = new HashMap<>();
 	private final Map<String, String> virtualFiles = new HashMap<>();
 
+	/** Drops the per-pack text caches and translated sources when the pack is replaced. */
+	public void release() {
+		this.virtualFiles.clear();
+		this.textureFiles.clear();
+		this.blockProperties.clear();
+		this.optionMacros.clear();
+		this.packOptions = null;
+		this.dynamicEnabled.clear();
+		this.staticOptionValues.clear();
+		this.customUniformNames.clear();
+		this.disabledPrograms.clear();
+		this.builtWorldCache.clear();
+		this.worldPrograms.clear();
+		for (Program program : this.programs) {
+			program.vertex = null;
+			program.fragment = null;
+		}
+		this.programs.clear();
+		this.log.clear();
+		this.unsupported.clear();
+	}
+
 	public PackPrograms(final ShaderPack pack, final String dimensionId, final Map<String, String> options) {
 		this.pack = pack;
 		this.folder = pack.dimensionFolder(dimensionId);

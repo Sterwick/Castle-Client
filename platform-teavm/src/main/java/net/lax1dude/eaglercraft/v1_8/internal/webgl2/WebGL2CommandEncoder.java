@@ -715,6 +715,10 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 			this.gl.bindSampler(pack.worldLightmapUnit(), lightmapView.sampler().getId());
 		}
 		pack.setWorldChunk(kind);
+		for (java.util.Map.Entry<String, com.mojang.blaze3d.buffers.GpuBufferSlice> entry
+				: renderPass.pendingUniforms().entrySet()) {
+			pack.bindWorldUbo(entry.getKey(), entry.getValue());
+		}
 		pack.noteDrawGroup(draws.size());
 		this.drawSectionList(renderPass, draws, defaultIndexBuffer, defaultIndexType, uniformArgument);
 		this.restoreRenderTarget(renderPass);
@@ -725,6 +729,7 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 	private <T> void drawSectionList(final WebGL2RenderPass renderPass,
 			final java.util.Collection<com.mojang.blaze3d.systems.RenderPass.Draw<T>> draws,
 			final GpuBuffer defaultIndexBuffer, final IndexType defaultIndexType, final T uniformArgument) {
+		CastleShaderPackPipeline pack = CastleShaderRuntime.pipeline();
 		int mode = WebGL2Const.toGl(renderPass.pipeline.info().getPrimitiveTopology());
 		for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
 			IndexType indexType = draw.indexType() == null ? defaultIndexType : draw.indexType();
@@ -737,6 +742,7 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 					if (u instanceof WebGL2Uniform.Ubo ubo) {
 						bindUbo(ubo, buffer);
 					}
+					pack.bindWorldUbo(name, buffer);
 				});
 			}
 			this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(

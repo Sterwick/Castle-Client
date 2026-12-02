@@ -700,6 +700,10 @@ public final class GlApi {
 			}
 		}
 	}
+	public static void glBindBufferRange(int target, int index, WebGLBuffer buffer, long offset, long size) {
+		gl.bindBufferRange(target, index, buffer, (int) offset, (int) size);
+	}
+
 	public static void glBindBufferRange(int target, int index, int buffer, long offset, long size) {
 		int bindOffset = (int)offset;
 		int bindSize = (int)size;

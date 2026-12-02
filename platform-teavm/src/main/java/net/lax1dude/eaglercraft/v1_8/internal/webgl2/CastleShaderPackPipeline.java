@@ -1,5 +1,6 @@
 package net.lax1dude.eaglercraft.v1_8.internal.webgl2;
 
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import java.nio.ByteBuffer;
 
 import org.joml.Matrix3f;
@@ -807,6 +808,7 @@ public final class CastleShaderPackPipeline {
 			this.shadowValid = true;
 		}
 		GlApi.glUseProgram(program);
+		this.currentWorldProgram = program;
 		this.mapWorldUbo(program, vanillaProgram, "iris_Globals", "Globals");
 		this.mapWorldUbo(program, vanillaProgram, "iris_ChunkSection", "ChunkSection");
 		this.inShadowPass = true;
@@ -978,14 +980,46 @@ public final class CastleShaderPackPipeline {
 	private void mapWorldUbo(final int program, final WebGL2Program vanillaProgram,
 			final String packName, final String vanillaName) {
 		int block = GlApi.glGetUniformBlockIndex(program, packName);
-		if (block < 0 || vanillaProgram == null) {
+		if (block < 0) {
 			return;
 		}
-		WebGL2Uniform uniform = vanillaProgram.getUniform(vanillaName);
-		if (uniform instanceof WebGL2Uniform.Ubo ubo) {
-			GlApi.glUniformBlockBinding(program, block, ubo.blockBinding());
+		int binding = -1;
+		if (vanillaProgram != null) {
+			WebGL2Uniform uniform = vanillaProgram.getUniform(vanillaName);
+			if (uniform instanceof WebGL2Uniform.Ubo ubo) {
+				binding = ubo.blockBinding();
+			}
 		}
+		if (binding < 0) {
+			// The vanilla program may not expose the built-in block on this path.
+			// Give the pack block a dedicated binding and bind the slice directly
+			// in bindWorldUbo() below instead of leaving it at the default 0.
+			binding = packName.equals("iris_Globals") ? 14 : 15;
+		}
+		GlApi.glUniformBlockBinding(program, block, binding);
+		this.packUboBindings.put(program + ":" + packName, binding);
 	}
+
+	/** Binds a per-draw UBO slice to the pack program's own block binding. */
+	public void bindWorldUbo(final String vanillaName, final GpuBufferSlice slice) {
+		if (slice == null || this.currentWorldProgram == 0) {
+			return;
+		}
+		String packName = "Globals".equals(vanillaName) ? "iris_Globals"
+			: "ChunkSection".equals(vanillaName) ? "iris_ChunkSection" : null;
+		if (packName == null) {
+			return;
+		}
+		Integer binding = this.packUboBindings.get(this.currentWorldProgram + ":" + packName);
+		if (binding == null) {
+			return;
+		}
+		WebGL2Buffer buffer = (WebGL2Buffer) slice.buffer();
+		GlApi.glBindBufferRange(0x8A31, binding, buffer.handle(), slice.offset(), slice.length());
+	}
+
+	private int currentWorldProgram;
+	private final java.util.Map<String, Integer> packUboBindings = new java.util.HashMap<>();
 
 	/** Sets the per-draw stage uniforms; the chunk row itself comes from the ChunkSection UBO. */
 	public void setWorldChunk(final String kind) {
@@ -2669,6 +2703,8 @@ public final class CastleShaderPackPipeline {
 		this.worldActive = false;
 		this.worldDeferredDone = false;
 		this.worldPrepareDone = true;
+		this.currentWorldProgram = 0;
+		this.packUboBindings.clear();
 	}
 
 	public void release() {

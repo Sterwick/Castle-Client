@@ -131,6 +131,27 @@ public final class ShaderPackPipeline {
       return this.worldThisFrame;
    }
 
+   /** Drops all pack-derived state before another pack is loaded (pack-switch OOM). */
+   public void release() {
+      if (this.pack != null) {
+         this.pack.release();
+      }
+      this.pack = null;
+      this.uniforms = null;
+      this.textures = new java.util.HashMap<>();
+      this.targetSpec = "";
+      this.passSpecs = new String[0];
+      this.worldSpecs = new String[0];
+      this.linkedSignature = 0;
+      this.warned = false;
+      this.worldStarted = false;
+      this.blockIdPack = null;
+      this.blockIdBytes = null;
+      this.blockIdRows = 0;
+      this.lastEnabled = false;
+      this.lastWorldLine = "";
+   }
+
    /** Called after opaque terrain, before translucent terrain, while a pack is shading the world. */
    public boolean beforeTranslucent() {
       if (!this.worldStarted || this.mainTarget == null) {

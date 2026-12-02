@@ -209,6 +209,7 @@ public final class ShaderPackManager {
    }
 
    private static void releaseGpuPrograms() {
+      ShaderPackPipeline.INSTANCE.release();
       awaitingGpu = null;
       activePack = null;
       loadingPack = null;

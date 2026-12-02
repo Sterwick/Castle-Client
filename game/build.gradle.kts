@@ -2,6 +2,38 @@ plugins {
 	id("java")
 }
 
+repositories {
+	maven("https://maven.caffeinemc.net/releases") {
+		content { includeGroup("net.caffeinemc") }
+	}
+	maven("https://maven.fabricmc.net/") {
+		content { includeGroup("net.fabricmc") }
+	}
+}
+
+// Iris 26.2 common sources live in src/iris/java. They are compiled on demand
+// by :game:compileIrisJava while the runtime hooks are being ported, so the
+// normal game build stays green.
+val irisSourceSet = sourceSets.create("iris") {
+	java.srcDir("src/iris/java")
+	compileClasspath += sourceSets["main"].output
+	runtimeClasspath += output + compileClasspath
+}
+configurations[irisSourceSet.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+configurations[irisSourceSet.compileOnlyConfigurationName].extendsFrom(configurations.compileOnly.get())
+
+dependencies {
+	"irisCompileOnly"("net.caffeinemc:sodium-fabric:0.9.2+mc26.2")
+	"irisCompileOnly"("net.fabricmc:fabric-loader:0.19.2")
+	"irisCompileOnly"("net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7")
+	"irisCompileOnly"("io.github.llamalad7:mixinextras-fabric:0.5.1")
+	"irisCompileOnly"("org.anarres:jcpp:1.4.14")
+	"irisCompileOnly"("org.antlr:antlr4-runtime:4.13.1")
+	"irisCompileOnly"("io.github.douira:glsl-transformer:3.0.0-pre3")
+	"irisCompileOnly"("org.ow2.asm:asm-tree:9.8")
+	"irisCompileOnly"(files("libs/DHApi.jar"))
+}
+
 dependencies {
 	implementation(project(":platform"))
 

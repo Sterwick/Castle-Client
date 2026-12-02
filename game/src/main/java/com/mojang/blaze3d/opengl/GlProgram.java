@@ -21,11 +21,11 @@ public class GlProgram implements AutoCloseable {
    private static final Logger LOGGER = LogUtils.getLogger();
    public static final Set<String> BUILT_IN_UNIFORMS = Sets.newHashSet(new String[]{"Projection", "Lighting", "Fog", "Globals"});
    public static final GlProgram INVALID_PROGRAM = new GlProgram(-1, "invalid");
-   private final Map<String, Uniform> uniformsByName = new HashMap<>();
+   public final Map<String, Uniform> uniformsByName = new HashMap<>();
    private final int programId;
    private final String debugLabel;
 
-   private GlProgram(final int programId, final String debugLabel) {
+   public GlProgram(final int programId, final String debugLabel) {
       this.programId = programId;
       this.debugLabel = debugLabel;
    }

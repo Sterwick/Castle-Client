@@ -42,7 +42,7 @@ import org.lwjgl.opengl.GL33C;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 
-class GlCommandEncoder implements CommandEncoderBackend, AutoCloseable {
+public class GlCommandEncoder implements CommandEncoderBackend, AutoCloseable {
    private static final Logger LOGGER = LogUtils.getLogger();
    public static final int MAX_SUBMITS_IN_FLIGHT = 2;
    private static final long NO_FENCE = 0L;

@@ -2256,7 +2256,7 @@ public class Options {
       return value == 0.0 ? genericValueLabel(caption, CommonComponents.OPTION_OFF) : percentValueLabel(caption, value);
    }
 
-   private interface FieldAccess extends Options.OptionAccess {
+   public interface FieldAccess extends Options.OptionAccess {
       int process(String name, int value);
 
       boolean process(String name, boolean value);

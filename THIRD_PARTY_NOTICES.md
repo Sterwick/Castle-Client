@@ -42,6 +42,16 @@ repository's licence and ADR 0017). The runtime also depends on
 which are GPLv3. Castle Client's Via mod only enables/disables this background
 translation stage; Via remains the work of the ViaVersion authors.
 
+## Iris Shaders (vendored source)
+
+`game/src/iris/java` contains the `common` sources of **Iris Shaders** for
+Minecraft 26.2, from https://github.com/IrisShaders/iris (branch `26.2`,
+commit in `game/src/iris/IRIS_COMMIT.txt`). Iris is licensed under the GNU
+Lesser General Public License v3.0; the full text is in
+`game/src/iris/LICENSE`. The sources are compiled by `:game:compileIrisJava`
+while the runtime rendering hooks are ported into this game tree. Local
+adaptations are listed in `game/src/iris/README.md`.
+
 ## Bundled shader packs
 
 The four zips in `shaderpacks/` are third-party shader packs redistributed

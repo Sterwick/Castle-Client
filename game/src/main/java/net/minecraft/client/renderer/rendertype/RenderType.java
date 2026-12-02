@@ -21,7 +21,7 @@ public class RenderType {
    private final Optional<RenderType> outline;
    protected final String name;
 
-   private RenderType(final String name, final RenderSetup state) {
+   public RenderType(final String name, final RenderSetup state) {
       this.name = name;
       this.state = state;
       this.outline = state.outlineProperty == RenderSetup.OutlineProperty.AFFECTS_OUTLINE
@@ -29,7 +29,7 @@ public class RenderType {
          : Optional.empty();
    }
 
-   static RenderType create(final String name, final RenderSetup state) {
+   public static RenderType create(final String name, final RenderSetup state) {
       return new RenderType(name, state);
    }
 
@@ -44,6 +44,14 @@ public class RenderType {
 
    public OutputTarget outputTarget() {
       return this.state.outputTarget;
+   }
+
+   public RenderPipeline iris$getPipeline() {
+      return this.state.pipeline;
+   }
+
+   public com.mojang.blaze3d.pipeline.RenderTarget iris$getRenderTarget() {
+      return this.state.outputTarget.getRenderTarget();
    }
 
    public PreparedRenderType prepare() {

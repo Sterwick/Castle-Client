@@ -48,6 +48,14 @@ public class RenderPass implements AutoCloseable {
       this.renderArea = renderArea;
    }
 
+   public @Nullable CustomPass iris$getCustomPass() {
+      return this.backend.iris$getCustomPass();
+   }
+
+   public void iris$setCustomPass(final @Nullable CustomPass pass) {
+      this.backend.iris$setCustomPass(pass);
+   }
+
    public void pushDebugGroup(final Supplier<String> label) {
       if (this.isClosed) {
          throw new IllegalStateException("Can't use a closed render pass");

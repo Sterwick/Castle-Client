@@ -40,7 +40,7 @@ public class ItemPickupParticleGroup extends ParticleGroup<ItemPickupParticle> {
       }
    }
 
-   private record State(List<ItemPickupParticleGroup.ParticleInstance> instances) implements ParticleGroupRenderState {
+   public record State(List<ItemPickupParticleGroup.ParticleInstance> instances) implements ParticleGroupRenderState {
       @Override
       public void submit(final SubmitNodeCollector submitNodeCollector, final CameraRenderState camera) {
          PoseStack poseStack = new PoseStack();

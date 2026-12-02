@@ -66,6 +66,15 @@ public abstract class GpuTexture implements AutoCloseable {
       return this.label;
    }
 
+   /** Iris extension: native GL texture name, or -1 on backends without one. */
+   public int iris$getGlId() {
+      return -1;
+   }
+
+   /** Iris extension: opt this texture's mipmaps out of linear filtering. */
+   public void iris$markMipmapNonLinear() {
+   }
+
    @Override
    public abstract void close();
 

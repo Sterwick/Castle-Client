@@ -75,4 +75,11 @@ public interface RenderPassBackend {
    void drawIndirect(final GpuBufferSlice commands, final int drawCount);
 
    void writeTimestamp(GpuQueryPool pool, int index);
+
+   default @Nullable CustomPass iris$getCustomPass() {
+      return null;
+   }
+
+   default void iris$setCustomPass(final @Nullable CustomPass pass) {
+   }
 }

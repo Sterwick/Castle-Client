@@ -255,7 +255,7 @@ public class SpriteContents implements AutoCloseable, Stitcher.Entry {
       RenderSystem.getDevice().createCommandEncoder().writeToTexture(destination, this.byMipLevel[level], level, 0, 0, 0);
    }
 
-   private class AnimatedTexture {
+   public class AnimatedTexture {
       private final List<SpriteContents.FrameInfo> frames;
       private final IntList uniqueFrames;
       private final int frameRowSize;
@@ -401,6 +401,6 @@ public class SpriteContents implements AutoCloseable, Stitcher.Entry {
       }
    }
 
-   private record FrameInfo(int index, int time) {
+   public record FrameInfo(int index, int time) {
    }
 }

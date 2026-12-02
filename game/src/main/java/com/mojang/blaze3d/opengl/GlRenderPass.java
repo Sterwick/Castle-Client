@@ -7,6 +7,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.GpuQueryPool;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderPassBackend;
+import com.mojang.blaze3d.systems.CustomPass;
 import com.mojang.blaze3d.systems.ScissorState;
 import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
@@ -20,20 +21,21 @@ import net.minecraft.SharedConstants;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.PointerBuffer;
 
-class GlRenderPass implements RenderPassBackend {
+public class GlRenderPass implements RenderPassBackend {
    public static final boolean VALIDATION = SharedConstants.IS_RUNNING_IN_IDE;
    private final GlCommandEncoder encoder;
    private final GlDevice device;
    private final boolean hasDepthTexture;
    private final ScissorState defaultScissorState;
-   protected @Nullable GlRenderPipeline pipeline;
+   public @Nullable GlRenderPipeline pipeline;
    protected final @Nullable GpuBufferSlice[] vertexBuffers = new GpuBufferSlice[16];
    protected boolean vertexBufferDirty = true;
    protected @Nullable GpuBuffer indexBuffer;
    protected IndexType indexType = IndexType.INT;
    private final ScissorState scissorState = new ScissorState();
    protected final HashMap<String, GpuBufferSlice> uniforms = new HashMap<>();
-   protected final HashMap<String, GlRenderPass.TextureViewAndSampler> samplers = new HashMap<>();
+   public final HashMap<String, GlRenderPass.TextureViewAndSampler> samplers = new HashMap<>();
+   private @Nullable CustomPass iris$customPass;
    protected final Set<String> dirtyUniforms = new HashSet<>();
    protected final int colorAttachmentCount;
 
@@ -67,6 +69,15 @@ class GlRenderPass implements RenderPassBackend {
    }
 
    @Override
+   public @Nullable CustomPass iris$getCustomPass() {
+      return this.iris$customPass;
+   }
+
+   @Override
+   public void iris$setCustomPass(final @Nullable CustomPass pass) {
+      this.iris$customPass = pass;
+   }
+
    public void setPipeline(final RenderPipeline pipeline) {
       if (this.pipeline == null || this.pipeline.info() != pipeline) {
          this.dirtyUniforms.addAll(this.uniforms.keySet());
@@ -201,6 +212,6 @@ class GlRenderPass implements RenderPassBackend {
       ((GlQueryPool)pool).writeTimestamp(index);
    }
 
-   protected record TextureViewAndSampler(GlTextureView view, GlSampler sampler) {
+   public record TextureViewAndSampler(GlTextureView view, GlSampler sampler) {
    }
 }

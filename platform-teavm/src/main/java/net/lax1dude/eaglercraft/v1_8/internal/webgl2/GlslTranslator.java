@@ -1037,6 +1037,14 @@ public final class GlslTranslator {
 				return convertVec4(type, "vec4(1.0, 0.0, 0.0, 1.0)");
 			case "mc_midTexCoord":
 				ensureDecl(decls, "in vec2 iris_UV0;\n");
+				// Iris carries the quad midpoint as a vertex attribute. The vanilla
+				// BLOCK format does not, so approximate it with the centre of the
+				// atlas tile the vertex is inside; this keeps Photon's texture LOD
+				// and atlas-tile math sharp instead of locking it to the corner UV.
+				if (gbuffers && !entity) {
+					return convertVec2(type,
+						"(floor(iris_UV0 * vec2(iris_TextureSize)) + 0.5) / vec2(iris_TextureSize)");
+				}
 				return convertVec2(type, "iris_UV0");
 			case "at_midBlock":
 			case "at_velocity":

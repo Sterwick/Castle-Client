@@ -280,7 +280,7 @@ public final class ShaderPackManager {
          options.put("MOTION_BLUR", "false");
          options.put("DOF", "false");
          options.put("FXAA", "false");
-         options.put("CLOUDS_TEMPORAL_UPSCALING", "false");
+         options.put("CLOUDS_TEMPORAL_UPSCALING", "1");
          options.put("ATMOSPHERE_SATURATION_BOOST", "false");
          options.put("PURKINJE_SHIFT", "false");
          options.put("BLOOM", "false");

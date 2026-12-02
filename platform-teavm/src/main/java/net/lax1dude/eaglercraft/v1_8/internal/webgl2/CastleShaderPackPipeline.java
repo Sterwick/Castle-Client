@@ -232,6 +232,7 @@ public final class CastleShaderPackPipeline {
 	private int depthTexture;
 	private int depthFramebuffer;
 	private int white2D;
+	private int noiseTexture;
 	private int white2DArray;
 	private int whiteCube;
 	private int white3D;
@@ -1745,6 +1746,7 @@ public final class CastleShaderPackPipeline {
 		}
 		if (this.white2D == 0) {
 			this.white2D = this.createSolidTexture2D(255, 255, 255, 255);
+			this.noiseTexture = this.createNoiseTexture2D(256);
 			this.black2D = this.createSolidTexture2D(0, 0, 0, 255);
 			this.white2DArray = this.createSolidTexture2DArray();
 			this.whiteCube = this.createSolidTextureCube();
@@ -1787,6 +1789,27 @@ public final class CastleShaderPackPipeline {
 
 	private int createSolidTexture2D(final int r, final int g, final int b, final int a) {
 		return this.createSolidTexture2D(1, r, g, b, a);
+	}
+
+	/** Iris's built-in noise texture: random RGB, linear filtering, repeat wrap. */
+	private int createNoiseTexture2D(final int size) {
+		int texture = GlApi.glGenTextures();
+		GlApi.glBindTexture(GL_TEXTURE_2D, texture);
+		ByteBuffer data = ByteBuffer.allocateDirect(size * size * 4);
+		java.util.Random random = new java.util.Random(0L);
+		for (int i = 0; i < size * size; i++) {
+			int value = random.nextInt();
+			data.put((byte)value).put((byte)(value >>> 8)).put((byte)(value >>> 16)).put((byte)255);
+		}
+		data.flip();
+		GlApi.glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA,
+			GL_UNSIGNED_BYTE, data);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+		GlApi.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+		GlApi.glBindTexture(GL_TEXTURE_2D, 0);
+		return texture;
 	}
 
 	private int createSolidTexture2D(final int size, final int r, final int g, final int b, final int a) {
@@ -2257,7 +2280,10 @@ public final class CastleShaderPackPipeline {
 		}
 		if (sampler.equals("noisetex")) {
 			Integer noise = this.imageTextures.get("*|noisetex");
-			return noise == null ? this.white2D : noise;
+			if (noise != null) {
+				return noise;
+			}
+			return this.noiseTexture != 0 ? this.noiseTexture : this.white2D;
 		}
 		if (sampler.equals("shadowtex0")) {
 			return this.shadowValid && this.shadowDepthTexture != 0 ? this.shadowDepthTexture : this.shadowDepth;
@@ -2650,6 +2676,10 @@ public final class CastleShaderPackPipeline {
 		if (this.white2D != 0) {
 			GlApi.glDeleteTextures(this.white2D);
 			this.white2D = 0;
+		}
+		if (this.noiseTexture != 0) {
+			GlApi.glDeleteTextures(this.noiseTexture);
+			this.noiseTexture = 0;
 		}
 		if (this.white3D != 0) {
 			GlApi.glDeleteTextures(this.white3D);

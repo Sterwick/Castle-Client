@@ -274,11 +274,16 @@ public final class ShaderVaryingPacker {
 				continue;
 			}
 			out.append(source, from, matcher.start());
-			out.append(declaration.name).append('.');
-			for (int i = 0; i < group.length(); i++) {
-				int oldIndex = componentIndex(group.charAt(i));
-				int newIndex = indexOf(kept, oldIndex);
-				out.append(newIndex >= 0 ? COMPONENTS.charAt(newIndex) : 'x');
+			out.append(declaration.name);
+			// A float varying has no components: "lmcoord.y" shrinks to "lmcoord",
+			// not "lmcoord.x" (which ANGLE rejects as field selection on a scalar).
+			if (!newType.equals("float")) {
+				out.append('.');
+				for (int i = 0; i < group.length(); i++) {
+					int oldIndex = componentIndex(group.charAt(i));
+					int newIndex = indexOf(kept, oldIndex);
+					out.append(newIndex >= 0 ? COMPONENTS.charAt(newIndex) : 'x');
+				}
 			}
 			from = matcher.end();
 		}

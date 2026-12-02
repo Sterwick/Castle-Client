@@ -24,3 +24,11 @@ Local adaptations (kept intentionally small so upstream can be re-synced):
 - The Iris access widener is applied directly to the game classes (widened
   visibility for `GlDevice`, `GlRenderPass`, `GlStateManager` state classes,
   `GlProgram`, `RenderSetup`, `RenderType`, sprite internals, etc.).
+- `platform/IrisPlatformHelpers` instantiates `CastleIrisPlatform` instead of
+  using `ServiceLoader`; the platform bridge supplies the game/config dirs and
+  key-binding passthrough.
+- Loader-only paths tolerate a missing client/GL context: `StandardMacros`,
+  `SamplerLimits`, `FeatureFlags`, `IrisRenderSystem` support probes and
+  `Iris.handleException` no longer assume a live renderer.
+- `CastleIrisHarness` plus `:game:runIrisHarness` loads a bundled pack through
+  the real Iris `ShaderPack`/`ProgramSet` loader as a desktop smoke test.

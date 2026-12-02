@@ -492,7 +492,10 @@ public final class CastleShaderPackPipeline {
 				}
 				System.out.println("[shaderpack] world start: kinds=" + this.worldProgramByKind.keySet()
 					+ " passes=" + this.worldChainPasses.length
-					+ " floatTargets=" + this.useFloatTargets);
+					+ " floatTargets=" + this.useFloatTargets
+					+ " scene=" + this.sceneTargetIndex
+					+ " globalsBinding=" + this.packUboBindings.get(solid + ":iris_Globals")
+					+ " chunkBinding=" + this.packUboBindings.get(solid + ":iris_ChunkSection"));
 			}
 			return true;
 		} catch (Throwable throwable) {
@@ -552,6 +555,9 @@ public final class CastleShaderPackPipeline {
 			}
 			this.worldProgramByKind.put(kind, program);
 			this.worldBuffersByKind.put(kind, buffers);
+			if ("solid".equals(kind) && buffers.length > 0) {
+				this.sceneTargetIndex = buffers[0];
+			}
 			this.worldBlendByKind.put(kind, parts[3]);
 			float scaleX = parts.length > 4 ? parseFloat(parts[4], 1.0F) : 1.0F;
 			float scaleY = parts.length > 5 ? parseFloat(parts[5], 1.0F) : scaleX;
@@ -1019,6 +1025,7 @@ public final class CastleShaderPackPipeline {
 	}
 
 	private int currentWorldProgram;
+	private int sceneTargetIndex;
 	private final java.util.Map<String, Integer> packUboBindings = new java.util.HashMap<>();
 
 	/** Sets the per-draw stage uniforms; the chunk row itself comes from the ChunkSection UBO. */

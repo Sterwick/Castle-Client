@@ -498,13 +498,28 @@ public final class CastleShaderPackPipeline {
 					+ " chunkBinding=" + this.packUboBindings.get(solid + ":iris_ChunkSection"));
 			}
 			return true;
+		} catch (OutOfMemoryError oom) {
+			// Retrying a target build after the wasm/GPU heap is exhausted turns
+			// one OOM into a crash (half-built targets, then an NPE). Drop the
+			// pack's targets and keep vanilla worlds for this pack.
+			this.worldActive = false;
+			this.releaseTargets();
+			this.failed = true;
+			this.worldFailed = true;
+			this.targetBuildFailed = true;
+			this.targetBuildActive = false;
+			this.targetBuildIndex = 0;
+			this.debugStatus = "world: out of memory; using vanilla";
+			System.err.println("[shaderpack] " + this.debugStatus);
+			return false;
 		} catch (Throwable throwable) {
 			System.err.println("[shaderpack] world begin failed: " + throwable);
 			this.worldActive = false;
 			// Do not retry a failing target/helper build every frame; that turns a
-			// transient OOM into a permanent stall loop.
+			// transient failure into a permanent stall loop.
 			if (++this.worldBeginFailures >= 3) {
 				this.failed = true;
+				this.worldFailed = true;
 				this.debugStatus = "world: disabled after repeated begin failures";
 				System.out.println("[shaderpack] " + this.debugStatus);
 			}
@@ -1709,7 +1724,7 @@ public final class CastleShaderPackPipeline {
 		}
 		switch (name) {
 			case "R11F_G11F_B10F": return GL_R11F_G11F_B10F;
-			case "RGBA8": case "RGB8": return GL_RGBA8;
+			case "RGBA8": case "RGB8": case "RGB8_SNORM": case "RGBA8_SNORM": return GL_RGBA8;
 			case "R8": return GL_R8;
 			case "RG8": return GL_RG8;
 			case "R16F": return GL_R16F;

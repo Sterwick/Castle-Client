@@ -347,8 +347,33 @@ public final class ShaderPackPipeline {
    }
 
    private static String buildTargetSpec(final PackPrograms pack) {
+      // Allocating all 16 colortex targets at full resolution is ~130 MB of
+      // HDR textures before scratch copies; that OOMs the web build while a
+      // pack's targets are being created. Only allocate the targets the pack
+      // actually writes (drawbuffers) or explicitly configures.
+      boolean[] used = new boolean[pack.directives.formats.length];
+      used[0] = true;
+      java.util.List<PackPrograms.Program> allPrograms = new java.util.ArrayList<>(pack.programs);
+      allPrograms.addAll(pack.worldPrograms.values());
+      if (pack.terrain != null) allPrograms.add(pack.terrain);
+      if (pack.water != null) allPrograms.add(pack.water);
+      if (pack.shadow != null) allPrograms.add(pack.shadow);
+      for (PackPrograms.Program program : allPrograms) {
+         if (program == null || program.drawBuffers == null) continue;
+         for (int buffer : program.drawBuffers) {
+            if (buffer >= 0 && buffer < used.length) used[buffer] = true;
+         }
+      }
+      for (int i = 0; i < used.length; i++) {
+         if (pack.directives.formats[i] != null || pack.directives.bufferSizes[i] != null
+               || pack.directives.clear[i] != null || pack.directives.mipmap[i]
+               || pack.directives.nearest[i]) {
+            used[i] = true;
+         }
+      }
       StringBuilder out = new StringBuilder();
-      for (int i = 0; i < pack.directives.formats.length; i++) {
+      for (int i = 0; i < used.length; i++) {
+         if (!used[i]) continue;
          ShaderPack.BufferSize size = pack.directives.bufferSizes[i];
          boolean relative = size == null || size.relative;
          float width = size == null ? 1.0F : size.width;

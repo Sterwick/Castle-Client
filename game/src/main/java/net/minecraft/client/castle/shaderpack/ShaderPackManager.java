@@ -289,9 +289,11 @@ public final class ShaderPackManager {
          options.put("REFRACTION", "false");
          options.put("WATER_REFRACTION", "false");
       }
-      PackOptions packOptions = PackOptions.empty();
+      // Parse the pack's option files. The previous phase skipped this to make
+      // validation cheaper, but profiles/program conditions in shaders.properties
+      // decide whether gbuffers_terrain exists at all (MakeUp/Complementary/Solas
+      // reported "no terrain program" without it).
       PackPrograms programs = new PackPrograms(pack, "minecraft:overworld", options);
-      programs.packOptions = packOptions;
       System.out.println("[shaderpack] loadBegin");
       programs.loadBegin();
       int total = programs.stepsTotal();
@@ -373,7 +375,7 @@ public final class ShaderPackManager {
             text.append('\n').append(program.name).append(": ").append(program.errors.get(0));
          }
       }
-      text.append('\n').append("Options scan is skipped in this phase.");
+      text.append('\n').append("options: ").append(programs.optionMacros.size()).append(" declared");
       awaitingBaseStatus = text.toString();
       status = text.toString();
       CastleClientBridge.setShaderPackStatus(status());

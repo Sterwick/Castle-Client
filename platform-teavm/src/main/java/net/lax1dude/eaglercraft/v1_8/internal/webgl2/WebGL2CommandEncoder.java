@@ -590,6 +590,37 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 		if (!this.trySetup(renderPass)) {
 			return;
 		}
+		if (CastleShaderRuntime.packWorldActive()) {
+			String kind = packTerrainKind(renderPass.pipeline.info());
+			if (kind != null) {
+				CastleShaderPackPipeline pack = CastleShaderRuntime.pipeline();
+				int atlas = this.packTextureHandle(renderPass, "Sampler0");
+				int lightmap = this.packTextureHandle(renderPass, "Sampler2");
+				if (pack.beginWorldDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
+					WebGL2RenderPass.TextureViewAndSampler atlasView = renderPass.samplers.get("Sampler0");
+					if (atlasView != null && pack.worldAtlasUnit() >= 0) {
+						this.gl.bindSampler(pack.worldAtlasUnit(), atlasView.sampler().getId());
+					}
+					WebGL2RenderPass.TextureViewAndSampler lightmapView = renderPass.samplers.get("Sampler2");
+					if (lightmapView != null && pack.worldLightmapUnit() >= 0) {
+						this.gl.bindSampler(pack.worldLightmapUnit(), lightmapView.sampler().getId());
+					}
+					pack.setWorldChunk(kind);
+					for (java.util.Map.Entry<String, com.mojang.blaze3d.buffers.GpuBufferSlice> entry
+							: renderPass.pendingUniforms().entrySet()) {
+						pack.bindWorldUbo(entry.getKey(), entry.getValue());
+					}
+					pack.noteDrawGroup(1);
+					this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(
+							renderPass.pipeline.info().getVertexFormatBindings(), renderPass.vertexBuffers,
+							baseVertex, this.lastVertexArray);
+					this.drawFromBuffers(renderPass, baseVertex, firstIndex, drawCount, indexType,
+							renderPass.pipeline, instanceCount);
+					this.restoreRenderTarget(renderPass);
+					return;
+				}
+			}
+		}
 		this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(renderPass.pipeline.info().getVertexFormatBindings(),
 				renderPass.vertexBuffers, indexType != null ? baseVertex : 0,
 				renderPass.vertexBufferDirty ? null : this.lastVertexArray);

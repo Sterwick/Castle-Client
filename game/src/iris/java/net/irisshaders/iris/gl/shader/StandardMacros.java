@@ -21,6 +21,7 @@ import org.lwjgl.opengl.GL20C;
 import org.lwjgl.opengl.GL30C;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -47,7 +48,13 @@ public class StandardMacros {
 		ArrayList<StringPair> standardDefines = new ArrayList<>();
 
 		define(standardDefines, "MC_VERSION", getMcVersion());
-		define(standardDefines, "MC_MIPMAP_LEVEL", String.valueOf(Minecraft.getInstance().options.mipmapLevels().get()));
+		int mipmapLevel = 4;
+		try {
+			mipmapLevel = Minecraft.getInstance().options.mipmapLevels().get();
+		} catch (Throwable ignored) {
+			// Loader-only contexts (headless harness, early boot) have no client options yet.
+		}
+		define(standardDefines, "MC_MIPMAP_LEVEL", String.valueOf(mipmapLevel));
 		define(standardDefines, "IRIS_VERSION", getFormattedIrisVersion());
 		define(standardDefines, "MC_GL_VERSION", getGlVersion(GL20C.GL_VERSION));
 		define(standardDefines, "MC_GLSL_VERSION", getGlVersion(GL20C.GL_SHADING_LANGUAGE_VERSION));
@@ -204,12 +211,20 @@ public class StandardMacros {
 	 * @see <a href="https://github.com/sp614x/optifine/blob/9c6a5b5326558ccc57c6490b66b3be3b2dc8cbef/OptiFineDoc/doc/shaders.txt#L705-L707">Optifine Doc for GLSL Version</a>
 	 */
 	public static String getGlVersion(int name) {
-		String info = GlStateManager._getString(name);
+		String info;
+		try {
+			info = GlStateManager._getString(name);
+		} catch (Throwable ignored) {
+			info = null;
+		}
+		if (info == null || info.isBlank()) {
+			return name == GL20C.GL_VERSION ? "3.0" : "3.00";
+		}
 
 		Matcher matcher = SEMVER_PATTERN.matcher(Objects.requireNonNull(info));
 
 		if (!matcher.matches()) {
-			throw new IllegalStateException("Could not parse GL version from \"" + info + "\"");
+			return name == GL20C.GL_VERSION ? "3.0" : "3.00";
 		}
 
 		String major = group(matcher, "major");
@@ -267,7 +282,12 @@ public class StandardMacros {
 	 * @see <a href="https://github.com/sp614x/optifine/blob/9c6a5b5326558ccc57c6490b66b3be3b2dc8cbef/OptiFineDoc/doc/shaders.txt#L716-L723">Optifine Doc</a>
 	 */
 	public static String getVendor() {
-		String vendor = Objects.requireNonNull(RenderSystem.getDevice().getDeviceInfo().vendorName()).toLowerCase(Locale.ROOT);
+		String vendor;
+		try {
+			vendor = Objects.requireNonNull(RenderSystem.getDevice().getDeviceInfo().vendorName()).toLowerCase(Locale.ROOT);
+		} catch (Throwable ignored) {
+			return "MC_GL_VENDOR_UNKNOWN";
+		}
 		if (vendor.startsWith("ati")) {
 			return "MC_GL_VENDOR_ATI";
 		} else if (vendor.startsWith("intel")) {
@@ -289,7 +309,12 @@ public class StandardMacros {
 	 * @see <a href="https://github.com/sp614x/optifine/blob/9c6a5b5326558ccc57c6490b66b3be3b2dc8cbef/OptiFineDoc/doc/shaders.txt#L725-L733">Optifine Doc</a>
 	 */
 	public static String getRenderer() {
-		String renderer = Objects.requireNonNull(RenderSystem.getDevice().getDeviceInfo().driverInfo()).toLowerCase(Locale.ROOT);
+		String renderer;
+		try {
+			renderer = Objects.requireNonNull(RenderSystem.getDevice().getDeviceInfo().driverInfo()).toLowerCase(Locale.ROOT);
+		} catch (Throwable ignored) {
+			return "MC_GL_RENDERER_UNKNOWN";
+		}
 		if (renderer.startsWith("amd")) {
 			return "MC_GL_RENDERER_RADEON";
 		} else if (renderer.startsWith("ati")) {
@@ -325,7 +350,12 @@ public class StandardMacros {
 	 */
 	public static Set<String> getGlExtensions() {
 		// In OpenGL Core, we must use a new way of retrieving extensions.
-		int numExtensions = GlStateManager._getInteger(GL30C.GL_NUM_EXTENSIONS);
+		int numExtensions;
+		try {
+			numExtensions = GlStateManager._getInteger(GL30C.GL_NUM_EXTENSIONS);
+		} catch (Throwable ignored) {
+			return Collections.emptySet();
+		}
 
 		String[] extensions = new String[numExtensions];
 

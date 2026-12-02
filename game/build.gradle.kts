@@ -27,9 +27,9 @@ dependencies {
 	"irisCompileOnly"("net.fabricmc:fabric-loader:0.19.2")
 	"irisCompileOnly"("net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7")
 	"irisCompileOnly"("io.github.llamalad7:mixinextras-fabric:0.5.1")
-	"irisCompileOnly"("org.anarres:jcpp:1.4.14")
-	"irisCompileOnly"("org.antlr:antlr4-runtime:4.13.1")
-	"irisCompileOnly"("io.github.douira:glsl-transformer:3.0.0-pre3")
+	"irisImplementation"("org.anarres:jcpp:1.4.14")
+	"irisImplementation"("org.antlr:antlr4-runtime:4.13.1")
+	"irisImplementation"("io.github.douira:glsl-transformer:3.0.0-pre3")
 	"irisCompileOnly"("org.ow2.asm:asm-tree:9.8")
 	"irisCompileOnly"(files("libs/DHApi.jar"))
 }
@@ -145,4 +145,17 @@ tasks.register<JavaExec>("webSocketPacketBridgePolicyTest") {
 	dependsOn(webSocketPacketBridgePolicyTestClasses)
 	classpath = files(webSocketPacketBridgePolicyTestClasses.flatMap { it.destinationDirectory }) + sourceSets["main"].runtimeClasspath
 	mainClass.set("net.lax1dude.eaglercraft.v1_8.socket.WebSocketPacketBridgePolicyTest")
+}
+
+
+tasks.register<JavaExec>("runIrisHarness") {
+	group = "verification"
+	description = "Loads a bundled shader pack through the vendored Iris loader."
+	dependsOn("compileIrisJava")
+	classpath = sourceSets["main"].runtimeClasspath + sourceSets["iris"].runtimeClasspath
+	mainClass.set("net.irisshaders.iris.CastleIrisHarness")
+	args("ComplementaryReimagined_r5.10.zip")
+	workingDir = projectDir
+	systemProperty("castle.iris.gameDir", rootDir.absolutePath)
+	systemProperty("castle.iris.configDir", layout.buildDirectory.dir("iris-config").get().asFile.absolutePath)
 }

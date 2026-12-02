@@ -79,6 +79,11 @@ public enum FeatureFlags {
 	}
 
 	public boolean isUsable() {
-		return irisRequirement.getAsBoolean() && hardwareRequirement.getAsBoolean();
+		try {
+			return irisRequirement.getAsBoolean() && hardwareRequirement.getAsBoolean();
+		} catch (Throwable ignored) {
+			// Loader-only contexts (no GL yet) treat optional hardware features as unavailable.
+			return false;
+		}
 	}
 }

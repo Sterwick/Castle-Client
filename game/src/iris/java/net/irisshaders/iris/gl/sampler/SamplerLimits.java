@@ -12,9 +12,19 @@ public class SamplerLimits {
 	private final int maxShaderStorageUnits;
 
 	private SamplerLimits() {
-		this.maxTextureUnits = GlStateManager._getInteger(GL20C.GL_MAX_TEXTURE_IMAGE_UNITS);
-		this.maxDrawBuffers = GlStateManager._getInteger(GL20C.GL_MAX_DRAW_BUFFERS);
-		this.maxShaderStorageUnits = IrisRenderSystem.supportsSSBO() ? GlStateManager._getInteger(GL45C.GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS) : 0;
+		int textureUnits = 16;
+		int drawBuffers = 8;
+		int shaderStorageUnits = 0;
+		try {
+			textureUnits = GlStateManager._getInteger(GL20C.GL_MAX_TEXTURE_IMAGE_UNITS);
+			drawBuffers = GlStateManager._getInteger(GL20C.GL_MAX_DRAW_BUFFERS);
+			shaderStorageUnits = IrisRenderSystem.supportsSSBO() ? GlStateManager._getInteger(GL45C.GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS) : 0;
+		} catch (Throwable ignored) {
+			// Loader-only contexts have no GL limits; the conservative defaults match WebGL2.
+		}
+		this.maxTextureUnits = textureUnits;
+		this.maxDrawBuffers = drawBuffers;
+		this.maxShaderStorageUnits = shaderStorageUnits;
 	}
 
 	public static SamplerLimits get() {

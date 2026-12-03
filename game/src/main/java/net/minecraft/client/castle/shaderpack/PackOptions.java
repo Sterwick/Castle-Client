@@ -156,18 +156,15 @@ public final class PackOptions {
 		"(?:\\(\\s*[-+]?(?:0[xX][0-9a-fA-F]+[uUlL]*|(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?[fFuUlL]*)\\s*\\)"
 		+ "|[-+]?(?:0[xX][0-9a-fA-F]+[uUlL]*|(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?[fFuUlL]*)"
 		+ "|[A-Za-z_]\\w*)";
-	private static final String TRAILING_COMMENT = "(?://(.*)|/\\*(.*?)\\*/.*)";
 
-	private static final Pattern DEFINE_BOOL = Pattern.compile("#\\s*define\\s+([A-Za-z_]\\w*)\\s*(?:" + TRAILING_COMMENT + ")?");
-	private static final Pattern DEFINE_OFF = Pattern.compile("//\\s*#\\s*define\\s+([A-Za-z_]\\w*)\\s*(?:" + TRAILING_COMMENT + ")?");
-	private static final Pattern DEFINE_VALUE = Pattern.compile("#\\s*define\\s+([A-Za-z_]\\w*)\\s+(" + VALUE_TOKEN + ")\\s*" + TRAILING_COMMENT);
-	private static final Pattern CONST = Pattern.compile(
-		"const\\s+(int|float|bool)\\s+([A-Za-z_]\\w*)\\s*=\\s*(" + VALUE_TOKEN + ")\\s*;\\s*(?:" + TRAILING_COMMENT + ")?");
-	private static final Pattern IFDEF = Pattern.compile("#\\s*ifn?def\\s+([A-Za-z_]\\w*).*");
-	private static final Pattern IF_ELIF = Pattern.compile("#\\s*(?:el)?if\\b(.*)");
-	private static final Pattern DEFINED_CALL = Pattern.compile("\\bdefined\\s*(?:\\(\\s*([A-Za-z_]\\w*)\\s*\\)|([A-Za-z_]\\w*))");
-	private static final Pattern LIST = Pattern.compile("\\[([^\\]]*)\\]");
-	private static final Pattern INCLUDE = Pattern.compile("#\\s*include\\s+[\"<]([^\">]+)[\">].*");
+	/**
+	 * Matches a single value token only. The old option scan ran the value/comment
+	 * patterns over whole source lines; Photon's settings.glsl has 1500-character
+	 * value lists, and TeaVM's recursive regex matcher overflowed the wasm stack on
+	 * the {@code (.*)} comment group. Values are now split out by hand and only this
+	 * short token is matched by a regex.
+	 */
+	private static final Pattern VALUE_TOKEN_FULL = Pattern.compile("^" + VALUE_TOKEN + "$");
 
 	private final Map<String, Option> options = new LinkedHashMap<>();
 	private Screen main;
@@ -267,38 +264,178 @@ public final class PackOptions {
 	}
 
 	private static void scanPropertiesReferences(final String text, final Set<String> ifdefs) {
-		for (String raw : text.split("\n")) {
-			String line = raw.trim();
-			if (!line.startsWith("#")) {
-				continue;
+		int start = 0;
+		while (start < text.length()) {
+			int end = text.indexOf('\n', start);
+			if (end < 0) {
+				end = text.length();
 			}
-			Matcher m = IFDEF.matcher(line);
-			if (m.matches()) {
-				ifdefs.add(m.group(1));
-				continue;
-			}
-			m = IF_ELIF.matcher(line);
-			if (m.matches()) {
-				Matcher def = DEFINED_CALL.matcher(m.group(1));
-				while (def.find()) {
-					ifdefs.add(def.group(1) != null ? def.group(1) : def.group(2));
-				}
-			}
+			scanDirectiveReferences(text.substring(start, end), ifdefs);
+			start = end + 1;
 		}
 	}
+
+	/** Reads {@code #ifdef NAME}, {@code #ifndef NAME} and {@code defined(...)} without regex backtracking. */
+	private static void scanDirectiveReferences(final String rawLine, final Set<String> ifdefs) {
+		String line = rawLine.trim();
+		if (line.isEmpty() || line.charAt(0) != '#') {
+			return;
+		}
+		int i = skipSpace(line, 1);
+		int wordStart = i;
+		i = readIdentifier(line, i);
+		String directive = line.substring(wordStart, i);
+		if (directive.equals("ifdef") || directive.equals("ifndef")) {
+			i = skipSpace(line, i);
+			int nameStart = i;
+			i = readIdentifier(line, i);
+			if (i > nameStart) {
+				ifdefs.add(line.substring(nameStart, i));
+			}
+		} else if (directive.equals("if") || directive.equals("elif")) {
+			collectDefinedNames(line.substring(i), ifdefs);
+		}
+	}
+
+	/** Adds every name used by {@code defined NAME} / {@code defined(NAME)} in an expression. */
+	private static void collectDefinedNames(final String expression, final Set<String> ifdefs) {
+		int p = 0;
+		while (p < expression.length()) {
+			int at = expression.indexOf("defined", p);
+			if (at < 0) {
+				return;
+			}
+			if (at > 0 && GlslPreprocessor.isIdentPart(expression.charAt(at - 1))) {
+				p = at + 7;
+				continue;
+			}
+			int i = at + 7;
+			i = skipSpace(expression, i);
+			if (i < expression.length() && expression.charAt(i) == '(') {
+				i = skipSpace(expression, i + 1);
+				int nameStart = i;
+				i = readIdentifier(expression, i);
+				if (i > nameStart) {
+					ifdefs.add(expression.substring(nameStart, i));
+				}
+				i = skipSpace(expression, i);
+				if (i < expression.length() && expression.charAt(i) == ')') {
+					i++;
+				}
+			} else {
+				int nameStart = i;
+				i = readIdentifier(expression, i);
+				if (i > nameStart) {
+					ifdefs.add(expression.substring(nameStart, i));
+				}
+			}
+			p = Math.max(i, at + 7);
+		}
+	}
+
+	private static int skipSpace(final String s, int i) {
+		while (i < s.length() && Character.isWhitespace(s.charAt(i))) {
+			i++;
+		}
+		return i;
+	}
+
+	private static int readIdentifier(final String s, int i) {
+		while (i < s.length()) {
+			char c = s.charAt(i);
+			if (!Character.isLetterOrDigit(c) && c != '_') {
+				break;
+			}
+			i++;
+		}
+		return i;
+	}
+
+	/** Index of the first line or block comment marker, or -1. */
+	private static int commentStart(final String line) {
+		for (int i = 0; i + 1 < line.length(); i++) {
+			char a = line.charAt(i);
+			char b = line.charAt(i + 1);
+			if (a == '/' && (b == '/' || b == '*')) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** The text of a comment beginning at {@code start}, without the markers. */
+	private static String commentText(final String line, final int start) {
+		if (start < 0 || start + 1 >= line.length()) {
+			return "";
+		}
+		if (line.charAt(start + 1) == '/') {
+			return line.substring(start + 2);
+		}
+		int close = line.indexOf("*/", start + 2);
+		return close < 0 ? line.substring(start + 2) : line.substring(start + 2, close);
+	}
+
+	/** Content of the first {@code [ ... ]} list in a comment, or null. */
+	private static String listContent(final String comment) {
+		int open = comment.indexOf('[');
+		if (open < 0) {
+			return null;
+		}
+		int close = comment.indexOf(']', open + 1);
+		return close < 0 ? null : comment.substring(open + 1, close);
+	}
+
+	/** Removes the first {@code [ ... ]} list and leading slashes/space from a comment. */
+	private static String stripListText(final String comment) {
+		String s = comment;
+		int open = s.indexOf('[');
+		if (open >= 0) {
+			int close = s.indexOf(']', open + 1);
+			if (close >= 0) {
+				s = s.substring(0, open) + s.substring(close + 1);
+			}
+		}
+		s = s.trim();
+		int i = 0;
+		while (i < s.length() && (s.charAt(i) == '/' || Character.isWhitespace(s.charAt(i)))) {
+			i++;
+		}
+		return s.substring(i);
+	}
+
+	/** Whitespace tokenizer that does not go through the regex engine. */
+	private static List<String> splitWhitespace(final String s) {
+		List<String> out = new ArrayList<>();
+		int i = 0;
+		int n = s.length();
+		while (i < n) {
+			while (i < n && Character.isWhitespace(s.charAt(i))) {
+				i++;
+			}
+			int start = i;
+			while (i < n && !Character.isWhitespace(s.charAt(i))) {
+				i++;
+			}
+			if (i > start) {
+				out.add(s.substring(start, i));
+			}
+		}
+		return out;
+	}
+
 
 	private static void collectMenuOptionReferences(final ShaderPack.Properties props, final Set<String> ifdefs) {
 		for (Map.Entry<String, String> e : props.asMap().entrySet()) {
 			String k = e.getKey();
 			String v = e.getValue();
 			if (k.equals("screen") || (k.startsWith("screen.") && !k.endsWith(".columns"))) {
-				for (String t : v.trim().split("\\s+")) {
+				for (String t : splitWhitespace(v)) {
 					if (!t.isEmpty() && GlslPreprocessor.isIdentStart(t.charAt(0))) {
 						ifdefs.add(t);
 					}
 				}
 			} else if (k.startsWith("profile.")) {
-				for (String t : v.trim().split("\\s+")) {
+				for (String t : splitWhitespace(v)) {
 					if (t.isEmpty() || t.startsWith("profile.") || t.startsWith("!program.")) {
 						continue;
 					}
@@ -372,79 +509,182 @@ public final class PackOptions {
 			}
 			char c = line.charAt(0);
 			if (c == '#') {
-				Matcher m = IFDEF.matcher(line);
-				if (m.matches()) {
-					ifdefs.add(m.group(1));
-					if (end == n) {
-						break;
-					}
-					continue;
-				}
-				m = IF_ELIF.matcher(line);
-				if (m.matches()) {
-					Matcher def = DEFINED_CALL.matcher(m.group(1));
-					while (def.find()) {
-						ifdefs.add(def.group(1) != null ? def.group(1) : def.group(2));
+				int i = skipSpace(line, 1);
+				int wordStart = i;
+				i = readIdentifier(line, i);
+				String directive = line.substring(wordStart, i);
+				if (directive.equals("ifdef") || directive.equals("ifndef")) {
+					i = skipSpace(line, i);
+					int nameStart = i;
+					i = readIdentifier(line, i);
+					if (i > nameStart) {
+						ifdefs.add(line.substring(nameStart, i));
 					}
 					if (end == n) {
 						break;
 					}
 					continue;
 				}
-				m = INCLUDE.matcher(line);
-				if (m.matches()) {
-					includes.add(m.group(1));
+				if (directive.equals("if") || directive.equals("elif")) {
+					collectDefinedNames(line.substring(i), ifdefs);
 					if (end == n) {
 						break;
 					}
 					continue;
 				}
-				m = DEFINE_VALUE.matcher(line);
-				if (m.matches()) {
-					String comment = extractComment(m, 3, 4);
-					Matcher list = LIST.matcher(comment);
-					if (list.find()) {
-						add(seen, m.group(1), new Sighting(1, m.group(2), splitList(list.group(1)), stripList(comment), path));
+				if (directive.equals("include")) {
+					i = skipSpace(line, i);
+					if (i < line.length() && (line.charAt(i) == '"' || line.charAt(i) == '<')) {
+						char close = line.charAt(i) == '"' ? '"' : '>';
+						int j = line.indexOf(close, i + 1);
+						if (j > i + 1) {
+							includes.add(line.substring(i + 1, j));
+						}
 					}
 					if (end == n) {
 						break;
 					}
 					continue;
 				}
-				m = DEFINE_BOOL.matcher(line);
-				if (m.matches()) {
-					String comment = extractComment(m, 2, 3);
-					add(seen, m.group(1), new Sighting(0, "true", null, comment.isEmpty() ? "" : stripList(comment), path));
+				if (directive.equals("define")) {
+					scanDefineLine(path, line, i, seen);
 				}
 			} else if (c == '/') {
-				Matcher m = DEFINE_OFF.matcher(line);
-				if (m.matches()) {
-					String comment = extractComment(m, 2, 3);
-					add(seen, m.group(1), new Sighting(0, "false", null, comment.isEmpty() ? "" : stripList(comment), path));
-				}
-			} else if (c == 'c' && line.startsWith("const")) {
-				Matcher m = CONST.matcher(line);
-				if (m.matches()) {
-					String type = m.group(1);
-					String name = m.group(2);
-					String value = m.group(3);
-					String comment = extractComment(m, 4, 5);
-					if (type.equals("bool")) {
-						if (CONST_NAMES.contains(name) && (value.equals("true") || value.equals("false"))) {
-							add(seen, name, new Sighting(3, value, null, stripList(comment), path));
-						}
-					} else {
-						Matcher list = LIST.matcher(comment);
-						if (list.find()) {
-							add(seen, name, new Sighting(2, value, splitList(list.group(1)), stripList(comment), path));
-						}
+				// //#define NAME -> a boolean option that defaults to off
+				int i = skipSpace(line, 2);
+				if (i < line.length() && line.charAt(i) == '#') {
+					i = skipSpace(line, i + 1);
+					int wordStart = i;
+					i = readIdentifier(line, i);
+					if (line.substring(wordStart, i).equals("define")) {
+						scanCommentedDefineLine(path, line, i, seen);
 					}
 				}
+			} else if (c == 'c' && line.startsWith("const")) {
+				scanConstLine(path, line, seen);
 			}
 			if (end == n) {
 				break;
 			}
 		}
+	}
+
+	private static void scanDefineLine(final String path, final String line, final int afterDefine,
+		final Map<String, List<Sighting>> seen) {
+		int i = skipSpace(line, afterDefine);
+		int nameStart = i;
+		i = readIdentifier(line, i);
+		if (i == nameStart) {
+			return;
+		}
+		String name = line.substring(nameStart, i);
+		int commentAt = commentStart(line);
+		int codeEnd = commentAt < 0 ? line.length() : commentAt;
+		String value = line.substring(Math.min(i, codeEnd), codeEnd).trim();
+		String comment = commentAt < 0 ? "" : commentText(line, commentAt);
+		if (value.isEmpty()) {
+			add(seen, name, new Sighting(0, "true", null,
+				comment.isEmpty() ? "" : stripListText(comment), path));
+			return;
+		}
+		// A value define counts only when the source line also carries the usual
+		// trailing comment with the allowed-values list.
+		if (commentAt < 0 || !VALUE_TOKEN_FULL.matcher(value).matches()) {
+			return;
+		}
+		String list = listContent(comment);
+		if (list != null) {
+			add(seen, name, new Sighting(1, value, splitListText(list), stripListText(comment), path));
+		}
+	}
+
+	private static void scanCommentedDefineLine(final String path, final String line, final int afterDefine,
+		final Map<String, List<Sighting>> seen) {
+		int i = skipSpace(line, afterDefine);
+		int nameStart = i;
+		i = readIdentifier(line, i);
+		if (i == nameStart) {
+			return;
+		}
+		String name = line.substring(nameStart, i);
+		String rest = line.substring(i).trim();
+		String comment = "";
+		if (rest.startsWith("//")) {
+			comment = rest.substring(2);
+		} else if (rest.startsWith("/*")) {
+			int close = rest.indexOf("*/", 2);
+			comment = close < 0 ? rest.substring(2) : rest.substring(2, close);
+		} else if (!rest.isEmpty()) {
+			// //#define NAME VALUE is not an on/off switch
+			return;
+		}
+		add(seen, name, new Sighting(0, "false", null,
+			comment.isEmpty() ? "" : stripListText(comment), path));
+	}
+
+	private static void scanConstLine(final String path, final String line,
+		final Map<String, List<Sighting>> seen) {
+		int i = "const".length();
+		i = skipSpace(line, i);
+		int typeStart = i;
+		i = readIdentifier(line, i);
+		String type = line.substring(typeStart, i);
+		if (!type.equals("int") && !type.equals("float") && !type.equals("bool")) {
+			return;
+		}
+		i = skipSpace(line, i);
+		int nameStart = i;
+		i = readIdentifier(line, i);
+		if (i == nameStart) {
+			return;
+		}
+		String name = line.substring(nameStart, i);
+		i = skipSpace(line, i);
+		if (i >= line.length() || line.charAt(i) != '=') {
+			return;
+		}
+		i = skipSpace(line, i + 1);
+		int semi = line.indexOf(';', i);
+		if (semi < 0) {
+			return;
+		}
+		String value = line.substring(i, semi).trim();
+		if (value.isEmpty() || !VALUE_TOKEN_FULL.matcher(value).matches()) {
+			return;
+		}
+		int commentAt = findComment(line, semi + 1);
+		String comment = commentAt < 0 ? "" : commentText(line, commentAt);
+		if (type.equals("bool")) {
+			if (CONST_NAMES.contains(name) && (value.equals("true") || value.equals("false"))) {
+				add(seen, name, new Sighting(3, value, null, stripListText(comment), path));
+			}
+		} else {
+			String list = listContent(comment);
+			if (list != null) {
+				add(seen, name, new Sighting(2, value, splitListText(list), stripListText(comment), path));
+			}
+		}
+	}
+
+	private static int findComment(final String line, final int from) {
+		for (int i = Math.max(0, from); i + 1 < line.length(); i++) {
+			char a = line.charAt(i);
+			char b = line.charAt(i + 1);
+			if (a == '/' && (b == '/' || b == '*')) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static List<String> splitListText(final String list) {
+		List<String> out = new ArrayList<>();
+		for (String token : splitWhitespace(list)) {
+			if (!out.contains(token)) {
+				out.add(token);
+			}
+		}
+		return out;
 	}
 
 	private static boolean hasUnclosedBlockComment(final String line) {
@@ -469,14 +709,6 @@ public final class PackOptions {
 		return open;
 	}
 
-	private static String extractComment(final Matcher m, final int slashGroup, final int blockGroup) {
-		String s = m.group(slashGroup);
-		if (s != null) {
-			return s;
-		}
-		String b = m.group(blockGroup);
-		return b != null ? b : "";
-	}
 
 	private static void add(final Map<String, List<Sighting>> seen, final String name, final Sighting s) {
 		List<Sighting> l = seen.get(name);
@@ -487,25 +719,8 @@ public final class PackOptions {
 		l.add(s);
 	}
 
-	private static List<String> splitList(final String list) {
-		List<String> out = new ArrayList<>();
-		for (String v : list.trim().split("\\s+")) {
-			if (!v.isEmpty() && !out.contains(v)) {
-				out.add(v);
-			}
-		}
-		return out;
-	}
 
 	/** The comment without its value list and without leading slashes ({@code // [0 1] // text}). */
-	private static String stripList(final String comment) {
-		String s = LIST.matcher(comment).replaceFirst("").trim();
-		int i = 0;
-		while (i < s.length() && (s.charAt(i) == '/' || s.charAt(i) == ' ' || s.charAt(i) == '\t')) {
-			i++;
-		}
-		return s.substring(i);
-	}
 
 	/** True when two option values match literally or represent the same numeric value ({@code 128} vs {@code 128.0}). */
 	public static boolean valuesEqual(final String a, final String b) {
@@ -644,7 +859,7 @@ public final class PackOptions {
 					screenLines.put(rest, v);
 				}
 			} else if (k.equals("sliders")) {
-				for (String s : v.trim().split("\\s+")) {
+				for (String s : splitWhitespace(v)) {
 					if (!s.isEmpty()) {
 						this.sliders.add(s);
 					}
@@ -705,7 +920,7 @@ public final class PackOptions {
 
 	private List<Element> elements(final String line, final Set<String> placed) {
 		List<Element> out = new ArrayList<>();
-		for (String t : line.trim().split("\\s+")) {
+		for (String t : splitWhitespace(line)) {
 			if (t.isEmpty()) {
 				continue;
 			}
@@ -751,7 +966,7 @@ public final class PackOptions {
 			return null;
 		}
 		Profile p = new Profile(name);
-		for (String t : line.trim().split("\\s+")) {
+		for (String t : splitWhitespace(line)) {
 			if (t.isEmpty()) {
 				continue;
 			}

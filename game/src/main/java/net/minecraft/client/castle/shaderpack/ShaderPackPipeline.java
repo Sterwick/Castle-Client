@@ -19,6 +19,26 @@ public final class ShaderPackPipeline {
 
    public static final ShaderPackPipeline INSTANCE = new ShaderPackPipeline();
 
+   /** Must match CastleShaderPackPipeline.MAX_PACK_PIXELS (1280x720). */
+   private static final long MAX_PACK_PIXELS = 1280L * 720L;
+
+   public static int packWidth(final int width, final int height) {
+      return packDimension(width, height, true);
+   }
+
+   public static int packHeight(final int width, final int height) {
+      return packDimension(width, height, false);
+   }
+
+   private static int packDimension(final int width, final int height, final boolean useWidth) {
+      long pixels = Math.max(1L, (long)width * (long)height);
+      double scale = Math.sqrt((double)MAX_PACK_PIXELS / (double)pixels);
+      if (scale > 1.0D) {
+         scale = 1.0D;
+      }
+      return Math.max(1, (int)Math.round((useWidth ? width : height) * scale));
+   }
+
    private PackPrograms pack;
    private ShaderPackUniforms uniforms;
    private String targetSpec = "";
@@ -108,7 +128,7 @@ public final class ShaderPackPipeline {
       Minecraft minecraft = Minecraft.getInstance();
       float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
       Map<String, float[]> values = this.uniforms.build(minecraft, minecraft.gameRenderer,
-         main.width, main.height, partialTick);
+         packWidth(main.width, main.height), packHeight(main.width, main.height), partialTick);
       byte[] blockIds = this.blockIdBytes;
       int blockRows = this.blockIdRows;
       if (blockIds == null) {
@@ -224,7 +244,7 @@ public final class ShaderPackPipeline {
       Minecraft minecraft = Minecraft.getInstance();
       float partialTick = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
       Map<String, float[]> values = this.uniforms.build(minecraft, minecraft.gameRenderer,
-         main.width, main.height, partialTick);
+         packWidth(main.width, main.height), packHeight(main.width, main.height), partialTick);
       boolean drawn = CastleShaderRuntime.renderPack(
          main.getColorTexture(), main.getDepthTexture(), main.width, main.height,
          this.targetSpec, this.passSpecs, values, this.textures

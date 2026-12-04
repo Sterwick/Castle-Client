@@ -257,19 +257,6 @@ public final class CastleShaderPackPipeline {
 	private int packVbo;
 	private int width;
 	private int height;
-	/** Size of vanilla's main target; {@link #width}/{@link #height} may be smaller. */
-	private int frameWidth;
-	private int frameHeight;
-	/**
-	 * Pack targets are capped at this pixel count (1280x720). On a 2x-DPR canvas
-	 * the vanilla target is ~2560x1176, and 16 full-resolution HDR colortex
-	 * targets plus the shadow/cloud arrays do not fit in the WebGL memory budget
-	 * of Safari/WebKit (it surfaces as an out-of-memory crash). The final pass
-	 * still fills the main target; only the G-buffer/post chain runs smaller.
-	 */
-	private static final long MAX_PACK_PIXELS = 1280L * 720L;
-	private float targetScale = 1.0F;
-	private boolean scaleRetryPending;
 	private boolean useFloatTargets = true;
 	private boolean initialized;
 	private boolean failed;
@@ -343,12 +330,11 @@ public final class CastleShaderPackPipeline {
 		}
 
 		try {
-			this.updateRenderSize(frameWidth, frameHeight);
-			if (!this.ensureTargets(this.width, this.height, targetSpec)) {
+			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
 				if (this.targetBuildActive) {
 					this.debugStatus = "world: building targets " + this.targetBuildIndex
 						+ "/" + (this.targetBuildLines == null ? 0 : this.targetBuildLines.length);
-				} else if (!this.scaleRetryPending) {
+				} else {
 					this.debugStatus = "world: target build failed (" + this.width + "x"
 						+ this.height + ", float=" + this.useFloatTargets + ")";
 					System.out.println("[shaderpack] " + this.debugStatus);
@@ -441,12 +427,11 @@ public final class CastleShaderPackPipeline {
 			return false;
 		}
 		try {
-			this.updateRenderSize(frameWidth, frameHeight);
-			if (!this.ensureTargets(this.width, this.height, targetSpec)) {
+			if (!this.ensureTargets(frameWidth, frameHeight, targetSpec)) {
 				if (this.targetBuildActive) {
 					this.debugStatus = "world: building targets " + this.targetBuildIndex
 						+ "/" + (this.targetBuildLines == null ? 0 : this.targetBuildLines.length);
-				} else if (!this.scaleRetryPending) {
+				} else {
 					this.debugStatus = "world: target build failed (" + this.width + "x"
 						+ this.height + ", float=" + this.useFloatTargets + ")";
 					System.out.println("[shaderpack] " + this.debugStatus);
@@ -514,15 +499,18 @@ public final class CastleShaderPackPipeline {
 			}
 			return true;
 		} catch (OutOfMemoryError oom) {
-			// Do not retry at the same size: a full-resolution target set can
-			// exhaust the browser's WebGL/heap budget on the first frame. Drop
-			// it and come back smaller; fallbackTargetScale stops after three
-			// reductions and keeps vanilla from then on.
+			// Retrying a target build after the wasm/GPU heap is exhausted turns
+			// one OOM into a crash (half-built targets, then an NPE). Drop the
+			// pack's targets and keep vanilla worlds for this pack.
 			this.worldActive = false;
 			this.releaseTargets();
-			this.debugStatus = "world: out of memory; retrying smaller";
+			this.failed = true;
+			this.worldFailed = true;
+			this.targetBuildFailed = true;
+			this.targetBuildActive = false;
+			this.targetBuildIndex = 0;
+			this.debugStatus = "world: out of memory; using vanilla";
 			System.err.println("[shaderpack] " + this.debugStatus);
-			this.fallbackTargetScale();
 			return false;
 		} catch (Throwable throwable) {
 			System.err.println("[shaderpack] world begin failed: " + throwable);
@@ -1212,7 +1200,7 @@ public final class CastleShaderPackPipeline {
 		}
 		GlApi.glBindFramebuffer(GL_FRAMEBUFFER, destination.framebuffer);
 		GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
-		GlApi.glViewport(0, 0, destination.width, destination.height);
+		GlApi.glViewport(0, 0, w, h);
 		GlApi.glDisable(GL_BLEND);
 		GlApi.glDisable(GL_DEPTH_TEST);
 		GlApi.glDisable(GL_CULL_FACE);
@@ -1568,44 +1556,6 @@ public final class CastleShaderPackPipeline {
 		this.worldDrawCalls += count;
 	}
 
-	/** Chooses the pack G-buffer size: vanilla's size capped at {@link #MAX_PACK_PIXELS}. */
-	private void updateRenderSize(final int frameWidth, final int frameHeight) {
-		this.frameWidth = frameWidth;
-		this.frameHeight = frameHeight;
-		long pixels = Math.max(1L, (long)frameWidth * (long)frameHeight);
-		double scale = Math.sqrt((double)MAX_PACK_PIXELS / (double)pixels);
-		if (scale > 1.0D) {
-			scale = 1.0D;
-		}
-		scale *= this.targetScale;
-		this.width = Math.max(1, (int)Math.round(frameWidth * scale));
-		this.height = Math.max(1, (int)Math.round(frameHeight * scale));
-	}
-
-	/**
-	 * Drops the half-built target set and retries smaller. WebGL memory limits are
-	 * not queryable, so target creation failure is the only reliable signal; the
-	 * old code disabled the pack permanently at the first failure.
-	 */
-	private void fallbackTargetScale() {
-		float next = this.targetScale * 0.6F;
-		String previous = this.debugStatus;
-		this.release();
-		if (next >= 0.3F) {
-			this.targetScale = next;
-			this.scaleRetryPending = true;
-			this.debugStatus = "world: targets too large; retrying at "
-				+ Math.round(next * 100.0F) + "% (" + previous + ")";
-			System.out.println("[shaderpack] " + this.debugStatus);
-		} else {
-			this.failed = true;
-			this.worldFailed = true;
-			this.targetBuildFailed = true;
-			this.debugStatus = "world: targets do not fit in GPU memory; using vanilla";
-			System.err.println("[shaderpack] " + this.debugStatus);
-		}
-	}
-
 	private boolean ensureTargets(final int frameWidth, final int frameHeight, final String spec) {
 		if (this.initialized && this.width == frameWidth && this.height == frameHeight) {
 			return true;
@@ -1649,7 +1599,8 @@ public final class CastleShaderPackPipeline {
 					continue;
 				}
 				System.out.println("[shaderpack] RGBA8 target build failed");
-				this.fallbackTargetScale();
+				this.targetBuildActive = false;
+				this.targetBuildFailed = true;
 				return;
 			}
 			made++;
@@ -1660,7 +1611,8 @@ public final class CastleShaderPackPipeline {
 		if (this.targets[0] == null) {
 			this.targets[0] = this.createColorTarget(0, this.width, this.height, false, false, "RGBA16F");
 			if (this.targets[0] == null) {
-				this.fallbackTargetScale();
+				this.targetBuildActive = false;
+				this.targetBuildFailed = true;
 				return;
 			}
 		}
@@ -1668,17 +1620,18 @@ public final class CastleShaderPackPipeline {
 			this.sceneBackup = this.createColorTarget(-1, this.targets[0].width, this.targets[0].height,
 				false, false, this.targets[0].format);
 			if (this.sceneBackup == null) {
-				this.fallbackTargetScale();
+				this.targetBuildActive = false;
+				this.targetBuildFailed = true;
 				return;
 			}
 		}
 		if (this.depthTexture == 0 && !this.createDepthTarget()) {
-			this.fallbackTargetScale();
+			this.targetBuildActive = false;
+			this.targetBuildFailed = true;
 			return;
 		}
 		this.initialized = true;
 		this.targetBuildActive = false;
-		this.scaleRetryPending = false;
 	}
 
 	private boolean createTargetFromLine(final String line) {
@@ -2007,7 +1960,7 @@ public final class CastleShaderPackPipeline {
 	}
 
 	private int createShadowPack() {
-		int size = 1024;
+		int size = 2048;
 		int texture = GlApi.glGenTextures();
 		GlApi.glBindTexture(GL_TEXTURE_2D_ARRAY, texture);
 		GlApi.glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size, size, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
@@ -2296,8 +2249,7 @@ public final class CastleShaderPackPipeline {
 			GlApi.glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 			GlApi.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mainColorTexture, 0);
 			GlApi.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
-			GlApi.glViewport(0, 0, this.frameWidth > 0 ? this.frameWidth : this.width,
-				this.frameHeight > 0 ? this.frameHeight : this.height);
+			GlApi.glViewport(0, 0, this.width, this.height);
 			GlApi.glDisable(GL_BLEND);
 			GlApi.glDisable(GL_DEPTH_TEST);
 			GlApi.glDisable(GL_CULL_FACE);
@@ -2914,12 +2866,5 @@ public final class CastleShaderPackPipeline {
 		this.width = 0;
 		this.height = 0;
 		this.failed = false;
-		this.scaleRetryPending = false;
-	}
-
-	/** Restores the full pack resolution; called when a different pack is selected. */
-	public void resetPackScale() {
-		this.targetScale = 1.0F;
-		this.scaleRetryPending = false;
 	}
 }

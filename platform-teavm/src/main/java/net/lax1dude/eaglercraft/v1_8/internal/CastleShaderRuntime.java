@@ -388,7 +388,6 @@ public final class CastleShaderRuntime {
 
 	/** Drops the beta pipeline's GL objects; call when a pack is unloaded or replaced. */
 	public static void resetPackPipeline() {
-		PACK_PIPELINE.resetPackScale();
 		PACK_PIPELINE.release();
 	}
 

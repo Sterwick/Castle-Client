@@ -106,13 +106,13 @@ public class WasmGCTarget implements TeaVMTarget, TeaVMWasmGCHost {
     private String sourceMapLocation;
     private WasmDebugInfoLocation debugLocation = WasmDebugInfoLocation.EXTERNAL;
     private WasmDebugInfoLevel debugLevel = WasmDebugInfoLevel.FULL;
-    // HOLISTIC BUFFER FIX (#18/#19/#20): the #19 buffers-heap floor is REVERTED to stock. The graphics
-    // port no longer routes vanilla LWJGL buffers through wasm-gc DIRECT ByteBuffers (which lived in the
-    // linear-memory buffers-heap); BufferUtils/EaglerFakeHeap now use HEAP ByteBuffer.allocate on both
-    // targets and GL uploads copy those heap bytes into a fresh Int8Array at the GL boundary (patched
-    // TJSBufferHelper.getArrayBufferView). So the buffers-heap is largely unused and needs no 512 MB floor.
+    // Raise the linear-memory direct-buffer ceiling: shader packs replay terrain
+    // draws for shadow passes and hold several large GL staging/noise buffers, and
+    // the previous 32 MB cap surfaced as java.lang.OutOfMemoryError at world start
+    // on every pack. Java objects still live in the wasm-gc/JS heap; this only
+    // raises the direct ByteBuffer arena (max, not committed up front).
     private int bufferHeapMinSize = 1024 * 1024 * 2;
-    private int bufferHeapMaxSize = 1024 * 1024 * 32;
+    private int bufferHeapMaxSize = 1024 * 1024 * 1024;
     private List<WasmGCIntrinsicFactory> intrinsicFactories = new ArrayList<>();
     private Map<MethodReference, WasmGCIntrinsic> customIntrinsics = new HashMap<>();
     private List<WasmGCCustomTypeMapperFactory> customTypeMapperFactories = new ArrayList<>();

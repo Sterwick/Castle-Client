@@ -13,7 +13,8 @@ const {
 } = require("./content-verified-brotli.js");
 
 const repo = path.resolve(__dirname, "..");
-const webDir = path.join(repo, "target_teavm_wasm_gc", "build", "web");
+const webDir = path.resolve(repo, process.env.EAGLER_WEB_DIR
+  || path.join("target_teavm_wasm_gc", "build", "web"));
 // deploy_wasm_web.sh intentionally removes music.epk from the Wasm-GC output.
 // Music remains produced by the regular TeaVM asset build and is shared with
 // both the inline compatibility client and the optional resource-pack ZIP.
@@ -932,13 +933,23 @@ console.log(`  output HTML:     ${outputBytes.toLocaleString()} B (${(outputByte
 console.log(`[single-html] wrote ${output}`);
 
 if (withoutMusic && !liteBuild) {
-  const musicPack = spawnSync(process.execPath, [
-    path.join(repo, "wasm-toolchain", "export-music-resource-pack.js"),
-    musicSource,
-    musicPackOutput
-  ], { cwd: repo, stdio: "inherit" });
-  if (musicPack.error) fail(musicPack.error.message);
-  if (musicPack.status !== 0) fail(`optional music pack export exited with code ${musicPack.status}`);
+  const musicBytes = fs.existsSync(musicSource) ? fs.statSync(musicSource).size : 0;
+  if (musicBytes <= 4096) {
+    console.log("[single-html] optional music pack skipped: music.epk contains no music");
+    fs.rmSync(musicPackOutput, { force: true });
+  } else {
+    const musicPack = spawnSync(process.execPath, [
+      path.join(repo, "wasm-toolchain", "export-music-resource-pack.js"),
+      musicSource,
+      musicPackOutput
+    ], { cwd: repo, stdio: "inherit" });
+    if (musicPack.error) fail(musicPack.error.message);
+    if (musicPack.status !== 0) {
+      // Music is optional; never fail the playable standalone over it.
+      console.warn(`[single-html] optional music pack export failed with code ${musicPack.status}; continuing`);
+      fs.rmSync(musicPackOutput, { force: true });
+    }
+  }
 } else if (liteBuild) {
   console.log("[single-html] Lite mode: optional music pack export skipped");
 }

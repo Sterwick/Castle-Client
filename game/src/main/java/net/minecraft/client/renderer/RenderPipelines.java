@@ -38,6 +38,7 @@ public class RenderPipelines {
    private static final RenderPipeline.Snippet TERRAIN_SNIPPET = RenderPipeline.builder(GENERIC_BLOCKS_SNIPPET)
       .withBindGroupLayout(BindGroupLayouts.PROJECTION)
       .withBindGroupLayout(BindGroupLayouts.CHUNK_SECTION)
+      .withBindGroupLayout(BindGroupLayouts.CHUNK_SECTION_GLOBALS)
       .withVertexShader("core/terrain")
       .withFragmentShader("core/terrain")
       .buildSnippet();
@@ -192,6 +193,26 @@ public class RenderPipelines {
          .withShaderDefine("ALPHA_CUTOUT", 0.1F)
          .build()
    );
+   // WebGL2 with WEBGL_multi_draw: per-section data is read from a draw-row block
+   // by gl_DrawID, so one multi-draw covers many sections (ADR 0022).
+   // Deliberately not in PIPELINES_BY_LOCATION: these are compiled lazily only where
+   // WEBGL_multi_draw exists. A browser without the extension (or a driver that rejects
+   // gl_DrawID) keeps the stock terrain pipelines instead of failing the required-shader load.
+   public static final RenderPipeline SOLID_TERRAIN_MULTIDRAW = RenderPipeline.builder(TERRAIN_SNIPPET)
+      .withLocation("pipeline/solid_terrain_multidraw")
+      .withShaderDefine("CASTLE_DRAW_ROWS")
+      .build();
+   public static final RenderPipeline CUTOUT_TERRAIN_MULTIDRAW = RenderPipeline.builder(TERRAIN_SNIPPET)
+      .withLocation("pipeline/cutout_terrain_multidraw")
+      .withShaderDefine("CASTLE_DRAW_ROWS")
+      .withShaderDefine("ALPHA_CUTOUT", 0.5F)
+      .build();
+   public static final RenderPipeline TRANSLUCENT_TERRAIN_MULTIDRAW = RenderPipeline.builder(TERRAIN_SNIPPET)
+      .withLocation("pipeline/translucent_terrain_multidraw")
+      .withShaderDefine("CASTLE_DRAW_ROWS")
+      .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+      .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+      .build();
    public static final RenderPipeline TRANSLUCENT_BLOCK = register(
       RenderPipeline.builder(BLOCK_SNIPPET)
          .withLocation("pipeline/translucent_block")

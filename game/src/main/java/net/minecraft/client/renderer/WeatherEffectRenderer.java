@@ -20,6 +20,7 @@ import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
@@ -62,6 +63,12 @@ public class WeatherEffectRenderer implements AutoCloseable {
 
    public void extractRenderState(final ClientLevel level, final float partialTicks, final Vec3 cameraPos, final WeatherRenderState renderState) {
       renderState.intensity = level.getRainLevel(partialTicks);
+      if (CastleClientBridge.isClearWeatherEnabled()) {
+         renderState.intensity = 0.0F;
+         renderState.rainColumns.clear();
+         renderState.snowColumns.clear();
+         return;
+      }
       if (!(renderState.intensity <= 0.0F)) {
          renderState.radius = Minecraft.getInstance().options.weatherRadius().get();
          int cameraBlockX = Mth.floor(cameraPos.x);

@@ -1110,6 +1110,7 @@ public class ClientPacketListener extends ClientCommonPacketListenerImpl impleme
    @Override
    public void handleSystemChat(final ClientboundSystemChatPacket packet) {
       PacketUtils.ensureRunningOnSameThread(packet, this, this.minecraft.packetProcessor());
+      net.minecraft.client.castle.autogg.AutoGG.onSystemMessage(packet.content());
       if (packet.overlay()) {
          this.minecraft.gui.chatListener().handleOverlay(packet.content());
       } else {

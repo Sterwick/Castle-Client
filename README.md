@@ -1,6 +1,22 @@
 # Castle Client 26.2
 
+SEMI BIG UPDATE ON NEWEST RELEASE (no shaders yet but the code is still in the git)
+
+30% of the commits were trying to get shaders working and mostly failing. i need help.
+
 Kyprix If you see this don't make your own client off this, and only make pull requests on updates your 99.99% sure will work. (Check with AI, thats what I do when I'm also too lazy)
+
+**------------------------ IMPORTANT ---------------------------**
+Fast Test Build into port 8000:
+
+./gradlew :game:compileJava :target_lwjgl_desktop:buildAssetsEPK --console=plain --no-daemon && cp target_lwjgl_desktop/build/epk/assets.epk target_teavm/build/web/assets.epk && npm run link:client:fast && npm run deploy:web:fast && PORT=8000 npm run serve:web
+Full Release Build into dist folder:
+
+./gradlew :game:compileJava :target_lwjgl_desktop:buildAssetsEPK --console=plain --no-daemon && cp target_lwjgl_desktop/build/epk/assets.epk target_teavm/build/web/assets.epk && npm run link:client && npm run link:mesh && npm run link:server && npm run deploy:web && node wasm-toolchain/pack-web-folder.js --release --output dist/1-50-full
+
+(change the 1-50-full to something else so it doesnt overwrite files)
+
+**----------------------------------------------------------------------------**
 
 Castle Client is a Castle Client branded build of the Eaglercraft 26.2 (u2) workspace.
 The game engine is still Eaglercraft/Minecraft 26.2 — this project changes the
@@ -8,6 +24,9 @@ player-facing branding and adds the Castle Client mod-menu overlay.
 
 # **CHAT APP:**
 https://communismnetwork.calvinthegreat.org/
+
+Some assets were taken from actual open source fabric mods on github.
+FINALLY IM FUCKING DONE WITH LITEMATICA
 
 ## What was changed (Take this as a summary of the commits that was added before github repo)
 (And yes, this summary was made by AI)
@@ -19,12 +38,75 @@ https://communismnetwork.calvinthegreat.org/
 | Splash text | Moved below the taller 3:1 logo (`SplashRenderer`). |
 | Menu background | `Panorama.extractRenderState` draws one static, pre-darkened frame (`castle_menu.png`) cover-fitted to the window instead of the vanilla spinning cube-map panorama; the cube-map files stay in the pack but are never rendered, and the Panorama Speed accessibility slider no longer has a visible effect. The source photo is `panorama.png` in the repo root; regenerate the frame with `npm run make:menu-background`, which downsamples to 1920 px wide and multiplies brightness by 0.72. If the packed texture is missing, the client draws a dark fallback gradient instead of the magenta checkerboard. |
 | Web shells | `target_teavm/src/web/index.html` and `target_teavm_wasm_gc/src/web/index.html` use Castle Client titles, metadata, favicon, boot logo, countdown text and loading copy. The Mojang red boot stage was removed. |
-| Mod menu | A centered, tall overlay injected into both web shells, opened by the **Mods** button directly below **Multiplayer** on the title screen, or by **Right Shift**. It closes with Right Shift, Escape, or a click outside. It has a search bar and a scrollable two-column grid. **Fullbright** bypasses the vanilla gamma clamp in the lightmap renderer, **Totem Counter** draws a totem icon plus your combined totem count in the top-left corner, **Keystrokes** shows animated WASD/space, LMB/RMB CPS and FPS, **AppleSkin** recolours the black outline of the saturated part of the hunger bar to gold and adds food values to tooltips, **Minimap** draws a circular Xaero-style map with coordinates in the top-right corner, **Armor HUD** shows your four armor slots and their durability next to the hotbar, **Chat Heads** draws the sender's skin beside player chat lines, **Smaller Tools** shrinks the item in your first-person hand so it covers less of the screen, **No Hurt Cam** removes the damage camera shake, **Freelook** holds Left Alt to look around without turning your character, **Dynamic FOV** lets sprinting and speed effects widen the view (on by default; turn it off to lock the FOV), **Health Bars** draws simple mob and player health bars above entities (note: some servers consider health bars cheating, so check their rules), **Visual FPS Boosts** renders the world at 70% internal resolution and caps far entities, particles and block entities (the largest FPS gain, at the cost of a softer image), **Smart Hitboxes** outlines the entity under the crosshair, **Mouse Tweaks** scroll-to-move works in containers, **Crystal Optimizer** clears a crystal you hit without waiting for the server, **Anchor Optimizer** clears a respawn anchor you detonate without waiting for the server, **Block Outline** draws the block outline in a colour you pick, **Low Fire** lowers the burning overlay, **Shulker Tooltips** shows a shulker box's 9x3 contents in its tooltip, **Schematics** loads `.litematic`, `.schem` and `.nbt` builds as see-through ghosts with a verifier and material list, **Waypoints** marks named coloured places with beams, edge arrows and minimap dots, **Cinematic Shaders** runs one depth-aware film-grade post pass, and the remaining grid slots are empty placeholder boxes. Right-click a **Block Outline** card to open its colour picker. The **Zoom** mod is always on and is not listed in the panel: hold **Z** to zoom. Right Shift never opens the panel while a text field has focus, so typing in chat cannot trigger it. |
-| Performance Mode | A normal toggle button in **Options**, directly under **Accessibility Settings**. It applies a low-end preset (render distance 2, simulation distance 2, 60 FPS cap, no mipmaps/anisotropy/texture filtering, minimal particles, no clouds or ambient occlusion) and shows `Performance Mode: ON`; clicking again restores the settings it snapshotted when switched on. The state is saved in `options.txt`. |
+| Mod menu | A centered, tall overlay injected into both web shells, opened by the **Mods** button directly below **Multiplayer** on the title screen, or by **Right Shift**. It closes with Right Shift, Escape, or a click outside. It has a search bar and a scrollable two-column grid. **Fullbright** bypasses the vanilla gamma clamp in the lightmap renderer, **Totem Counter** draws a totem icon plus your combined totem count in the top-left corner, **Keystrokes** shows animated WASD/space, LMB/RMB CPS and FPS, **AppleSkin** recolours the black outline of the saturated part of the hunger bar to gold and adds food values to tooltips, **Minimap** draws a circular Xaero-style map with coordinates in the top-right corner, **Armor HUD** shows your four armor slots and their durability next to the hotbar, **Smaller Tools** shrinks the item in your first-person hand so it covers less of the screen, **No Hurt Cam** removes the damage camera shake, **Dynamic FOV** lets sprinting and speed effects widen the view (on by default; turn it off to lock the FOV), **Health Indicators** draws hearts above mobs and players for their current health (note: some servers consider health indicators cheating, so check their rules), **Visual FPS Boosts** renders the world at 70% internal resolution and caps far entities, particles and block entities (the largest FPS gain, at the cost of a softer image), **Smart Hitboxes** outlines the entity under the crosshair, **Mouse Tweaks** scroll-to-move works in containers, **Crystal Optimizer** clears a crystal you hit without waiting for the server, **Anchor Optimizer** clears a respawn anchor you detonate without waiting for the server, **Block Outline** draws the block outline in a colour you pick, **Low Fire** lowers the burning overlay, **Shulker Tooltips** shows a shulker box's 9x3 contents in its tooltip, or `Empty` for an empty box, **Schematics** uploads `.litematic`, `.schem` and `.nbt` builds and draws wanted blocks as normal models with a blue outline, plus a verifier and a material list, **Waypoints** is on by default and marks named coloured places with beams, edge arrows and minimap dots, The left sidebar filters the grid into **All, Combat, Movement, Gui, FPS, World and Misc**; enabled cards get a plain green outline and the selected section gets a solid green sliver, with no glow. **Password Hider** is enabled by default and masks text after `/login` or `/register` as `*`, keeping spaces. **Freelook** has key, hold/toggle, camera and invert settings; **Clear Chat** removes the dark box behind chat; **Toggle Sprint** and **Toggle Sneak** flip the game's own Sprint/Sneak: Toggle options from the menu; **Chat Shrink** resizes chat with a slider; **Easy F3** shows or hides the debug overlay; **Combo Counter** counts consecutive entity hits; **CPvP Mode** hides explosion particles for clearer crystal fights; **TNT Timer** shows primed TNT fuses; **Clock** shows overworld time; **Creamy Keys** plays soft keyboard/mouse clicks; **Better Totems** shrinks/fades the totem activation; **3D Mace** uses a held-only 3D mace model; **Elytra Pitch** shows pitch and flight stats with optimal-angle markers; **Shader Packs** loads and validates OptiFine/Iris packs; **Motion Blur** blends frames for smooth camera motion at 35% strength by default; **More Tooltips** adds durability, hunger/saturation, stack size and repair cost lines; **AutoGG** sends a configurable message after game-end messages; **Custom Font** is on by default and swaps the default text font to Montserrat or another bundled face; **Auto Respawn** sends the normal respawn request immediately; **Custom Music** uploads an MP3 and replaces Minecraft music with configurable volume and frequency; **Wavey Capes** makes capes ripple in the wind; **Custom Scoreboard** is on by default and has X/Y offset and scale settings; on CastleSMP with the minimap on it uses scale 0.8 and Y 115. Right-click **Block Outline**, **Freelook**, **Elytra Pitch**, **Motion Blur**, **More Tooltips**, **AutoGG**, **Custom Font**, **Chat Shrink**, **Creamy Keys**, **Better Totems**, **Custom Music**, **Schematics**, **Waypoints** or **Custom Scoreboard** for its settings. The **Zoom** mod is always on and is not listed in the panel: hold **Z** to zoom. Right Shift never opens the panel while a text field has focus, so typing in chat cannot trigger it. |
+| Screenshot gallery | The **Screenshots...** button in **Options** (the slot the old Performance Mode button used) opens a Minecraft-styled gallery backed by IndexedDB. Every F2 capture is stored there as a PNG, and each entry can be renamed, downloaded, or deleted. This exists because the web client has no file viewer for its normal screenshot downloads. |
 | FPS & TPS counter | The **Show FPS & TPS** video setting (`options.eaglerPerformanceCounters`) now defaults to **off**. Profiles saved by older builds are migrated once on first launch, so their stored `true` no longer turns the overlay on; re-enabling it in **Video Settings** afterwards sticks, because `Options` writes a `castleclient.perfCountersDefaultOff` marker next to it. |
 | Community server | `ServerList.ensureCastleSmpAtTop()` guarantees **CastleSMP** (`wss://castlesmp.eagler.host`, EaglerX) is present, unhidden and at index 0. It runs when the multiplayer screen opens and on **Refresh**. Deleting the row keeps it hidden only until one of those happens, so it always comes back at the top. |
 | Resource-pack icon | `game/src/main/resources/pack.png` is now the Castle Client castle mark. |
 | Audio pack | `npm run make:sounds` uses `wasm-toolchain/make-sounds-epk.js` to pack the 26.2 effects plus a curated background-audio set into `sounds.epk` (about 148 MB). It keeps the main overworld, nether, end and menu music, cave/biome/underwater/weather ambience, and drops music discs and the many one-shot ambient variants. `--all-audio` packs every track instead. Sources are `--source <dir>` or `CASTLE_SOUNDS_SOURCES`; the local default is `wasm-toolchain/audio-extra` plus a 26.2 asset tree. `music.epk` remains a valid empty pack because everything ships in `sounds.epk`. |
+
+## Background optimizations (ported from Incari)
+
+These run automatically. They have no mod row and no toggle, and they change
+only CPU/GPU memory and draw bookkeeping, not movement, combat, reach,
+hitboxes, packets or server interaction.
+
+Ported from Incari's ADR 0025 (memory diet) and ADR 0030 (game-side
+optimizations):
+
+- **Worker mesher.** Castle already had this before the port: `MeshWorkerRuntime`,
+  `MeshWorkerCompiler` and `mesh-worker.wasm` mesh sections off the main thread,
+  with a bounded inline path for blocks the player just changed. ADR 0023 is
+  therefore already in the build.
+- **Terrain multi-draw (ADR 0022).** Where the browser has `WEBGL_multi_draw`,
+  solid and cutout sections sharing a vertex heap are submitted with
+  `multiDrawElementsWEBGL`: 32-bit sequential quad indices and one draw-row
+  uniform block indexed by `gl_DrawID` carry each section's position and fade.
+  Translucent sections keep their sorted per-section index buffers and are still
+  drawn one at a time. Without the extension, or if the draw-row shader fails to
+  compile, the stock terrain pipelines are used automatically. Append
+  `?multidraw=off` to the page URL to compare against the stock path.
+- **Lazy data fixer.** The data fixer is built on first use instead of at
+  start-up. The browser also turns off `CHECK_DATA_FIXER_SCHEMA`, which was
+  building every schema since 2013 only to discard the result. Old worlds and
+  options still go through the real fixer.
+- **Block-state sharing.** Occlusion face arrays and full-block answers are
+  shared between states, and sturdy-face answers are computed once per support
+  shape instead of once per state. Castle already interned the sturdy-face
+  tables; this extends the same idea to the remaining arrays.
+- **Text layout cache.** World text, name tags and GUI text reuse their laid-out
+  glyphs when the content, position, colour, shadow and background match. It is
+  cleared on font reloads and font-option changes, and obfuscated text is never
+  cached.
+- **Vertex math.** Baked quads reuse two vectors, and glyph transforms use
+  fused multiply-adds instead of allocating a vector per vertex.
+- **Shared layer array and model-view matrix.** `ChunkSectionLayer.all()` avoids
+  cloning the enum array in terrain loops, and all of a frame's terrain uniforms
+  share one model-view matrix instead of cloning it per visible section.
+- **Terrain draw-list reuse.** The frame's group maps/list objects, section-info
+  records, model-view matrix and row buffer are reused, and each section's
+  uber-buffer slice is cached until an upload or translucent re-sort invalidates
+  it. Building the terrain draw list no longer allocates a section-info record or
+  fresh group lists per visible section every frame; the small draw descriptors
+  the renderer API still requires are created as before.
+- **Single-thread lock elision.** In the browser, `PalettedContainer`'s
+  `ThreadingDetector` skips its lock and semaphore: the page's game thread is
+  the only thread that can touch that container, and the integrated server runs
+  in its own worker with its own objects.
+- **Terrain heap and staging sizes** were already reduced and split per layer
+  for the web build; those sizes are kept.
+
+The adapted classes are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md);
+Incari is GPL-3.0 with a Minecraft linking exception.
+
+Not enabled, because they cannot be copied safely into Castle's 26.2 renderer
+without changing the picture or risking a PvP-visible difference:
+
+- **ADR 0030 facing culling, draw-list persistence, animated-sprite culling,
+  HUD texture caching and chest baking.** Each depends on Incari's own mesher
+  tables, atlas tracking or GUI stratum pipeline. The safe allocation and lock
+  parts above are in; the visual-path parts are left on the game's code so the
+  rendered frame stays identical.
 
 ## Mod menu
 
@@ -41,10 +123,10 @@ pattern the rest of the platform layer uses. The panel is centered and dims the
 page behind it; clicking that dimmed area closes it.
 
 The panel is `min(86vh, 760px)` tall, with a search field above a two-column
-scrollable grid. **Fullbright**, **Totem Counter**, **Keystrokes**,
-**AppleSkin**, **Minimap**, **Armor HUD**, **Chat Heads**, **Smaller Tools**, **No Hurt Cam**, **Freelook**, **Dynamic FOV**, **Entity Culling**, **No Glint**, **Health Bars**, **Visual FPS Boosts**, **Smart Hitboxes**, **Mouse Tweaks**, **Crystal Optimizer**, **Anchor Optimizer**, **Block Outline**, **Low Fire**, **Shulker Tooltips**, **Schematics**, **Waypoints** and **Cinematic Shaders** are working mods, and
-the other ten slots are inert empty placeholder boxes. **Zoom** is always active
-and has no row in the panel.
+scrollable grid. There are no placeholder boxes; every slot is a real mod. **Fullbright**, **Totem Counter**, **Keystrokes**,
+**AppleSkin**, **Minimap**, **Armor HUD**, **Smaller Tools**, **No Hurt Cam**, **Dynamic FOV**, **Entity Culling**, **No Glint**, **Health Bars**, **Visual FPS Boosts**, **Smart Hitboxes**, **Mouse Tweaks**, **Crystal Optimizer**, **Anchor Optimizer**, **Block Outline**, **Low Fire**, **Shulker Tooltips**, **Schematics**, **Waypoints**, **No Fog**, **Hitbox**, **Password Hider**, **Clear Weather**, **Auto Sprint**, **Freelook**, **Clear Chat**, **Motion Blur**, **More Tooltips**, **AutoGG**, **Custom Font**, **CPvP Mode**, **Shader Packs**, **Wavey Capes** and **Custom Scoreboard** are working mods. **Zoom** is always active and has no row in the panel. Categories place **No Hurt Cam**, **Smaller Tools**
+and **Low Fire** in Combat, **Freelook** in Misc, and **Fullbright** and
+**Clear Chat** in Gui.
 
 Fullbright toggles `window.CastleClient.fullbright`. The shell seeds that flag
 from `localStorage` before the game starts, and the game's lightmap polls it
@@ -118,15 +200,6 @@ contexts only, scales the item pose to `0.75`, then pops that scale before the
 caller continues. The empty-hand arm, maps and third-person/entity items are
 never scaled.
 
-Chat Heads toggles `window.CastleClient.chatHeads` (card id `chat-heads`).
-`ChatListener` passes the sender's UUID into `ChatComponent.addPlayerMessage`, and
-`GuiMessage` carries it through to each wrapped line. While the mod is on,
-`ChatComponent` resolves that UUID through `ClientPacketListener.getPlayerInfo`
-and draws the 8×8 skin face with `PlayerFaceExtractor` on the first line of the
-message, shifting the text right by 10 px. Player chat is wrapped 10 px narrower
-so it still fits the background. The clickable-text pass used by chat links
-never draws faces, so link hitboxes stay aligned with the visible text.
-
 Crystal Optimizer toggles `window.CastleClient.fastCrystals` (its card id is
 `fast-crystals`). `MultiPlayerGameMode.attack` reads it through
 `CastleClientBridge.isFastCrystalsEnabled()` and, after the normal attack packet
@@ -167,8 +240,9 @@ Shulker Tooltips toggles `window.CastleClient.shulkerTooltips`. `BlockItem.getTo
 returns a `ShulkerTooltip` for shulker box items while the mod is on and the
 vanilla tooltip display still shows `minecraft:container`; `ClientTooltipComponent`
 maps it to `ClientShulkerTooltip`, which draws the 9x3 grid with plain slot fills
-and the normal item icons, counts and durability bars. No shulker data is
-duplicated: the component is the vanilla `ItemContainerContents`.
+and the normal item icons, counts and durability bars. An empty box renders a
+single grey `Empty` line instead of the grid. No shulker data is duplicated: the
+component is the vanilla `ItemContainerContents`.
 
 Smart Hitboxes toggles `window.CastleClient.smartHitboxes`. When on,
 `LevelRenderer.submitCastleSmartHitboxes` reads `Minecraft.crosshairPickEntity`
@@ -192,36 +266,35 @@ the game's data fixer, and blocks this version does not have are dropped with a
 count in the load message. Pre-1.13 MCEdit `.schematic` files are refused with a
 clear message. Palette index 0 means "nothing", so a litematic's area outside
 its regions and a structure's void stay empty instead of demanding air. The
-schematic is placed with its lowest corner where you stand; **L** opens the file
-chooser, **K** moves it to you, **R** turns it 90°, **M** cycles mirror,
-**G** toggles ghosts, **X** unloads it, the arrow keys nudge on X/Z and
-**Page Up/Down** nudge on Y. The verifier compares the world against the file in
-16-block sections over several ticks; correct blocks disappear from the ghost
-set, missing blocks are blue, wrong blocks red, wrong states amber, and blocks
-that should be air but are not are magenta. The HUD panel shows the file name,
-origin, progress bar, counts and the six largest materials still needed, with a
-green tick when your inventory already carries enough.
+schematic is placed with its lowest corner where you stand. Loading is done from
+the right-click settings panel with an **Upload...** button; there is no in-game
+load key. **K** moves the placed schematic to you, **R** turns it 90° and **X**
+unloads it, but **K** and **R** start unbound. The settings panel also has
+**Single layer only**, **Layer Y**, and **Layer up**/**Layer down** buttons; the
+layer keys (Page Up/Page Down by default) are rebindable. Overlays are
+depth-tested, so blocks hidden behind terrain are not drawn. The verifier
+compares the world against the file in 16-block sections over several ticks.
+Correct blocks and correct air draw no overlay at all. A missing block is rendered
+as the wanted block model with a blue outline; neighbouring wanted states are
+fed to the model, so stairs, fences and panes connect like they will after
+placement. A block where the file explicitly wants air keeps its normal world
+model and gets a pink outline; a wrong block keeps its normal world model and
+gets a red outline; a same-block wrong state is amber. The old left-side
+schematic panel has been removed; loaded-file details and progress stay in the
+settings panel.
 
-Waypoints toggles `window.CastleClient.waypoints`. **N** marks where you stand,
-**U** opens a list of this world's waypoints, and deaths leave a red cross that
-is cleared when you walk back to it. Each waypoint has a name, one of twelve
-preset colours, an icon, its own show and beam switches, and is stored per
-dimension in `EagRuntime` storage (`castle.waypoints`) so it survives a reload.
+Waypoints toggles `window.CastleClient.waypoints` and starts enabled. **N** marks
+where you stand, **U** opens a list of this world's waypoints, and deaths leave a
+red cross that is cleared when you walk back to it. Each waypoint has a stable
+id, a name, one of twelve preset colours, an icon, its own show and beam
+switches, and is stored per dimension in `EagRuntime` storage
+(`castle.waypoints`, v2; v1 saves are read and upgraded) so it survives a reload.
+Right-click the card to rebind **N** and **U**, add a waypoint where you stand,
+or rename, recolour and delete any waypoint in the list.
 Over the world `WaypointManager.render` emits a marker, an optional 40-block
 beam and a billboard label with the distance; `extractHud` draws clamped edge
 arrows with names for points out of view, and `drawMinimapDots` puts coloured
 dots on the Minimap mod when both are on.
-
-Cinematic Shaders toggles `window.CastleClient.cinematicShaders`. After the world
-pass (and after Eagler 26.2 Optimized if that is also on), `GameRenderer` runs
-`castle:cinematic` through the normal `PostChain` path: one pass with the scene
-colour and the depth buffer as inputs, followed by the standard blit back to
-`minecraft:main`. The shader is original GLSL 330: a mild unsharp mask, cool
-shadows and warm highlights, a gentle contrast/saturation lift and a
-depth-aware vignette that leaves the sky (depth 0 in reverse Z) untouched. The
-hand and GUI passes still run afterwards, so the interface keeps its normal
-colours. If the backend cannot compile the chain the mod fails closed to the
-vanilla renderer instead of breaking the frame.
 
 The mod menu's Right Shift shortcut is suppressed while a text field has focus.
 Every frame `Minecraft.runTick` calls `CastleClientBridge.setCastleTyping`, which
@@ -234,15 +307,6 @@ polls the **Z** key (GLFW key code 90) while no screen is open and eases the
 field of view down to 1/4 of normal over a few frames, then eases back when the
 key is released. It only changes the first-person world FOV, so the HUD, third
 person and screenshots behave normally.
-
-Freelook toggles `window.CastleClient.freelook` (card id `freelook`). While the
-mod is on and **Left Alt** (GLFW key 342) is held in-game, `MouseHandler.turnPlayer`
-feeds the same mouse deltas into `Camera.addCastleFreelook` instead of
-`Player.turn`, so the view rotates without moving the character. `Camera` adds
-the accumulated offset to the entity's view rotation while it renders and
-clamps the pitch to ±90°. Releasing the key, opening a screen, or switching the
-mod off calls `Player.turn` with the accumulated amount, so the player snaps to
-wherever the camera was looking. Third-person camera modes are left alone.
 
 An empty registry is exposed to future mods:
 
@@ -269,6 +333,119 @@ Available API:
 Toggle states are persisted in `localStorage` under `castleclient.mods.v1`.
 Built-in mods are installed by the shell on boot; anything registered later is
 appended to the same grid.
+
+## Shader Packs
+
+**Shader Packs** is a Misc card that appears only when the page URL includes
+`?shaders=on` (append it to the URL). It lists four bundled OptiFine/Iris packs, each
+with a **Select** button, top to bottom:
+
+1. **(Recommended, Fast) Photon** — Photon v1.4
+2. **(Cool, Average) Complementary** — Complementary Reimagined r5.10
+3. **(Lightweight, Fast) Makeup** — MakeUp Ultra Fast 9.6a
+4. **(Beautiful, Laggy, Buggy) Solas** — Solas Shader v3.9
+
+You can also upload your own `.zip`; uploaded packs get **Select**, **Rename** and
+**Delete** buttons and are named after the zip file you chose. Uploaded packs are
+stored in the browser (IndexedDB), so they survive reloads. Pack rendering is
+always active: there is no separate test-render or "apply pipeline" checkbox.
+
+When a pack is selected Castle unzips it, reads `shaders.properties`,
+`block.properties`, dimension folders and every enabled program, preprocesses and
+translates the GLSL to ES 3.00, compiles and links each program on the real WebGL2
+context, and reports the pass count, GPU links and errors in the card. When a pass
+declares more varying vectors than the WebGL2 minimum, the bridge packs its float
+varyings into tightly packed `vec4` arrays and rebuilds them in the fragment
+shader; built-in fragment inputs such as `gl_FragCoord` are counted against that
+budget too. The heavyweight option-file scan is still skipped.
+
+Section meshes carry the pack's `block.properties` id and the quad face in the
+spare high bits of the lightmap coordinate while a pack is active, so
+`gbuffers_terrain` receives `mc_Entity`, a face normal and tangent without changing
+the 28-byte BLOCK format; vanilla's lightmap sampler masks those bits back off.
+Solid, cutout and translucent terrain draws are redirected into the pack's
+`colortex` targets and depth buffer, then the pack's `prepare`, `deferred`, cloud,
+`composite` and `final` passes shade that real G-buffer. Vanilla entities,
+particles and the held item are composited back over the result with a depth test,
+so mobs and the hand do not disappear. The pack's custom noise, atmosphere-LUT and
+3D worley textures and the Iris camera/time/weather/biome uniforms are supplied.
+
+A real 1024×1024 shadow map is rendered every other frame through the pack's
+`shadow_solid`/`shadow_cutout` programs and exposed as `shadowtex0`/`shadowtex1`/
+`shadowcolor0`; the pack's `shadowMapResolution` is clamped to 1024 to match.
+
+### Lightweight Shaders
+
+**Lightweight Shaders** is a Misc mod that toggles the bundled **ReShaded**
+resource pack (by DR7). It does not edit the pack; it selects or clears the
+`reshaded` pack in Minecraft's normal resource-pack list and lets the normal
+resource reload apply it. The pack is bundled under
+`game/src/main/resources/reshaded/` (source zip in `resourcepacks/`) and is
+exposed as a built-in resource pack, so it also appears in the normal
+**Resource Packs** screen.
+
+### Bundled shader credits
+
+**Castle Client did not make these shaders.** They are bundled unchanged so they
+can be selected in-game; all credit belongs to their authors and each pack stays
+under its own licence:
+
+| Pack | Author |
+| --- | --- |
+| Photon | SixthSurge (Benjamin Stott) |
+| Complementary Reimagined | EminGT |
+| MakeUp Ultra Fast | Javier Garduño (javiergcim) |
+| Solas Shader | Septonious |
+
+See `shaderpacks/CREDITS.md` for upstream links. Please support the authors and
+do not re-upload their packs as your own work.
+
+The pack reader, GLSL translator and GL bridge are adapted from
+[chiikabu/minecraft-web](https://github.com/chiikabu/minecraft-web)
+(Apache-2.0; see `THIRD_PARTY_NOTICES.md`).
+
+## Custom Font faces
+
+The **Custom Font** card (Misc, on by default) swaps the default
+`minecraft:default` font set at runtime; no resource reload is needed. The card's
+select offers **Montserrat** (the default), **Silkscreen**, **VT323**,
+**Press Start 2P** or **Vanilla**. Montserrat loads as a real TrueType provider:
+the browser gives the font bytes to a `FontFace`, rasterizes each glyph on a 2D
+canvas at the current GUI scale, and uploads the anti-aliased coverage to the
+game's font atlas. That is the same approach Incari uses, so the default text is
+smooth rather than an 8×8 upscale. On a platform without canvas font support it
+falls back to a 128×48 bitmap atlas. The other faces remain bitmap atlases in
+`assets/castle/textures/font/`; unmapped characters fall through to the vanilla
+font and unifont providers, so chat, signs and server symbols keep working. The
+fonts are generated from the SIL Open Font License releases of Montserrat,
+Silkscreen, VT323 and Press Start 2P; the license texts are in `licenses/`.
+
+## CPvP Mode
+
+**CPvP Mode** is a Combat mod, off by default. While enabled it skips new
+explosion-related particle spawns (`explosion_emitter`, `explosion`, `poof`,
+`smoke`, `large_smoke`, `white_smoke` and `flash`). It is client-side only:
+explosion damage, knockback, sounds, block changes and packets are untouched.
+Other effects that use those same generic smoke types are hidden too; campfire-specific smoke types are unaffected.
+
+`KILL` is bold and uses the red gradient from `#FF6666` to `#E2164C`; the player
+name is grey and not bold. The message stays for three seconds and fades out over
+the last 0.75 s, and another kill replaces it. Turning the card off clears any
+message and stops the tracking.
+
+## Always-on HUD features
+
+**Visual Ping** and **Zoom** are always active and have no mod row.
+
+- **Visual Ping** replaces the tab-list signal bars with each player's numeric
+  ping, coloured green at 50 ms and below, red at 250 ms and above, with a hue
+  sweep between. The tab slot is widened by 40 px so names and scores still fit.
+  If every player on the tab list stays at 1 ms or less for three seconds, the
+  server is assumed to be blocking latency packets; the numeric display turns
+  itself off for that connection and vanilla signal bars return until you
+  disconnect or join a new connection. It is read-only HUD information: no
+  packets, no gameplay changes.
+- **Zoom** holds **Z** for a smooth FOV zoom.
 
 ## Always-on engine tuning
 
@@ -330,9 +507,9 @@ memory, 1.5-3 hours for full build with sound).
 
 - Minecraft/Mojang assets are not redistributed here; build from the project
   inputs you are entitled to use.
-- OptiFine/Iris shaderpacks such as Complementary are not supported. The
-  Wasm-GC client renders through WebGL2 and has no shaderpack loader, so
-  shadow-map and PBR packs cannot be loaded.
+- OptiFine/Iris shaderpacks are supported through the **Shader Packs** card.
+  Four packs are bundled in `shaderpacks/`; heavier packs are limited by the
+  WebGL2 feature set and by the browser's GPU, not by a missing loader.
 - Browsers keep a new `AudioContext` suspended until a user gesture. The web
   shell resumes it on the first click, keypress or touch, so one interaction
   after the game boots is all that is needed to hear the sound effects.

@@ -106,16 +106,6 @@ public class CastleClientBridge {
 		return false;
 	}
 
-	public static boolean isChatHeadsEnabled() {
-		// No mod menu outside the browser client.
-		return false;
-	}
-
-	public static boolean isFreelookEnabled() {
-		// No mod menu outside the browser client.
-		return false;
-	}
-
 	public static boolean isBlockOutlineEnabled() {
 		// No mod menu outside the browser client.
 		return false;
@@ -156,13 +146,150 @@ public class CastleClientBridge {
 		return false;
 	}
 
-	public static boolean isCinematicShadersEnabled() {
-		// No mod menu outside the browser client.
+	public static int getCastleKeybind(String action, int fallback) {
+		// No rebinding UI outside the browser client; keep the game default.
+		return fallback;
+	}
+
+	public static String takeCastleSchematicAction() {
+		// No settings panel outside the browser client.
+		return null;
+	}
+
+	public static String takeCastleSchematicUpload() {
+		// No settings panel outside the browser client.
+		return null;
+	}
+
+	public static void adjustCastleSchematicLayerY(int delta) {
+		// No settings panel outside the browser client.
+	}
+
+	public static boolean isCastleSchematicSingleLayer() {
+		// Desktop always shows the full schematic.
 		return false;
+	}
+
+	public static int getCastleSchematicLayerY() {
+		return 64;
+	}
+
+	public static String takeCastleWaypointAction() {
+		// No settings panel outside the browser client.
+		return null;
+	}
+
+	public static void setCastleSchematicStatus(String data) {
+		// No settings panel outside the browser client.
+	}
+
+	public static void setCastleWaypointData(String data) {
+		// No settings panel outside the browser client.
+	}
+
+	public static boolean isNoFogEnabled() {
+		return false;
+	}
+
+	public static boolean isHitboxesEnabled() {
+		return false;
+	}
+
+	public static boolean isPasswordHiderEnabled() {
+		return false;
+	}
+
+	public static boolean isClearWeatherEnabled() {
+		return false;
+	}
+
+	public static boolean isAutoSprintEnabled() {
+		return false;
+	}
+
+	public static boolean isFreelookEnabled() {
+		return false;
+	}
+
+	public static int getCastleFreelookMode() {
+		return 0;
+	}
+
+	public static int getCastleFreelookView() {
+		return 0;
+	}
+
+	public static boolean isCastleFreelookInvert() {
+		return false;
+	}
+
+	public static boolean isCustomScoreboardEnabled() {
+		return false;
+	}
+
+	public static int getCastleScoreboardX() {
+		return 0;
+	}
+
+	public static int getCastleScoreboardY() {
+		return 0;
+	}
+
+	public static float getCastleScoreboardScale() {
+		return 1.0F;
+	}
+
+	public static boolean isClearChatEnabled() {
+		return false;
+	}
+
+	public static boolean getCastleBoolean(String name) {
+		return false;
+	}
+
+	public static void setCastleBoolean(String name, boolean value) {
+	}
+
+	public static double getCastleNumber(String name, double def) {
+		return def;
+	}
+
+	public static String getCastleString(String name, String def) {
+		return def;
+	}
+
+	public static String takeShaderPackUpload() {
+		return null;
+	}
+
+	public static void setShaderPackStatus(String status) {
+		// No shader-pack panel outside the browser client.
+	}
+
+	public static void storeCastleScreenshot(int width, int height, String rgba) {
+		// No browser gallery outside the browser client.
+	}
+
+	public static void openScreenshotManager() {
+		// No browser gallery outside the browser client.
 	}
 
 	public static void setCastleTyping(boolean typing) {
 		// No web shell outside the browser client.
+	}
+
+
+	public static boolean isSmoothFontAvailable() {
+		return false;
+	}
+
+	public static boolean loadSmoothFont(String name, byte[] data) {
+		// Desktop uses the game's FreeType TrueType provider.
+		return false;
+	}
+
+	public static byte[] smoothFontGlyph(String name, float pixels, int codepoint) {
+		return null;
 	}
 
 }

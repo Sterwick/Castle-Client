@@ -5981,6 +5981,7 @@
   "optimizeWorld.stage.upgrading.poi": "Upgrading all points of interest...",
   "optimizeWorld.title": "Optimizing World '%s'",
   "options.accessibility": "Accessibility Settings...",
+  "options.screenshots": "Screenshots...",
   "options.performanceMode": "Performance Mode",
   "options.performanceMode.toast": "Performance Mode on: render distance 2, 60 FPS cap, reduced texture quality.",
   "options.performanceMode.toast.off": "Performance Mode off: your previous video settings were restored.",

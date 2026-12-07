@@ -122,7 +122,7 @@ public class Stitcher<T extends Stitcher.Entry> {
       Identifier name();
    }
 
-   private record Holder<T extends Stitcher.Entry>(T entry, int width, int height) {
+   public record Holder<T extends Stitcher.Entry>(T entry, int width, int height) {
    }
 
    public static class Region<T extends Stitcher.Entry> {

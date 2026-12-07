@@ -11,11 +11,16 @@ import java.util.stream.Stream;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
+import net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class ThreadingDetector {
    private static final Logger LOGGER = LogUtils.getLogger();
+   // The browser's game thread is the only thread that can touch a PalettedContainer:
+   // the integrated server runs in its own worker with its own objects. The lock and
+   // semaphore below can't catch a race there, so skip their cost (ADR 0030).
+   private static final boolean SINGLE_THREADED = EaglerHosted.isBrowserRuntime();
    private final String name;
    private final Semaphore lock = new Semaphore(1);
    private final Lock stackTraceLock = new ReentrantLock();
@@ -27,6 +32,9 @@ public class ThreadingDetector {
    }
 
    public void checkAndLock() {
+      if (SINGLE_THREADED) {
+         return;
+      }
       boolean released = false;
 
       try {
@@ -52,6 +60,9 @@ public class ThreadingDetector {
    }
 
    public void checkAndUnlock() {
+      if (SINGLE_THREADED) {
+         return;
+      }
       try {
          this.stackTraceLock.lock();
          Thread threadThatFailedToAcquire = this.threadThatFailedToAcquire;

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.castle.optimization.TextLayouts;
 import net.minecraft.client.renderer.feature.submit.SubmitNode;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix4f;
@@ -22,8 +23,8 @@ public class TextFeatureRenderer extends RenderTypeFeatureRenderer<TextFeatureRe
          glyphRenderer.lightCoords = submit.lightCoords();
          glyphRenderer.displayMode = submit.displayMode();
          if (submit.outlineColor() == 0) {
-            Font.PreparedText text = font.prepareText(
-               submit.string(), submit.x(), submit.y(), submit.color(), submit.dropShadow(), false, submit.backgroundColor()
+            Font.PreparedText text = TextLayouts.prepare(
+               font, submit.string(), submit.x(), submit.y(), submit.color(), submit.dropShadow(), submit.backgroundColor()
             );
             text.visit(glyphRenderer);
          } else {

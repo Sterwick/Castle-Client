@@ -10,6 +10,7 @@
 
 package net.lax1dude.eaglercraft.v1_8.internal.webgl2;
 
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Collection;
 import java.util.HashMap;
@@ -60,15 +61,41 @@ public class WebGL2RenderPass implements RenderPassBackend {
 	protected final HashMap<String, TextureViewAndSampler> samplers = new HashMap<>();
 	protected final Set<String> dirtyUniforms = new HashSet<>();
 	protected final int colorAttachmentCount;
+	private final java.util.List<WebGL2Texture> passColorTextures;
+	private final WebGL2Texture passDepthTexture;
+	private final int passColorMipLevel;
 
 	public WebGL2RenderPass(final WebGL2CommandEncoder encoder, final WebGL2Device device, final boolean hasDepthTexture,
 			final int colorAttachmentCount, final ScissorState defaultScissorState) {
+		this(encoder, device, hasDepthTexture, colorAttachmentCount, defaultScissorState,
+				java.util.List.of(), null, 0);
+	}
+
+	public WebGL2RenderPass(final WebGL2CommandEncoder encoder, final WebGL2Device device, final boolean hasDepthTexture,
+			final int colorAttachmentCount, final ScissorState defaultScissorState,
+			final java.util.List<WebGL2Texture> passColorTextures, final WebGL2Texture passDepthTexture,
+			final int passColorMipLevel) {
 		this.encoder = encoder;
 		this.device = device;
 		this.hasDepthTexture = hasDepthTexture;
 		this.colorAttachmentCount = colorAttachmentCount;
 		this.defaultScissorState = defaultScissorState;
 		this.scissorState.setFrom(defaultScissorState);
+		this.passColorTextures = passColorTextures;
+		this.passDepthTexture = passDepthTexture;
+		this.passColorMipLevel = passColorMipLevel;
+	}
+
+	public java.util.List<WebGL2Texture> passColorTextures() {
+		return this.passColorTextures;
+	}
+
+	public WebGL2Texture passDepthTexture() {
+		return this.passDepthTexture;
+	}
+
+	public int passColorMipLevel() {
+		return this.passColorMipLevel;
 	}
 
 	public boolean hasDepthTexture() {
@@ -103,7 +130,10 @@ public class WebGL2RenderPass implements RenderPassBackend {
 		this.dirtyUniforms.add(name);
 	}
 
-	@Override
+	public java.util.Map<String, GpuBufferSlice> pendingUniforms() {
+		return this.uniforms;
+	}
+
 	public void setUniform(final String name, final GpuBuffer value) {
 		this.uniforms.put(name, value.slice());
 		this.dirtyUniforms.add(name);
@@ -174,7 +204,14 @@ public class WebGL2RenderPass implements RenderPassBackend {
 	@Override
 	public <T> void drawMultipleIndexed(final Collection<RenderPass.Draw<T>> draws, final GpuBuffer defaultIndexBuffer,
 			final IndexType defaultIndexType, final Collection<String> dynamicUniforms, final T uniformArgument) {
-		this.encoder.executeDrawMultiple(this, draws, defaultIndexBuffer, defaultIndexType, uniformArgument);
+		this.encoder.executeDrawMultiple(this, draws, defaultIndexBuffer, defaultIndexType, uniformArgument, null);
+	}
+
+	@Override
+	public <T> void drawMultipleIndexed(final Collection<RenderPass.Draw<T>> draws, final GpuBuffer defaultIndexBuffer,
+			final IndexType defaultIndexType, final Collection<String> dynamicUniforms, final T uniformArgument,
+			final @org.jspecify.annotations.Nullable ByteBuffer multiDrawRows) {
+		this.encoder.executeDrawMultiple(this, draws, defaultIndexBuffer, defaultIndexType, uniformArgument, multiDrawRows);
 	}
 
 	// ==== unsupported GPU multi-draw / indirect paths (DeviceFeatures all false) ====

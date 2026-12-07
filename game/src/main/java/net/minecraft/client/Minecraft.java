@@ -83,6 +83,7 @@ import net.minecraft.client.gui.components.AbstractTextAreaWidget;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
+import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryList;
 import net.minecraft.client.gui.components.debugchart.ProfilerPieChart;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -209,7 +210,7 @@ import net.minecraft.util.NativeModuleLister;
 import net.minecraft.util.TimeUtil;
 import net.minecraft.util.Unit;
 import net.minecraft.util.Util;
-import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.client.castle.optimization.LazyDataFixer;
 import net.minecraft.util.profiling.ContinuousProfiler;
 import net.minecraft.util.profiling.EmptyProfileResults;
 import net.minecraft.util.profiling.InactiveProfiler;
@@ -285,6 +286,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
    public final Gui gui;
    public final Options options;
    public final DebugScreenEntryList debugEntries;
+   private boolean castleHitboxesEnabledLast;
    private final HotbarManager hotbarManager;
    public final MouseHandler mouseHandler;
    public final KeyboardHandler keyboardHandler;
@@ -407,7 +409,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
       this.allowsChat = !gameConfig.game.disableChat;
       this.singleplayerServer = null;
       KeybindResolver.setKeyResolver(KeyMapping::createNameSupplier);
-      this.fixerUpper = DataFixers.getDataFixer();
+      this.fixerUpper = LazyDataFixer.INSTANCE;
       this.gameThread = Thread.currentThread();
       this.options = new Options(this, this.gameDirectory);
       this.debugEntries = new DebugScreenEntryList(this.gameDirectory, this.fixerUpper);
@@ -1621,6 +1623,7 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
    public void resizeGui() {
       int guiScale = this.window.calculateScale(this.options.guiScale().get(), this.isEnforceUnicode());
       this.window.setGuiScale(guiScale);
+      net.minecraft.client.castle.font.CastleSmoothFont.guiScale(guiScale, this::updateFontOptions);
       if (this.gui.screen() != null) {
          this.gui.screen().resize(this.window.getGuiScaledWidth(), this.window.getGuiScaledHeight());
       }
@@ -2024,10 +2027,30 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
             this.missTime--;
          }
       }
+      // Castle Client: Hitbox mod. The normal F3+B entry is reused so the
+      // debug renderer and reduced-debug rules stay exactly vanilla.
+      boolean castleHitboxes = CastleClientBridge.isHitboxesEnabled();
+      if (castleHitboxes || this.castleHitboxesEnabledLast) {
+         if (castleHitboxes && !this.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)) {
+            this.debugEntries.setStatus(DebugScreenEntries.ENTITY_HITBOXES, DebugScreenEntryStatus.ALWAYS_ON);
+         } else if (!castleHitboxes && this.debugEntries.getStatus(DebugScreenEntries.ENTITY_HITBOXES) == DebugScreenEntryStatus.ALWAYS_ON) {
+            this.debugEntries.setStatus(DebugScreenEntries.ENTITY_HITBOXES, DebugScreenEntryStatus.NEVER);
+         }
+      }
+      this.castleHitboxesEnabledLast = castleHitboxes;
+
       // Castle Client: these run even with a screen open so the file chooser
       // and death waypoints still work; the managers ignore gameplay keys then.
       net.minecraft.client.castle.schematics.SchematicManager.INSTANCE.tick(this);
       net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.tick(this);
+      net.minecraft.client.castle.freelook.FreelookManager.INSTANCE.tick(this);
+      net.minecraft.client.castle.options.CastleOptionSync.tick(this);
+      net.minecraft.client.castle.combo.ComboCounter.tick(this);
+      net.minecraft.client.castle.font.CastleFonts.tick(this);
+      net.minecraft.client.castle.autogg.AutoGG.tick(this);
+      net.minecraft.client.castle.shaderpack.ShaderPackManager.tick(this);
+      net.minecraft.client.castle.respawn.AutoRespawn.tick(this);
+      net.minecraft.client.castle.elytra.ElytraPitch.INSTANCE.tick(this);
 
       if (eaglerPerfEnabled) {
          long now = Util.getNanos();
@@ -3081,6 +3104,10 @@ public class Minecraft extends ReentrantBlockableEventLoop<Runnable> implements 
 
    public ShaderManager getShaderManager() {
       return this.shaderManager;
+   }
+
+   public FontManager getFontManager() {
+      return this.fontManager;
    }
 
    public ResourceManager getResourceManager() {

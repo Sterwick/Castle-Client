@@ -8,6 +8,8 @@ import com.mojang.math.MatrixUtil;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.feature.submit.TranslucentSubmit;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.castle.totems.TotemAnimation;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -54,8 +56,14 @@ public class ItemFeatureRenderer extends RenderTypeFeatureRenderer<ItemFeatureRe
 
       for (BakedQuad quad : submit.quads()) {
          BakedQuad.MaterialInfo material = quad.materialInfo();
-         RenderType renderType = material.itemRenderType();
-         this.quadInstance.setColor(getLayerColorSafe(submit.tintLayers(), material));
+         boolean totem = TotemAnimation.applies(submit.displayContext(), quad);
+         RenderType renderType = totem ? Sheets.translucentItemSheet() : material.itemRenderType();
+         int color = getLayerColorSafe(submit.tintLayers(), material);
+         if (totem) {
+            int alpha = (int)(TotemAnimation.alpha() * 255.0F) << 24;
+            color = alpha | (color == -1 ? 0xFFFFFF : color & 0xFFFFFF);
+         }
+         this.quadInstance.setColor(color);
          this.getVertexBuilder(renderType).putBakedQuad(submit.pose(), quad, this.quadInstance);
       }
    }
@@ -128,7 +136,8 @@ public class ItemFeatureRenderer extends RenderTypeFeatureRenderer<ItemFeatureRe
    ) implements TranslucentSubmit {
       public boolean hasTranslucency() {
          for (BakedQuad quad : this.quads()) {
-            if (quad.materialInfo().itemRenderType().hasBlending()) {
+            if (TotemAnimation.applies(this.displayContext(), quad)
+               || quad.materialInfo().itemRenderType().hasBlending()) {
                return true;
             }
          }

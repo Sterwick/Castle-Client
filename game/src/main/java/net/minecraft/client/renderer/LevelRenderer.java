@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.OptionalDouble;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import net.minecraft.SharedConstants;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Camera;
@@ -110,7 +112,7 @@ public class LevelRenderer implements AutoCloseable {
    private final GameRenderer gameRenderer;
    private final EntityRenderDispatcher entityRenderDispatcher;
    private final BlockEntityRenderDispatcher blockEntityRenderDispatcher;
-   private final RenderBuffers renderBuffers;
+   public RenderBuffers renderBuffers;
    private final FeatureRenderDispatcher featureRenderDispatcher;
    private final SubmitNodeStorage submitNodeStorage = new SubmitNodeStorage();
    private final ModelManager modelManager;
@@ -126,6 +128,24 @@ public class LevelRenderer implements AutoCloseable {
    private final SectionOcclusionGraph sectionOcclusionGraph = new SectionOcclusionGraph();
    private final ObjectArrayList<SectionRenderDispatcher.RenderSection> visibleSections = new ObjectArrayList(10000);
    private final ObjectArrayList<SectionRenderDispatcher.RenderSection> nearbyVisibleSections = new ObjectArrayList(50);
+
+   // ADR 0030: the frame's terrain draw list is rebuilt, but its maps, list objects,
+   // section-info records, row buffer and model-view matrix are kept across frames.
+   private final EnumMap<ChunkSectionLayer, Int2ObjectOpenHashMap<List<RenderPass.Draw<GpuBufferSlice[]>>>> drawGroupsCache =
+      createDrawGroups();
+   private final List<DynamicUniforms.ChunkSectionInfo> sectionInfos = new ArrayList<>();
+   private final List<DynamicUniforms.ChunkSectionInfo> sectionInfoPool = new ArrayList<>();
+   private ByteBuffer sectionRowsBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.LITTLE_ENDIAN);
+
+   private static EnumMap<ChunkSectionLayer, Int2ObjectOpenHashMap<List<RenderPass.Draw<GpuBufferSlice[]>>>> createDrawGroups() {
+      EnumMap<ChunkSectionLayer, Int2ObjectOpenHashMap<List<RenderPass.Draw<GpuBufferSlice[]>>>> map = new EnumMap<>(ChunkSectionLayer.class);
+
+      for (ChunkSectionLayer layer : ChunkSectionLayer.all()) {
+         map.put(layer, new Int2ObjectOpenHashMap<>());
+      }
+
+      return map;
+   }
    private @Nullable ViewArea viewArea;
    private static final Logger MESH_LOGGER = LogUtils.getLogger();
    private final RenderTarget entityOutlineTarget;
@@ -257,7 +277,8 @@ public class LevelRenderer implements AutoCloseable {
       }
 
       CloudStatus cloudStatus = this.optionsRenderState.cloudStatus;
-      if (cloudStatus != CloudStatus.OFF && ARGB.alpha(this.levelRenderState.cloudColor) > 0) {
+      boolean packWorld = net.minecraft.client.castle.shaderpack.ShaderPackPipeline.INSTANCE.worldThisFrame();
+      if (!packWorld && cloudStatus != CloudStatus.OFF && ARGB.alpha(this.levelRenderState.cloudColor) > 0) {
          this.addCloudsPass(
             frame,
             cloudStatus,
@@ -288,6 +309,11 @@ public class LevelRenderer implements AutoCloseable {
             profiler.pop();
          }
       });
+      // Shader packs: keep this frame's world colour/depth (terrain, entities,
+      // particles) before the held item clears depth, so the pack composite can
+      // put entities back over its own terrain.
+      net.minecraft.client.castle.shaderpack.ShaderPackPipeline.INSTANCE
+         .captureWorldFrame(this.gameRenderer.mainRenderTarget());
       if (eaglerPerfEnabled) {
          long now = Util.getNanos();
          eaglerExecuteNanos = now - eaglerPhaseStarted;
@@ -382,7 +408,7 @@ public class LevelRenderer implements AutoCloseable {
       }
 
       this.submitCastleSmartHitboxes();
-      net.minecraft.client.castle.schematics.SchematicManager.INSTANCE.render();
+      net.minecraft.client.castle.schematics.SchematicManager.INSTANCE.render(poseStack, submitNodeCollector, levelRenderState);
       net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.render();
       this.finalizeGizmoCollection();
       this.finalizedGizmos.standardPrimitives().submit(submitNodeCollector, levelRenderState.cameraRenderState, false);
@@ -505,6 +531,7 @@ public class LevelRenderer implements AutoCloseable {
 
             profiler.push("solidTerrain");
             chunkSectionsToRender.renderGroup(ChunkSectionLayerGroup.OPAQUE, this.chunkLayerSampler);
+            net.minecraft.client.castle.shaderpack.ShaderPackPipeline.INSTANCE.beforeTranslucent();
             this.gameRenderer.lighting().setupFor(Lighting.Entry.LEVEL);
             if (levelRenderState.shouldShowEntityOutlines && entityOutlineTarget != null) {
                RenderTarget outlineTarget = entityOutlineTarget.get();
@@ -606,14 +633,18 @@ public class LevelRenderer implements AutoCloseable {
 
    public ChunkSectionsToRender prepareChunkRenders(final Matrix4fc modelViewMatrix) {
       ObjectListIterator<SectionRenderDispatcher.RenderSection> iterator = this.visibleSections.listIterator(0);
-      EnumMap<ChunkSectionLayer, Int2ObjectOpenHashMap<List<RenderPass.Draw<GpuBufferSlice[]>>>> drawGroups = new EnumMap<>(ChunkSectionLayer.class);
-      int largestIndexCount = 0;
+      this.sectionInfos.clear();
 
-      for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
-         drawGroups.put(layer, new Int2ObjectOpenHashMap());
+      for (Int2ObjectOpenHashMap<List<RenderPass.Draw<GpuBufferSlice[]>>> groups : this.drawGroupsCache.values()) {
+         for (List<RenderPass.Draw<GpuBufferSlice[]>> draws : groups.values()) {
+            draws.clear();
+         }
       }
 
-      List<DynamicUniforms.ChunkSectionInfo> sectionInfos = new ArrayList<>();
+      int largestIndexCount = 0;
+      // All sections share the frame's model-view matrix; cloning it per section was
+      // one of the draw-list's largest per-frame allocations (ADR 0030).
+      Matrix4f sectionModelView = new Matrix4f(modelViewMatrix);
       GpuTextureView blockAtlas = this.textureManager.getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView();
       int textureAtlasWidth = blockAtlas.getWidth(0);
       int textureAtlasHeight = blockAtlas.getHeight(0);
@@ -628,23 +659,30 @@ public class LevelRenderer implements AutoCloseable {
                long now = Util.getMillis();
                int uboIndex = -1;
 
-               for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+               for (ChunkSectionLayer layer : ChunkSectionLayer.all()) {
                   SectionMesh.SectionDraw draw = sectionMesh.getSectionDraw(layer);
                   SectionRenderDispatcher.RenderSectionBufferSlice slice = this.sectionRenderDispatcher.getRenderSectionSlice(sectionMesh, layer);
                   if (slice != null && draw != null && (!draw.hasCustomIndexBuffer() || slice.indexBuffer() != null)) {
                      if (uboIndex == -1) {
-                        uboIndex = sectionInfos.size();
-                        sectionInfos.add(
-                           new DynamicUniforms.ChunkSectionInfo(
-                              new Matrix4f(modelViewMatrix),
-                              renderOffset.getX(),
-                              renderOffset.getY(),
-                              renderOffset.getZ(),
-                              section.getVisibility(now),
-                              textureAtlasWidth,
-                              textureAtlasHeight
-                           )
+                        uboIndex = this.sectionInfos.size();
+                        DynamicUniforms.ChunkSectionInfo info;
+                        if (uboIndex == this.sectionInfoPool.size()) {
+                           info = new DynamicUniforms.ChunkSectionInfo();
+                           this.sectionInfoPool.add(info);
+                        } else {
+                           info = this.sectionInfoPool.get(uboIndex);
+                        }
+
+                        info.set(
+                           sectionModelView,
+                           renderOffset.getX(),
+                           renderOffset.getY(),
+                           renderOffset.getZ(),
+                           section.getVisibility(now),
+                           textureAtlasWidth,
+                           textureAtlasHeight
                         );
+                        this.sectionInfos.add(info);
                      }
 
                      int combinedHash = 173;
@@ -677,7 +715,7 @@ public class LevelRenderer implements AutoCloseable {
 
                      int finalUboIndex = uboIndex;
                      int baseVertex = (int)(slice.vertexBufferOffset() / vertexFormat.getVertexSize());
-                     List<RenderPass.Draw<GpuBufferSlice[]>> draws = (List<RenderPass.Draw<GpuBufferSlice[]>>)drawGroups.get(layer)
+                     List<RenderPass.Draw<GpuBufferSlice[]>> draws = (List<RenderPass.Draw<GpuBufferSlice[]>>)this.drawGroupsCache.get(layer)
                         .computeIfAbsent(combinedHash, var0 -> new ArrayList());
                      draws.add(
                         new RenderPass.Draw<>(
@@ -688,7 +726,8 @@ public class LevelRenderer implements AutoCloseable {
                            firstIndex,
                            draw.indexCount(),
                            baseVertex,
-                           (sectionUbos, uploader) -> uploader.upload("ChunkSection", sectionUbos[finalUboIndex])
+                           (sectionUbos, uploader) -> uploader.upload("ChunkSection", sectionUbos[finalUboIndex]),
+                           finalUboIndex
                         )
                      );
                   }
@@ -699,8 +738,23 @@ public class LevelRenderer implements AutoCloseable {
          }
       }
 
-      GpuBufferSlice[] chunkSectionInfos = RenderSystem.getDynamicUniforms().writeChunkSections(sectionInfos.toArray(new DynamicUniforms.ChunkSectionInfo[0]));
-      return new ChunkSectionsToRender(blockAtlas, drawGroups, largestIndexCount, chunkSectionInfos);
+      GpuBufferSlice[] chunkSectionInfos = RenderSystem.getDynamicUniforms().writeChunkSections(this.sectionInfos);
+      int rowBytes = this.sectionInfos.size() * 16;
+      if (this.sectionRowsBuffer.capacity() < rowBytes) {
+         this.sectionRowsBuffer = ByteBuffer.allocateDirect(Math.max(rowBytes, this.sectionRowsBuffer.capacity() * 2)).order(ByteOrder.LITTLE_ENDIAN);
+      }
+
+      this.sectionRowsBuffer.clear();
+
+      for (DynamicUniforms.ChunkSectionInfo info : this.sectionInfos) {
+         this.sectionRowsBuffer.putInt(info.x()).putInt(info.y()).putInt(info.z()).putFloat(info.visibility());
+      }
+
+      this.sectionRowsBuffer.flip();
+      GpuBufferSlice terrainTransform = RenderSystem.getDynamicUniforms().writeTerrainTransform(sectionModelView);
+      return new ChunkSectionsToRender(
+         blockAtlas, this.drawGroupsCache, largestIndexCount, chunkSectionInfos, terrainTransform, this.sectionRowsBuffer
+      );
    }
 
    private void compileSections(final CameraRenderState camera) {

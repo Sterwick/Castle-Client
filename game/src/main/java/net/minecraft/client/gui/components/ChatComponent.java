@@ -4,8 +4,11 @@ import com.google.common.collect.Lists;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -21,8 +24,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
@@ -39,24 +40,60 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraft.world.entity.player.PlayerSkin;
 import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 
 public class ChatComponent {
    private static final Logger LOGGER = LogUtils.getLogger();
-   private static final int MAX_CHAT_HISTORY = 100;
+   /** Wall-clock start time per chat entry, so the animation runs per frame not per tick. */
+   private final Map<GuiMessage, Long> smoothChatStarts = new IdentityHashMap<>();
+   private long smoothChatLastCleanup = 0L;
+
+   /** More Chat History mod: vanilla keeps 100; the mod raises it to 1000. */
+   private static int chatHistoryLimit() {
+      return CastleClientBridge.getCastleBoolean("moreChatHistory") ? 1000 : 100;
+   }
+
+   /** Smooth Chat mod: 0..1 fade/slide progress for a newly added line. */
+   private float smoothChatProgress(final GuiMessage.Line line, final int ticks, final boolean foreground) {
+      if (foreground || !CastleClientBridge.getCastleBoolean("smoothChat")) {
+         return 1.0F;
+      }
+      double seconds = CastleClientBridge.getCastleNumber("smoothChatDuration", 0.6D);
+      long durationMillis = Math.max(40L, Math.round(Math.max(0.05D, Math.min(1.5D, seconds)) * 1000.0D));
+      GuiMessage message = line.parent();
+      long now = System.currentTimeMillis();
+      Long start = this.smoothChatStarts.get(message);
+      if (start == null) {
+         // Anchor lines that already existed when the feature first drew, so
+         // loading a world does not replay the animation over old chat.
+         long elapsedTicks = Math.max(0L, (long)ticks - message.addedTime());
+         start = now - Math.min(elapsedTicks * 50L, durationMillis);
+         this.smoothChatStarts.put(message, start);
+      }
+      if (now - this.smoothChatLastCleanup > 4000L) {
+         this.smoothChatLastCleanup = now;
+         Iterator<Map.Entry<GuiMessage, Long>> it = this.smoothChatStarts.entrySet().iterator();
+         while (it.hasNext()) {
+            if (now - it.next().getValue() > 30000L) {
+               it.remove();
+            }
+         }
+      }
+      float t = Mth.clamp((now - start) / (float)durationMillis, 0.0F, 1.0F);
+      // ease-out cubic: quick start, soft landing, much less steppy at 20 TPS
+      float inv = 1.0F - t;
+      return 1.0F - inv * inv * inv;
+   }
    private static final int MESSAGE_INDENT = 4;
    private static final int BOTTOM_MARGIN = 40;
    private static final int TOOLTIP_MAX_WIDTH = 210;
    private static final int TIME_BEFORE_MESSAGE_DELETION = 60;
    private static final Component DELETED_CHAT_MESSAGE = Component.translatable("chat.deleted_marker").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
    public static final int MESSAGE_BOTTOM_TO_MESSAGE_TOP = 8;
-   /** Castle Client: Chat Heads face size and the gap before the message text. */
-   private static final int CASTLE_CHAT_HEAD_SIZE = 8;
-   private static final int CASTLE_CHAT_HEAD_GAP = 2;
    public static final Identifier QUEUE_EXPAND_ID = Identifier.withDefaultNamespace("internal/expand_chat_queue");
    private static final Style QUEUE_EXPAND_TEXT_STYLE = Style.EMPTY
       .withClickEvent(new ClickEvent.Custom(QUEUE_EXPAND_ID, Optional.empty()))
@@ -71,7 +108,7 @@ public class ChatComponent {
    );
    private final Minecraft minecraft;
    private final CommandHistory commandHistory;
-   private final ArrayListDeque<String> recentChat = new ArrayListDeque<>(100);
+   private final ArrayListDeque<String> recentChat = new ArrayListDeque<>(1000);
    private final List<GuiMessage> allMessages = Lists.newArrayList();
    private final List<GuiMessage.Line> trimmedMessages = Lists.newArrayList();
    private int chatScrollbarPos;
@@ -155,7 +192,9 @@ public class ChatComponent {
          int maxWidth = Mth.ceil(this.getWidth() / scale);
          final int chatBottom = Mth.floor((screenHeight - 40) / scale);
          final float textOpacity = this.minecraft.options.chatOpacity().get().floatValue() * 0.9F + 0.1F;
-         float backgroundOpacity = this.minecraft.options.textBackgroundOpacity().get().floatValue();
+         float backgroundOpacity = CastleClientBridge.isClearChatEnabled()
+            ? 0.0F
+            : this.minecraft.options.textBackgroundOpacity().get().floatValue();
          final int messageHeight = 9;
          int messageBottomToMessageTop = 8;
          double chatLineSpacing = this.minecraft.options.chatLineSpacing().get();
@@ -169,10 +208,14 @@ public class ChatComponent {
             pose.scale(scale, scale);
             pose.translate(4.0F, 0.0F);
          });
+         final boolean smoothFade = CastleClientBridge.getCastleBoolean("smoothChatFade");
+         final boolean smoothSlide = CastleClientBridge.getCastleBoolean("smoothChatSlide");
          int count = this.forEachLine(alphaCalculator, (var5x, lineIndex, alphax) -> {
             int entryBottom = chatBottom - lineIndex * entryHeight;
             int entryTop = entryBottom - entryHeight;
-            graphics.fill(-4, entryTop, maxWidth + 4 + 4, entryBottom, ARGB.black(alphax * backgroundOpacity));
+            float progress = this.smoothChatProgress(var5x, ticks, isForeground);
+            float alpha = alphax * (smoothFade ? progress : 1.0F);
+            graphics.fill(-4, entryTop, maxWidth + 4 + 4, entryBottom, ARGB.black(alpha * backgroundOpacity));
          });
          int lineAboveMessagesY = chatBottom - (count + 1) * entryHeight;
          if (queueSize > 0L) {
@@ -191,18 +234,10 @@ public class ChatComponent {
                int entryBottom = chatBottom - lineIndex * entryHeight;
                int entryTop = entryBottom - entryHeight;
                int textTop = entryBottom - entryBottomToMessageY;
-               int textX = 0;
-               UUID sender = line.sender();
-               if (line.startOfEntry() && sender != null && CastleClientBridge.isChatHeadsEnabled()) {
-                  ClientPacketListener connection = ChatComponent.this.minecraft.getConnection();
-                  PlayerInfo senderInfo = connection != null ? connection.getPlayerInfo(sender) : null;
-                  if (senderInfo != null) {
-                     graphics.handlePlayerFace(senderInfo.getSkin(), 0, textTop, CASTLE_CHAT_HEAD_SIZE, alpha * textOpacity);
-                     textX = CASTLE_CHAT_HEAD_SIZE + CASTLE_CHAT_HEAD_GAP;
-                  }
-               }
-
-               boolean hoveredOverCurrentLine = graphics.handleMessage(textX, textTop, alpha * textOpacity, line.content());
+               float progress = ChatComponent.this.smoothChatProgress(line, ticks, isForeground);
+               float lineAlpha = alpha * (smoothFade ? progress : 1.0F);
+               int textX = smoothSlide ? (int)Math.round((1.0F - progress) * 8.0F) : 0;
+               boolean hoveredOverCurrentLine = graphics.handleMessage(textX, textTop, lineAlpha * textOpacity, line.content());
                this.hoveredOverCurrentMessage |= hoveredOverCurrentLine;
                boolean forceIconRendering;
                if (line.endOfEntry()) {
@@ -214,7 +249,7 @@ public class ChatComponent {
 
                GuiMessageTag tag = line.tag();
                if (tag != null) {
-                  graphics.handleTag(-4, entryTop, -2, entryBottom, alpha * textOpacity, tag);
+                  graphics.handleTag(-4 + textX, entryTop, -2 + textX, entryBottom, lineAlpha * textOpacity, tag);
                   if (tag.icon() != null) {
                      int iconLeft = textX + line.getTagIconLeft(ChatComponent.this.minecraft.font);
                      int textBottom = textTop + messageHeight;
@@ -307,9 +342,6 @@ public class ChatComponent {
 
    private void addMessageToDisplayQueue(final GuiMessage message) {
       int maxWidth = Mth.floor(this.getWidth() / this.getScale());
-      if (message.sender() != null && CastleClientBridge.isChatHeadsEnabled()) {
-         maxWidth -= CASTLE_CHAT_HEAD_SIZE + CASTLE_CHAT_HEAD_GAP;
-      }
       List<FormattedCharSequence> lines = message.splitLines(this.minecraft.font, maxWidth);
       boolean chatting = this.isChatFocused();
 
@@ -324,7 +356,7 @@ public class ChatComponent {
          this.trimmedMessages.addFirst(new GuiMessage.Line(message, line, i == 0, endOfEntry));
       }
 
-      while (this.trimmedMessages.size() > 100) {
+      while (this.trimmedMessages.size() > chatHistoryLimit()) {
          this.trimmedMessages.removeLast();
       }
    }
@@ -332,7 +364,7 @@ public class ChatComponent {
    private void addMessageToQueue(final GuiMessage message) {
       this.allMessages.addFirst(message);
 
-      while (this.allMessages.size() > 100) {
+      while (this.allMessages.size() > chatHistoryLimit()) {
          this.allMessages.removeLast();
       }
    }
@@ -395,7 +427,7 @@ public class ChatComponent {
 
    public void addRecentChat(final String message) {
       if (!message.equals(this.recentChat.peekLast())) {
-         if (this.recentChat.size() >= 100) {
+         if (this.recentChat.size() >= chatHistoryLimit()) {
             this.recentChat.removeFirst();
          }
 
@@ -542,9 +574,6 @@ public class ChatComponent {
 
       void handleTagIcon(int left, int bottom, boolean forceVisible, GuiMessageTag tag, GuiMessageTag.Icon icon);
 
-      /** Castle Client: draws a chat-head face. Only drawable chat modes implement it. */
-      default void handlePlayerFace(final PlayerSkin skin, final int x, final int y, final int size, final float opacity) {
-      }
    }
 
    public enum ChatMethod {
@@ -666,10 +695,6 @@ public class ChatComponent {
       public void handleTagIcon(final int left, final int bottom, final boolean forceVisible, final GuiMessageTag tag, final GuiMessageTag.Icon icon) {
       }
 
-      @Override
-      public void handlePlayerFace(final PlayerSkin skin, final int x, final int y, final int size, final float opacity) {
-         PlayerFaceExtractor.extractRenderState(this.graphics, skin, x, y, size, ARGB.white(opacity));
-      }
    }
 
    private static class DrawingFocusedGraphicsAccess implements ChatComponent.ChatGraphicsAccess, Consumer<Style> {
@@ -754,10 +779,6 @@ public class ChatComponent {
          }
       }
 
-      @Override
-      public void handlePlayerFace(final PlayerSkin skin, final int x, final int y, final int size, final float opacity) {
-         PlayerFaceExtractor.extractRenderState(this.graphics, skin, x, y, size, ARGB.white(opacity));
-      }
 
       private void showTooltip(final GuiMessageTag tag) {
          if (tag.text() != null) {

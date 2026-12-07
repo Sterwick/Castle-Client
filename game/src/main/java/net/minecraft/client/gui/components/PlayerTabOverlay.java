@@ -97,6 +97,7 @@ public class PlayerTabOverlay {
       final GuiGraphicsExtractor graphics, final int screenWidth, final Scoreboard scoreboard, final @Nullable Objective displayObjective
    ) {
       List<PlayerInfo> playerInfos = this.getPlayerInfos();
+      net.minecraft.client.castle.ping.VisualPing.update(this.minecraft, playerInfos);
       List<PlayerTabOverlay.ScoreDisplayEntry> entriesToDisplay = new ArrayList<>(playerInfos.size());
       int spacerWidth = this.minecraft.font.width(" ");
       int maxNameWidth = 0;
@@ -154,7 +155,11 @@ public class PlayerTabOverlay {
          widthForScore = 0;
       }
 
-      int slotWidth = Math.min(cols * ((showHead ? 9 : 0) + maxNameWidth + widthForScore + 13), screenWidth - 50) / cols;
+      int slotWidth = Math.min(
+         cols * ((showHead ? 9 : 0) + maxNameWidth + widthForScore + 13
+            + (net.minecraft.client.castle.ping.VisualPing.active() ? net.minecraft.client.castle.ping.VisualPing.SLOT_WIDEN : 0)),
+         screenWidth - 50
+      ) / cols;
       int xxo = screenWidth / 2 - (slotWidth * cols + (cols - 1) * 5) / 2;
       int yyo = 10;
       int maxLineWidth = slotWidth * cols + (cols - 1) * 5;
@@ -234,22 +239,26 @@ public class PlayerTabOverlay {
    }
 
    protected void extractPingIcon(final GuiGraphicsExtractor graphics, final int slotWidth, final int xo, final int yo, final PlayerInfo info) {
-      Identifier sprite;
-      if (info.getLatency() < 0) {
-         sprite = PING_UNKNOWN_SPRITE;
-      } else if (info.getLatency() < 150) {
-         sprite = PING_5_SPRITE;
-      } else if (info.getLatency() < 300) {
-         sprite = PING_4_SPRITE;
-      } else if (info.getLatency() < 600) {
-         sprite = PING_3_SPRITE;
-      } else if (info.getLatency() < 1000) {
-         sprite = PING_2_SPRITE;
+      if (net.minecraft.client.castle.ping.VisualPing.active()) {
+         net.minecraft.client.castle.ping.VisualPing.render(graphics, this.minecraft.font, slotWidth, xo, yo, info);
       } else {
-         sprite = PING_1_SPRITE;
-      }
+         Identifier sprite;
+         if (info.getLatency() < 0) {
+            sprite = PING_UNKNOWN_SPRITE;
+         } else if (info.getLatency() < 150) {
+            sprite = PING_5_SPRITE;
+         } else if (info.getLatency() < 300) {
+            sprite = PING_4_SPRITE;
+         } else if (info.getLatency() < 600) {
+            sprite = PING_3_SPRITE;
+         } else if (info.getLatency() < 1000) {
+            sprite = PING_2_SPRITE;
+         } else {
+            sprite = PING_1_SPRITE;
+         }
 
-      graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, xo + slotWidth - 11, yo, 10, 8);
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, xo + slotWidth - 11, yo, 10, 8);
+      }
    }
 
    private void extractTablistScore(

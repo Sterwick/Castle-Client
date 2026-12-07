@@ -33,15 +33,25 @@ public class CustomSkin {
 	public final String name;
 	public final byte[] texture;
 	public SkinModel model;
+	/**
+	 * Skins pulled in from a Java username stay active but are kept out of the
+	 * selection dropdown after the screen that fetched them closes.
+	 */
+	public final boolean javaSkin;
 
 	private Identifier resourceLocation;
 
 	private static int texId = 0;
 
 	public CustomSkin(String name, byte[] texture, SkinModel model) {
+		this(name, texture, model, false);
+	}
+
+	public CustomSkin(String name, byte[] texture, SkinModel model, boolean javaSkin) {
 		this.name = name;
 		this.texture = texture;
 		this.model = model;
+		this.javaSkin = javaSkin;
 		this.resourceLocation = null;
 	}
 
@@ -52,8 +62,12 @@ public class CustomSkin {
 			for(int y = 0; y < model.height; ++y) {
 				for(int x = 0; x < model.width; ++x) {
 					int j = (y * model.width + x) << 2;
-					img.setPixelABGR(x, y, (((int) texture[j] & 0xFF) << 24) | (((int) texture[j + 1] & 0xFF) << 16)
-							| (((int) texture[j + 2] & 0xFF) << 8) | ((int) texture[j + 3] & 0xFF));
+					// Profile skin bytes are ABGR (A, B, G, R); setPixelABGR expects
+					// that numeric order and writes RGBA bytes into the image.
+					img.setPixelABGR(x, y, (((int) texture[j] & 0xFF) << 24)
+							| (((int) texture[j + 1] & 0xFF) << 16)
+							| (((int) texture[j + 2] & 0xFF) << 8)
+							| ((int) texture[j + 3] & 0xFF));
 				}
 			}
 			Minecraft.getInstance().getTextureManager().register(loc, new DynamicTexture(loc::toString, img));

@@ -21,6 +21,7 @@
     "serve:web": "node wasm-toolchain/serve-web.js",
     "pack:web": "node wasm-toolchain/pack-web-folder.js",
     "pack:web:release": "node wasm-toolchain/pack-web-folder.js --release",
+    "pack:web:1-25-full": "node wasm-toolchain/pack-web-folder.js --release --output dist/1-25-full",
     "status": "node wasm-toolchain/serve-web.js --status",
     "test:smoke": "node wasm-toolchain/smoke-test.js",
     "pack:single:castle": "node wasm-toolchain/build-single-html.js --skip-build --output castle-client.html",

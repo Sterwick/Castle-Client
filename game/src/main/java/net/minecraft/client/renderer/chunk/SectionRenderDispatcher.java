@@ -487,6 +487,14 @@ public class SectionRenderDispatcher {
    }
 
    public SectionRenderDispatcher.@Nullable RenderSectionBufferSlice getRenderSectionSlice(final SectionMesh sectionMesh, final ChunkSectionLayer layer) {
+      CompiledSectionMesh compiled = sectionMesh instanceof CompiledSectionMesh mesh ? mesh : null;
+      if (compiled != null) {
+         SectionRenderDispatcher.RenderSectionBufferSlice cached = compiled.cachedSlice(layer);
+         if (cached != null) {
+            return cached;
+         }
+      }
+
       SectionRenderDispatcher.SectionUberBuffers uberBuffers = this.chunkUberBuffers.get(layer);
       TlsfAllocator.Allocation vertexSlice = uberBuffers.vertexBuffer.getAllocation(sectionMesh);
       if (vertexSlice == null) {
@@ -502,9 +510,13 @@ public class SectionRenderDispatcher {
          indexBuffer = uberBuffers.indexBuffer.getGpuBuffer(indexSlice);
       }
 
-      return new SectionRenderDispatcher.RenderSectionBufferSlice(
+      SectionRenderDispatcher.RenderSectionBufferSlice slice = new SectionRenderDispatcher.RenderSectionBufferSlice(
          uberBuffers.vertexBuffer.getGpuBuffer(vertexSlice), vertexBufferOffset, indexBuffer, indexBufferOffset
       );
+      if (compiled != null) {
+         compiled.setCachedSlice(layer, slice);
+      }
+      return slice;
    }
 
    public void lock() {
@@ -762,7 +774,7 @@ public class SectionRenderDispatcher {
       private void checkSectionMesh(final CompiledSectionMesh compiledSectionMesh) {
          boolean allBuffersUpdated = true;
 
-         for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
+         for (ChunkSectionLayer layer : ChunkSectionLayer.all()) {
             SectionMesh.SectionDraw draw = compiledSectionMesh.getSectionDraw(layer);
             if (draw != null) {
                allBuffersUpdated &= compiledSectionMesh.isIndexBufferUploaded(layer);
@@ -777,11 +789,13 @@ public class SectionRenderDispatcher {
       }
 
       private void vertexBufferUploadCallback(final CompiledSectionMesh sectionMesh, final ChunkSectionLayer layer) {
+         sectionMesh.invalidateSlice(layer);
          sectionMesh.setVertexBufferUploaded(layer);
          this.checkSectionMesh(sectionMesh);
       }
 
       private void indexBufferUploadCallback(final CompiledSectionMesh sectionMesh, final ChunkSectionLayer layer, final boolean sortedIndexBuffer) {
+         sectionMesh.invalidateSlice(layer);
          sectionMesh.setIndexBufferUploaded(layer);
          if (!sortedIndexBuffer) {
             this.checkSectionMesh(sectionMesh);

@@ -61,6 +61,10 @@ public class ParticleEngine {
    private <T extends ParticleOptions> @Nullable Particle makeParticle(
       final T options, final double x, final double y, final double z, final double xa, final double ya, final double za
    ) {
+      if (net.minecraft.client.castle.cpvp.CPvPMode.hides(options)) {
+         return null;
+      }
+
       ParticleProvider<T> provider = (ParticleProvider<T>)this.resourceManager.getProviders().get(BuiltInRegistries.PARTICLE_TYPE.getId(options.getType()));
       return provider == null ? null : provider.createParticle(options, this.level, x, y, z, xa, ya, za, this.random);
    }

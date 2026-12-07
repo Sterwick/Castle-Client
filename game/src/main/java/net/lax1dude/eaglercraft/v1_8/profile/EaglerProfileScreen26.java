@@ -1,11 +1,22 @@
 package net.lax1dude.eaglercraft.v1_8.profile;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
+import java.util.function.Consumer;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.NativeImage;
 
 import net.lax1dude.eaglercraft.v1_8.EagRuntime;
 import net.lax1dude.eaglercraft.v1_8.internal.FileChooserResult;
 import net.lax1dude.eaglercraft.v1_8.opengl.ImageData;
+import net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -17,6 +28,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -54,9 +66,14 @@ public class EaglerProfileScreen26 extends Screen {
 	private Button modelButton;
 	private Button steveChoiceButton;
 	private Button alexChoiceButton;
+	private EditBox javaUsernameField;
+	private Button fetchJavaSkinButton;
+	private StringWidget javaSkinStatus;
 
 	protected int selectedSlot;
 	private boolean newSkinWaitSteveOrAlex = false;
+	/** True only for the screen instance that just fetched a Java skin. */
+	private boolean showJavaSkinInList = false;
 
 	public EaglerProfileScreen26(Screen parent) {
 		super(Component.translatableWithFallback("editProfile.title", "Edit Profile"));
@@ -109,14 +126,36 @@ public class EaglerProfileScreen26 extends Screen {
 		}
 	}
 
-	private List<String> buildOptions() {
-		List<String> names = new ArrayList<>();
-		for(int i = 0, l = EaglerProfile.customSkins.size(); i < l; ++i) {
-			names.add(EaglerProfile.customSkins.get(i).name);
+	/**
+	 * Maps each dropdown row back to a real skin slot. Java-fetched skins are
+	 * skipped unless this screen instance is the one that just fetched them, so
+	 * they do not pile up in the selection list across reloads.
+	 */
+	private List<Integer> buildOptionSlots() {
+		List<Integer> slots = new ArrayList<>();
+		int customLen = EaglerProfile.customSkins.size();
+		for(int i = 0; i < customLen; ++i) {
+			if(EaglerProfile.customSkins.get(i).javaSkin && !showJavaSkinInList) {
+				continue;
+			}
+			slots.add(i);
 		}
 		for(int i = 0, l = DefaultSkins.defaultSkinsMap.length; i < l; ++i) {
-			DefaultSkins skin = DefaultSkins.defaultSkinsMap[i];
-			names.add(Component.translatableWithFallback("eagler.skin." + skin.id, skin.name).getString());
+			slots.add(customLen + i);
+		}
+		return slots;
+	}
+
+	private List<String> buildOptions(List<Integer> optionSlots) {
+		List<String> names = new ArrayList<>();
+		int customLen = EaglerProfile.customSkins.size();
+		for(int slot : optionSlots) {
+			if(slot >= 0 && slot < customLen) {
+				names.add(EaglerProfile.customSkins.get(slot).name);
+			}else if(slot >= customLen && slot - customLen < DefaultSkins.defaultSkinsMap.length) {
+				DefaultSkins skin = DefaultSkins.defaultSkinsMap[slot - customLen];
+				names.add(Component.translatableWithFallback("eagler.skin." + skin.id, skin.name).getString());
+			}
 		}
 		return names;
 	}
@@ -134,7 +173,7 @@ public class EaglerProfileScreen26 extends Screen {
 
 	/** Done tracks the content column, clamped at least 24px above the bottom edge */
 	static int doneButtonY(int screenHeight) {
-		return Math.min(screenHeight / 6 + 168, screenHeight - 44);
+		return Math.min(screenHeight / 6 + 190, screenHeight - 24);
 	}
 
 	@Override
@@ -220,16 +259,43 @@ public class EaglerProfileScreen26 extends Screen {
 			this.rebuildWidgets();
 		}).bounds(x + 70, y + 110, 72, 20).build());
 
+		// Java username -> skin lookup. This is part of the profile editor, not a mod.
+		this.addRenderableWidget(new StringWidget(x, y + 132, 140, 9,
+				Component.literal("Java username").withStyle(s -> s.withColor(0xA0A0A0)), this.font));
+		this.javaUsernameField = this.addRenderableWidget(new EditBox(this.font, x, y + 144, 70, 20,
+				Component.literal("Java username")));
+		this.javaUsernameField.setMaxLength(16);
+		this.javaUsernameField.setHint(Component.literal("Java name"));
+		this.javaUsernameField.setResponder(str -> {
+			String sanitized = str.replaceAll("[^A-Za-z0-9_]", "");
+			if(!sanitized.equals(str)) {
+				this.javaUsernameField.setValue(sanitized);
+			}
+		});
+		this.fetchJavaSkinButton = this.addRenderableWidget(Button.builder(Component.literal("Fetch Skin"),
+				btn -> this.fetchJavaSkin()).bounds(x + 74, y + 144, 66, 20).build());
+		this.javaSkinStatus = this.addRenderableWidget(new StringWidget(x, y + 168, 140, 9,
+				Component.empty(), this.font));
+
 		this.addRenderableWidget(Button.builder(Component.translatable("gui.done"), btn -> this.onDone())
 				.bounds(this.width / 2 - 100, doneButtonY(this.height), 200, 20).build());
 
 		// added last so the open overlay list renders above every other widget
+		List<Integer> optionSlots = buildOptionSlots();
+		int dropdownIndex = optionSlots.indexOf(selectedSlot);
 		this.skinDropdown = this.addRenderableWidget(new EaglerDropdownWidget26(x, y + 82, this.font,
-				buildOptions(), selectedSlot, this.height - 10, idx -> {
-					selectedSlot = idx;
+				buildOptions(optionSlots), dropdownIndex, this.height - 10, idx -> {
+					if(idx < 0 || idx >= optionSlots.size()) {
+						return;
+					}
+					selectedSlot = optionSlots.get(idx);
 					updateCapesButtonVisibility();
 					updateModelButton();
 				}));
+		if(dropdownIndex < 0 && selectedSlot >= 0 && selectedSlot < EaglerProfile.customSkins.size()) {
+			// Keep the name visible without adding the fetched skin back to the list.
+			this.skinDropdown.setSelectedLabel(EaglerProfile.customSkins.get(selectedSlot).name);
+		}
 	}
 
 	private void updateCapesButtonVisibility() {
@@ -394,6 +460,172 @@ public class EaglerProfileScreen26 extends Screen {
 			EaglerProfile.save();
 			this.rebuildWidgets();
 		}
+	}
+
+	private void setJavaSkinStatus(String text) {
+		if(this.javaSkinStatus != null) {
+			this.javaSkinStatus.setMessage(Component.literal(text));
+		}
+	}
+
+	private void fetchJavaSkin() {
+		if(this.fetchJavaSkinButton == null || this.javaUsernameField == null) {
+			return;
+		}
+		String name = this.javaUsernameField.getValue().trim();
+		if(!name.matches("[A-Za-z0-9_]{1,16}")) {
+			setJavaSkinStatus("Enter a valid Java username.");
+			return;
+		}
+		this.fetchJavaSkinButton.active = false;
+		setJavaSkinStatus("Looking up " + name + "...");
+		String url = "https://playerdb.co/api/player/minecraft/"
+			+ java.net.URLEncoder.encode(name, StandardCharsets.UTF_8);
+		this.downloadBytes(url, bytes -> {
+			if(bytes == null) {
+				this.fetchFailed("Player not found.");
+				return;
+			}
+			try {
+				JsonObject root = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+				JsonObject player = root.getAsJsonObject("data").getAsJsonObject("player");
+				String skinUrl = player.get("skin_texture").getAsString();
+				SkinModel model = skinModelFromProperties(player);
+				setJavaSkinStatus("Downloading skin...");
+				this.downloadBytes(skinUrl, skinBytes -> {
+					if(skinBytes == null) {
+						this.fetchFailed("Skin download failed.");
+						return;
+					}
+					this.installFetchedSkin(skinUrl, skinBytes, model);
+				});
+			} catch(Throwable error) {
+				this.fetchFailed("Could not read the player profile.");
+			}
+		});
+	}
+
+	private SkinModel skinModelFromProperties(JsonObject player) {
+		try {
+			JsonArray properties = player.getAsJsonArray("properties");
+			for(JsonElement element : properties) {
+				JsonObject property = element.getAsJsonObject();
+				if(!"textures".equals(property.get("name").getAsString())) {
+					continue;
+				}
+				String decoded = new String(Base64.getDecoder().decode(property.get("value").getAsString()),
+					StandardCharsets.UTF_8);
+				JsonObject textures = JsonParser.parseString(decoded).getAsJsonObject()
+					.getAsJsonObject("textures");
+				JsonObject skin = textures.getAsJsonObject("SKIN");
+				if(skin != null && skin.has("metadata")) {
+					JsonObject metadata = skin.getAsJsonObject("metadata");
+					if(metadata.has("model") && "slim".equals(metadata.get("model").getAsString())) {
+						return SkinModel.ALEX;
+					}
+				}
+			}
+		} catch(Throwable ignored) {
+		}
+		return SkinModel.STEVE;
+	}
+
+	private void installFetchedSkin(String sourceUrl, byte[] png, SkinModel model) {
+		try {
+			NativeImage image = NativeImage.read(png);
+			int width = image.getWidth();
+			int height = image.getHeight();
+			ImageData data = new ImageData(width, height, true);
+			for(int y = 0; y < height; ++y) {
+				for(int x = 0; x < width; ++x) {
+					int argb = image.getPixel(x, y);
+					int a = (argb >>> 24) & 0xFF;
+					int r = (argb >>> 16) & 0xFF;
+					int g = (argb >>> 8) & 0xFF;
+					int b = argb & 0xFF;
+					// ImageData pixels are ABGR-packed so the byte order matches the
+					// profile skin format (A, B, G, R).
+					data.pixels[y * width + x] = (a << 24) | (b << 16) | (g << 8) | r;
+				}
+			}
+			image.close();
+			if(width == 64 && height == 32) {
+				ImageData converted = new ImageData(64, 64, true);
+				SkinConverter.convert64x32to64x64(data, converted);
+				data = converted;
+			}
+			if(data.width != 64 || data.height != 64) {
+				this.fetchFailed("That skin is not 64x32 or 64x64.");
+				return;
+			}
+			byte[] rawSkin = new byte[16384];
+			for(int i = 0; i < 4096; ++i) {
+				int j = i << 2;
+				int k = data.pixels[i];
+				rawSkin[j] = (byte)(k >>> 24);
+				rawSkin[j + 1] = (byte)(k >>> 16);
+				rawSkin[j + 2] = (byte)(k >>> 8);
+				rawSkin[j + 3] = (byte)k;
+			}
+			// Keep exactly one fetched Java skin instead of appending every lookup
+			// to the saved list. Old builds saved fetched skins without the flag, so
+			// drop same-name duplicates from those profiles as well.
+			String fetchedName = this.javaUsernameField.getValue().trim();
+			EaglerProfile.removeJavaSkins();
+			for(int i = EaglerProfile.customSkins.size() - 1; i >= 0; --i) {
+				String existing = EaglerProfile.customSkins.get(i).name.toLowerCase();
+				String wanted = fetchedName.toLowerCase();
+				if(existing.equals(wanted)
+						|| (existing.startsWith(wanted + " (") && existing.endsWith(")"))) {
+					EaglerProfile.customSkins.get(i).delete();
+					EaglerProfile.customSkins.remove(i);
+				}
+			}
+			int slot = EaglerProfile.addCustomSkin(fetchedName, rawSkin, model, true);
+			if(slot < 0) {
+				this.fetchFailed("Could not add the skin.");
+				return;
+			}
+			this.showJavaSkinInList = true;
+			this.selectedSlot = slot;
+			this.safeProfile();
+			EaglerProfile.save();
+			this.rebuildWidgets();
+		} catch(Throwable error) {
+			this.fetchFailed("Could not decode the skin.");
+		}
+	}
+
+	private void fetchFailed(String message) {
+		if(this.fetchJavaSkinButton != null) {
+			this.fetchJavaSkinButton.active = true;
+		}
+		setJavaSkinStatus(message);
+	}
+
+	private void downloadBytes(String url, Consumer<byte[]> callback) {
+		EaglerHosted.AsyncByteDownloader async = EaglerHosted.webDownloadBytesAsync;
+		if(async != null) {
+			async.download(url, bytes -> {
+				if(this.minecraft != null) {
+					this.minecraft.execute(() -> callback.accept(bytes));
+				}
+			});
+			return;
+		}
+		Util.backgroundExecutor().execute(() -> {
+			byte[] bytes = null;
+			try {
+				try(var input = URI.create(url).toURL().openStream()) {
+					bytes = input.readAllBytes();
+				}
+			} catch(Throwable ignored) {
+			}
+			final byte[] result = bytes;
+			if(this.minecraft != null) {
+				this.minecraft.execute(() -> callback.accept(result));
+			}
+		});
 	}
 
 	protected void safeProfile() {

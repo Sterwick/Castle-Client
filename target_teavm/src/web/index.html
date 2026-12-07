@@ -61,7 +61,58 @@
 			outline: none;
 		}
 		#castle-mod-search::placeholder { color: #7c7c7c; }
-		#castle-mod-search:focus { border-color: #6f9f62; box-shadow: 0 0 0 1px #3f6a34; }
+		#castle-mod-search:focus { border-color: #6f9f62; }
+		#castle-mod-body {
+			flex: 1 1 auto;
+			display: flex;
+			min-height: 0;
+			min-width: 0;
+		}
+		#castle-mod-sidebar {
+			flex: 0 0 128px;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			padding: 12px 8px;
+			background: #2b2b2b;
+			border-right: 1px solid #1c1c1c;
+			overflow-y: auto;
+		}
+		.castle-nav-item {
+			position: relative;
+			padding: 9px 10px 9px 15px;
+			border: 1px solid transparent;
+			border-radius: 3px;
+			background: transparent;
+			color: #bdbdbd;
+			font: 13px "Trebuchet MS", "Segoe UI", sans-serif;
+			text-align: left;
+			cursor: pointer;
+			transition: background .18s ease, color .18s ease, border-color .18s ease;
+		}
+		.castle-nav-item:hover { background: #353535; color: #ededed; }
+		.castle-nav-item.castle-nav-selected {
+			background: #31402c;
+			border-color: rgba(77, 255, 122, .38);
+			color: #eaffea;
+		}
+		.castle-nav-item.castle-nav-selected::before {
+			content: "";
+			position: absolute;
+			left: 2px;
+			top: 5px;
+			bottom: 5px;
+			width: 3px;
+			border-radius: 2px;
+			background: #4DFF7A;
+					}
+		#castle-mod-content {
+			flex: 1 1 auto;
+			display: flex;
+			flex-direction: column;
+			min-width: 0;
+			min-height: 0;
+		}
 		#castle-mod-list {
 			flex: 1 1 auto;
 			display: grid;
@@ -88,8 +139,12 @@
 			border: 2px solid #1c1c1c;
 			background: #343434;
 			box-shadow: inset 1px 1px 0 #4d4d4d, inset -1px -1px 0 #242424;
+			transition: border-color .2s ease, background .2s ease;
 		}
-		.castle-mod-row.castle-on { background: #35402f; border-color: #2d3a26; }
+		.castle-mod-row.castle-on {
+			background: #35402f;
+			border-color: #4DFF7A;
+		}
 		.castle-mod-text { flex: 1 1 auto; min-width: 0; }
 		.castle-mod-name { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #ededed; }
 		.castle-mod-desc { margin-top: 4px; font-size: 12px; line-height: 1.35; color: #9a9a9a; }
@@ -176,12 +231,279 @@
 			background: #1e1e1e;
 			cursor: pointer;
 		}
-		.castle-mod-empty {
-			min-height: 104px;
+		.castle-setting-input[type="text"],
+		.castle-setting-input[type="number"],
+		.castle-setting-select {
+			min-width: 120px;
+			padding: 6px 8px;
+			border: 2px solid #101010;
+			background: #1e1e1e;
+			color: #ededed;
+			font: 13px "Trebuchet MS", "Segoe UI", sans-serif;
+		}
+		.castle-setting-range {
+			flex: 1 1 auto;
+			min-width: 120px;
+			max-width: 190px;
+			accent-color: #6f9f62;
+			cursor: pointer;
+		}
+		.castle-setting-value {
+			min-width: 42px;
+			text-align: right;
+			font-size: 12px;
+			color: #bdbdbd;
+		}
+		.castle-setting-button {
+			padding: 7px 12px;
+			border: 2px solid;
+			border-color: #8a8a8a #262626 #262626 #8a8a8a;
+			background: #454545;
+			color: #dcdcdc;
+			font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		.castle-setting-button:hover { background: #525252; }
+		.castle-setting-button:active { border-color: #262626 #8a8a8a #8a8a8a #262626; }
+		.castle-setting-check {
+			width: 18px;
+			height: 18px;
+			margin: 0;
+			accent-color: #6f9f62;
+			cursor: pointer;
+		}
+		.castle-keybind {
+			min-width: 132px;
+			padding: 6px 10px;
+			border: 2px solid;
+			border-color: #8a8a8a #262626 #262626 #8a8a8a;
+			background: #454545;
+			color: #dcdcdc;
+			font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		.castle-keybind:hover { background: #525252; }
+		.castle-keybind:active { border-color: #262626 #8a8a8a #8a8a8a #262626; }
+		.castle-keybind.castle-keybind-capturing {
+			background: #3f6a34;
+			border-color: #8fbb7f #1d3018 #1d3018 #8fbb7f;
+			color: #f0f0f0;
+		}
+		.castle-setting-info {
+			padding: 10px 12px;
+			border: 2px solid #1c1c1c;
+			background: #2b2b2b;
+			color: #c9c9c9;
+			font-size: 12px;
+			line-height: 1.45;
+			box-shadow: inset 1px 1px 0 #454545, inset -1px -1px 0 #202020;
+		}
+		.castle-shaderpack-list {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.castle-shaderpack-row {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 6px 10px;
+			align-items: center;
+			padding: 9px 10px;
+			border: 2px solid #1c1c1c;
+			background: #343434;
+			box-shadow: inset 1px 1px 0 #4d4d4d, inset -1px -1px 0 #242424;
+		}
+		.castle-shaderpack-row.castle-on {
+			border-color: #4d7a3e;
+			background: #3a4a35;
+		}
+		.castle-shaderpack-name {
+			font-size: 13px;
+			color: #ededed;
+			overflow-wrap: anywhere;
+		}
+		.castle-shaderpack-actions {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			gap: 6px;
+		}
+		.castle-shaderpack-actions .castle-setting-button,
+		.castle-shaderpack-actions .castle-waypoint-delete {
+			padding: 6px 9px;
+		}
+		.castle-shaderpack-meta {
+			grid-column: 1 / -1;
+			font-size: 11px;
+			color: #9a9a9a;
+		}
+		.castle-shaderpack-credits {
+			padding: 9px 10px;
 			border: 2px dashed #3b3b3b;
 			background: #2e2e2e;
-			box-shadow: none;
-			pointer-events: none;
+			color: #a6a6a6;
+			font-size: 11px;
+			line-height: 1.45;
+		}
+		.castle-waypoint-row {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 58px auto;
+			gap: 8px;
+			align-items: center;
+			padding: 9px 10px;
+			border: 2px solid #1c1c1c;
+			background: #343434;
+			box-shadow: inset 1px 1px 0 #4d4d4d, inset -1px -1px 0 #242424;
+		}
+		.castle-waypoint-name {
+			min-width: 0;
+			width: 100%;
+			box-sizing: border-box;
+			padding: 5px 7px;
+			border: 2px solid #101010;
+			background: #1e1e1e;
+			color: #ededed;
+			font: 13px "Trebuchet MS", "Segoe UI", sans-serif;
+		}
+		.castle-waypoint-color {
+			width: 52px;
+			height: 28px;
+			padding: 2px;
+			border: 2px solid #101010;
+			background: #1e1e1e;
+			cursor: pointer;
+		}
+		.castle-waypoint-delete {
+			padding: 6px 9px;
+			border: 2px solid;
+			border-color: #a65a5a #3a1d1d #3a1d1d #a65a5a;
+			background: #6a3434;
+			color: #f0dede;
+			font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		.castle-waypoint-delete:hover { background: #7d3d3d; }
+		.castle-waypoint-meta {
+			grid-column: 1 / -1;
+			font-size: 11px;
+			color: #9a9a9a;
+		}
+		.castle-waypoint-empty {
+			padding: 12px;
+			border: 2px dashed #3b3b3b;
+			background: #2e2e2e;
+			color: #9a9a9a;
+			font-size: 12px;
+			text-align: center;
+		}
+		#castle-screenshots {
+			position: fixed;
+			inset: 0;
+			z-index: 2147483646;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background: rgba(0, 0, 0, .55);
+			font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+		}
+		#castle-screenshots[hidden] { display: none; }
+		#castle-screenshots-panel {
+			width: min(720px, calc(100vw - 24px));
+			height: min(82vh, 620px);
+			display: flex;
+			flex-direction: column;
+			background: #c6c6c6;
+			border: 2px solid #000;
+			box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #555, 0 8px 32px rgba(0, 0, 0, .5);
+			color: #3f3f3f;
+		}
+		#castle-screenshots-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 10px 12px;
+			background: #8b8b8b;
+			border-bottom: 2px solid #373737;
+			color: #fff;
+			font-size: 18px;
+			font-weight: bold;
+			text-shadow: 2px 2px 0 #3f3f3f;
+		}
+		#castle-screenshots-close {
+			width: 30px;
+			height: 30px;
+			border: 2px solid;
+			border-color: #fff #555 #555 #fff;
+			background: #c6c6c6;
+			color: #3f3f3f;
+			font: bold 18px/1 "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		#castle-screenshots-body {
+			flex: 1 1 auto;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			padding: 12px;
+			overflow-y: auto;
+		}
+		.castle-shot-row {
+			display: flex;
+			gap: 12px;
+			align-items: center;
+			padding: 10px;
+			background: #b0b0b0;
+			border: 2px solid;
+			border-color: #8b8b8b #fff #fff #8b8b8b;
+		}
+		.castle-shot-thumb {
+			flex: 0 0 auto;
+			width: 160px;
+			height: 90px;
+			object-fit: cover;
+			image-rendering: pixelated;
+			border: 2px solid #555;
+			background: #000;
+		}
+		.castle-shot-info {
+			flex: 1 1 auto;
+			min-width: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.castle-shot-name {
+			width: 100%;
+			box-sizing: border-box;
+			padding: 6px 8px;
+			border: 2px solid #555;
+			background: #e8e8e8;
+			color: #222;
+			font: 13px "Trebuchet MS", "Segoe UI", sans-serif;
+		}
+		.castle-shot-meta { font-size: 11px; color: #555; }
+		.castle-shot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+		.castle-shot-button {
+			padding: 7px 10px;
+			border: 2px solid;
+			border-color: #fff #555 #555 #fff;
+			background: #c6c6c6;
+			color: #3f3f3f;
+			font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+			cursor: pointer;
+		}
+		.castle-shot-button:hover { background: #d4d4d4; }
+		.castle-shot-button:active { border-color: #555 #fff #fff #555; }
+		.castle-shot-delete {
+			background: #c66;
+			border-color: #faa #733 #733 #faa;
+			color: #300;
+		}
+		.castle-shot-empty {
+			padding: 48px 18px;
+			text-align: center;
+			color: #555;
+			font-size: 14px;
 		}
 		@media (max-width: 520px) {
 			#castle-mod-panel { width: calc(100vw - 20px); height: min(90vh, 760px); }
@@ -189,9 +511,18 @@
 			#castle-mod-list { grid-template-columns: minmax(0, 1fr); padding: 9px; }
 			.castle-mod-row { padding: 10px 12px; }
 		}
+
 	</style>
 		<script type="text/javascript">
-
+			if ("serviceWorker" in navigator) {
+				window.addEventListener("load", function () {
+					navigator.serviceWorker.register("sw.js").catch(function (e) {
+						console.warn("[CastleClient] asset cache unavailable", e);
+					});
+				});
+			}
+		</script>
+		<script type="text/javascript">
 				/* ===== Castle Client :: mod menu ===== */
 		(function () {
 			"use strict";
@@ -200,57 +531,79 @@
 			var state = {};
 			try { state = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (e) { state = {}; }
 			var mods = [];
+			var SHADERS_ENABLED = new URLSearchParams(window.location.search).get("shaders") === "on";
 			var root = null, list = null, panel = null, search = null, count = null;
 			var settingsView = null, settingsTitle = null, settingsBody = null, settingsMod = null;
+			var sidebar = null;
+			var category = "all";
+			var screenshotsRoot = null, screenshotsBody = null, screenshotsOpen = false, screenshotDbPromise = null;
 			var query = "";
 			var swallowRightShift = false;
-
+			var capturingKey = null;
+			var swallowCaptureKeyup = false;
+			var settingsRefreshTimer = null;
+			var lastWaypointSignature = null;
 			function esc(value) {
 				return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
 					return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
 				});
 			}
-
 			function save() {
 				try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
 			}
-
 			function isEnabled(mod) {
 				return state[mod.id] !== undefined ? !!state[mod.id] : mod.enabled !== false;
 			}
-
 			function matches(mod) {
+				if (category !== "all" && mod.category !== category) return false;
 				if (!query) return true;
 				var haystack = ((mod.name || "") + " " + (mod.description || "") + " " + (mod.id || "")).toLowerCase();
 				return haystack.indexOf(query) !== -1;
 			}
-
 			// The game polls these flags every frame: the lightmap reads
 			// `fullbright`; the HUD reads `totemCounter`, `keystrokes`,
-			// `appleSkin`, `minimap`, `armorHud` and `chatHeads`; the
-			// first-person item renderer reads `smallerTools`; the block-use
-			// path reads `anchorOptimizer`; the camera and mouse read
-			// `freelook`.
+			// `appleSkin`, `minimap` and `armorHud`; the first-person item
+			// renderer reads `smallerTools`; the block-use path reads
+			// `anchorOptimizer`.
 			function setModFlag(flag, on) {
 				if (!window.CastleClient) window.CastleClient = {};
 				window.CastleClient[flag] = !!on;
 			}
-
+			// Movement/F3/chat toggles are backed by the game's own options. The
+			// game publishes the actual value back, so changing the vanilla option
+			// in Controls refreshes these cards when the menu next renders.
+			function syncVanillaToggleMods() {
+				if (!window.CastleClient) return;
+				var pairs = [
+					["toggle-sprint", "toggleSprint"],
+					["toggle-sneak", "toggleCrouch"],
+					["chat-shrink", "chatShrink"],
+					["easy-f3", "easyF3"]
+				];
+				var changed = false;
+				pairs.forEach(function (pair) {
+					var actual = window.CastleClient[pair[1]];
+					if (typeof actual === "boolean" && state[pair[0]] !== actual) {
+						state[pair[0]] = actual;
+						changed = true;
+					}
+				});
+				if (changed) save();
+			}
 			// Per-mod settings live beside the on/off state, one key per setting.
 			function settingsValues(mod) {
 				var out = {};
 				(mod.settings || []).forEach(function (setting) {
+					if (setting.type === "button" || setting.type === "info") return;
 					var stored = state[mod.id + "." + setting.key];
 					out[setting.key] = stored === undefined ? setting.def : stored;
 				});
 				return out;
 			}
-
 			function applySettings(mod) {
 				if (typeof mod.onSettings !== "function") return;
 				try { mod.onSettings(settingsValues(mod)); } catch (e) { console.error("[CastleClient] mod settings failed", e); }
 			}
-
 			// "#rrggbb" from the colour picker -> opaque ARGB int for the game.
 			function setModColor(flag, hex) {
 				var color = -1;
@@ -259,118 +612,1032 @@
 				if (!window.CastleClient) window.CastleClient = {};
 				window.CastleClient[flag] = color;
 			}
+			function setSchematicAction(action) {
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.schematicAction = String(action);
+			}
+			function adjustSchematicLayerY(delta) {
+				var current = parseInt(state["schematics.layerY"], 10);
+				if (!isFinite(current)) current = 64;
+				var next = current + (delta | 0);
+				state["schematics.layerY"] = String(next);
+				save();
+				var mod = null;
+				for (var i = 0; i < BUILTIN_MODS.length; i++) {
+					if (BUILTIN_MODS[i].id === "schematics") { mod = BUILTIN_MODS[i]; break; }
+				}
+				if (mod) applySettings(mod);
+				if (settingsBody) {
+					var field = settingsBody.querySelector('[data-castle-setting="layerY"]');
+					if (field) field.value = next;
+				}
+			}
+			function uploadSchematicFile() {
+				var input = document.createElement("input");
+				input.type = "file";
+				input.accept = ".litematic,.schem,.nbt";
+				input.style.position = "fixed";
+				input.style.left = "-9999px";
+				document.body.appendChild(input);
+				input.addEventListener("change", function () {
+					var file = input.files && input.files[0];
+					if (!file) { input.remove(); return; }
+					var reader = new FileReader();
+					reader.onload = function () {
+						var bytes = new Uint8Array(reader.result);
+						var binary = "";
+						var chunk = 0x8000;
+						for (var i = 0; i < bytes.length; i += chunk) {
+							binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+						}
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.schematicUpload = file.name + "\t" + btoa(binary);
+						input.remove();
+					};
+					reader.onerror = function () { input.remove(); };
+					reader.readAsArrayBuffer(file);
+				});
+				input.click();
+			}
+			function pushWaypointAction(op, id, arg) {
+				if (!window.CastleClient) window.CastleClient = {};
+				if (!window.CastleClient.waypointActions) window.CastleClient.waypointActions = [];
+				window.CastleClient.waypointActions.push([op, String(id), encodeURIComponent(arg == null ? "" : String(arg))].join("\t"));
+			}
+			// The shell stores GLFW key codes so the game can read them with
+			// InputConstants.isKeyDown. There is no browser-to-GLFW library in the
+			// page, so map the physical key here.
+			function eventToGlfw(ev) {
+				var code = ev.code || "";
+				var match = /^Key([A-Z])$/.exec(code);
+				if (match) return match[1].charCodeAt(0);
+				match = /^Digit([0-9])$/.exec(code);
+				if (match) return 48 + Number(match[1]);
+				match = /^Numpad([0-9])$/.exec(code);
+				if (match) return 320 + Number(match[1]);
+				match = /^F([0-9]{1,2})$/.exec(code);
+				if (match) {
+					var fn = Number(match[1]);
+					if (fn >= 1 && fn <= 25) return 289 + fn;
+				}
+				var named = {
+					Space: 32, Escape: 256, Enter: 257, Tab: 258, Backspace: 259,
+					Insert: 260, Delete: 261, Right: 262, Left: 263, Down: 264, Up: 265,
+					PageUp: 266, PageDown: 267, Home: 268, End: 269, CapsLock: 280,
+					ShiftLeft: 340, ControlLeft: 341, AltLeft: 342, MetaLeft: 343,
+					ShiftRight: 344, ControlRight: 345, AltRight: 346, MetaRight: 347,
+					ContextMenu: 348, Quote: 39, Comma: 44, Minus: 45, Period: 46,
+					Slash: 47, Semicolon: 59, Equal: 61, BracketLeft: 91, Backslash: 92,
+					BracketRight: 93, Backquote: 96, NumpadDivide: 331, NumpadMultiply: 332,
+					NumpadSubtract: 333, NumpadAdd: 334, NumpadEnter: 335
+				};
+				if (named[code] !== undefined) return named[code];
+				var arrow = { 37: 263, 38: 265, 39: 262, 40: 264 };
+				if (arrow[ev.keyCode]) return arrow[ev.keyCode];
+				if (ev.keyCode === 33) return 266;
+				if (ev.keyCode === 34) return 267;
+				if (ev.keyCode === 36) return 268;
+				if (ev.keyCode === 35) return 269;
+				if (ev.keyCode === 45) return 260;
+				if (ev.keyCode === 46) return 261;
+				if (ev.keyCode >= 65 && ev.keyCode <= 90) return ev.keyCode;
+				if (ev.keyCode >= 48 && ev.keyCode <= 57) return ev.keyCode;
+				if (ev.keyCode >= 16 && ev.keyCode <= 18) return ev.keyCode + 324;
+				return 0;
+			}
+			function glfwName(code) {
+				code = Number(code) | 0;
+				if (code <= 0) return "Unbound";
+				if (code >= 65 && code <= 90) return String.fromCharCode(code);
+				if (code >= 48 && code <= 57) return String.fromCharCode(code);
+				if (code >= 320 && code <= 329) return "Numpad " + (code - 320);
+				if (code >= 290 && code <= 314) return "F" + (code - 289);
+				var names = {
+					32: "Space", 256: "Escape", 257: "Enter", 258: "Tab", 259: "Backspace",
+					260: "Insert", 261: "Delete", 262: "Right Arrow", 263: "Left Arrow",
+					264: "Down Arrow", 265: "Up Arrow", 266: "Page Up", 267: "Page Down",
+					268: "Home", 269: "End", 280: "Caps Lock", 340: "Left Shift",
+					341: "Left Ctrl", 342: "Left Alt", 343: "Left Super", 344: "Right Shift",
+					345: "Right Ctrl", 346: "Right Alt", 347: "Right Super", 348: "Menu",
+					330: "Numpad .", 331: "Numpad /", 332: "Numpad *", 333: "Numpad -",
+					334: "Numpad +", 335: "Numpad Enter", 39: "'", 44: ",", 45: "-",
+					46: ".", 47: "/", 59: ";", 61: "=", 91: "[", 92: "\\", 93: "]",
+					96: "`"
+				};
+				return names[code] || ("Key " + code);
+			}
+			function applyKeybinds() {
+				if (!window.CastleClient) window.CastleClient = {};
+				var binds = {};
+				BUILTIN_MODS.forEach(function (mod) {
+					(mod.settings || []).forEach(function (setting) {
+						if (setting.type !== "keybind") return;
+						var action = setting.action || (mod.id + "." + setting.key);
+						var stored = state[mod.id + "." + setting.key];
+						var code = typeof stored === "number" ? stored : parseInt(stored, 10);
+						binds[action] = isFinite(code) ? (code | 0) : (setting.def | 0);
+					});
+				});
+				window.CastleClient.keybinds = binds;
+			}
+			function storeSetting(mod, setting, value) {
+				state[mod.id + "." + setting.key] = value;
+				save();
+				applySettings(mod);
+				applyKeybinds();
+			}
+			// The four packs are copied into the repo's shaderpacks/ folder and served
+			// next to index.html by deploy_wasm_web.sh. They are not Castle Client's
+			// work; the authors and licences are listed in the card and README.
+			var BUNDLED_SHADERS = [
+				{ id: "photon", title: "(Recommended, Fast) Photon",
+					file: "shaderpacks/photon_v1.4.zip", author: "SixthSurge (Benjamin Stott)" },
+				{ id: "complementary", title: "(Cool, Average) Complementary",
+					file: "shaderpacks/ComplementaryReimagined_r5.10.zip", author: "EminGT" },
+				{ id: "makeup", title: "(Lightweight, Fast) Makeup",
+					file: "shaderpacks/MakeUp-UltraFast-9.6a.zip", author: "Javier Garduño (javiergcim)" },
+				{ id: "solas", title: "(Beautiful, Laggy, Buggy) Solas",
+					file: "shaderpacks/Solas-Shader-V3.9.zip", author: "Septonious" }
+			];
+			var SHADER_CREDITS = "Bundled shaders are the work of their authors, not Castle Client: "
+				+ "Photon by SixthSurge (Benjamin Stott); Complementary Reimagined by EminGT; "
+				+ "MakeUp Ultra Fast by Javier Garduño (javiergcim); Solas by Septonious. "
+				+ "Each pack remains under its own licence and is redistributed unchanged.";
+			var shaderPackDbPromise = null;
+			var shaderPackRecords = [];
+			var shaderPackLibraryLoading = false;
+			var shaderPackSelectedId = state["shader-packs.selected"] || "";
 
+			function shaderPackDb() {
+				if (shaderPackDbPromise) return shaderPackDbPromise;
+				shaderPackDbPromise = new Promise(function (resolve, reject) {
+					if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB unavailable")); return; }
+					var request = indexedDB.open("castle-client-shaderpacks", 1);
+					request.onupgradeneeded = function () {
+						var db = request.result;
+						if (!db.objectStoreNames.contains("packs")) {
+							db.createObjectStore("packs", { keyPath: "id" });
+						}
+					};
+					request.onsuccess = function () { resolve(request.result); };
+					request.onerror = function () { reject(request.error); };
+				});
+				return shaderPackDbPromise;
+			}
+			function loadShaderPackRecords() {
+				return shaderPackDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var request = db.transaction("packs", "readonly").objectStore("packs").getAll();
+						request.onsuccess = function () { resolve(request.result || []); };
+						request.onerror = function () { reject(request.error); };
+					});
+				});
+			}
+			function saveShaderPackRecord(record) {
+				return shaderPackDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("packs", "readwrite");
+						tx.objectStore("packs").put(record);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+			function deleteShaderPackRecord(id) {
+				return shaderPackDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("packs", "readwrite");
+						tx.objectStore("packs").delete(id);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+			function initShaderPackLibrary() {
+				if (shaderPackLibraryLoading) return;
+				shaderPackLibraryLoading = true;
+				loadShaderPackRecords().then(function (records) {
+					shaderPackRecords = records || [];
+					shaderPackLibraryLoading = false;
+					// A page reload starts with no pack loaded (the Java side has no
+					// upload yet), so do not leave a stale row marked "Selected" with a
+					// disabled Select button. The uploaded packs themselves stay.
+					if (shaderPackSelectedId) {
+						shaderPackSelectedId = "";
+						state["shader-packs.selected"] = "";
+						save();
+					}
+					refreshShaderPackList();
+				}).catch(function (error) {
+					shaderPackLibraryLoading = false;
+					console.warn("[CastleClient] shader pack library unavailable", error);
+					refreshShaderPackList();
+				});
+			}
+			function shaderPackRecord(id) {
+				for (var i = 0; i < shaderPackRecords.length; i++) {
+					if (shaderPackRecords[i].id === id) return shaderPackRecords[i];
+				}
+				return null;
+			}
+			function isShaderPackSelected(id) {
+				return !!id && shaderPackSelectedId === id;
+			}
+			function markShaderPackSelected(id) {
+				shaderPackSelectedId = id || "";
+				state["shader-packs.selected"] = shaderPackSelectedId;
+				if (id) {
+					// Selecting a pack is the user's intent to render it; don't leave the
+					// card's old disabled state hiding the render.
+					state["shader-packs"] = true;
+					if (window.CastleClient) {
+						window.CastleClient.shaderPacks = true;
+						window.CastleClient.shaderPackPipeline = true;
+					}
+					try { render(); } catch (e) {}
+				}
+				save();
+				refreshShaderPackList();
+			}
+			function queueShaderPack(name, dataUrl) {
+				var comma = String(dataUrl || "").indexOf(",");
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.shaderPackUpload = name + "\t" + (comma >= 0 ? String(dataUrl).slice(comma + 1) : String(dataUrl));
+				window.CastleClient.shaderPackStatus = "Loading " + name + "...";
+				refreshShaderPackInfo();
+			}
+			function selectBundledShader(id) {
+				var entry = null;
+				for (var i = 0; i < BUNDLED_SHADERS.length; i++) {
+					if (BUNDLED_SHADERS[i].id === id) { entry = BUNDLED_SHADERS[i]; break; }
+				}
+				if (!entry) return;
+				markShaderPackSelected(entry.id);
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.shaderPackStatus = "Downloading " + entry.title + "...";
+				refreshShaderPackInfo();
+				fetch(entry.file, { cache: "no-cache" }).then(function (response) {
+					if (!response.ok) throw new Error("HTTP " + response.status);
+					return response.blob();
+				}).then(function (blob) {
+					return new Promise(function (resolve, reject) {
+						var reader = new FileReader();
+						reader.onload = function () { resolve(String(reader.result || "")); };
+						reader.onerror = function () { reject(reader.error); };
+						reader.readAsDataURL(blob);
+					});
+				}).then(function (dataUrl) {
+					var name = entry.file.substring(entry.file.lastIndexOf("/") + 1);
+					queueShaderPack(name, dataUrl);
+				}).catch(function (error) {
+					window.CastleClient.shaderPackStatus = "Could not download " + entry.title + ": " + error;
+					markShaderPackSelected("");
+					refreshShaderPackInfo();
+				});
+			}
+			function selectUploadedShader(id) {
+				var record = shaderPackRecord(id);
+				if (!record) return;
+				markShaderPackSelected(record.id);
+				queueShaderPack(record.name, record.data);
+			}
+			function renameUploadedShader(id) {
+				var record = shaderPackRecord(id);
+				if (!record) return;
+				var name = window.prompt("Rename shader pack", record.name);
+				if (name == null) return;
+				name = String(name).trim();
+				if (!name) return;
+				record.name = name;
+				saveShaderPackRecord(record).catch(function (error) {
+					console.warn("[CastleClient] could not rename shader pack", error);
+				});
+				refreshShaderPackList();
+			}
+			function deleteUploadedShader(id) {
+				var record = shaderPackRecord(id);
+				if (!record) return;
+				if (!window.confirm("Delete \"" + record.name + "\"?")) return;
+				deleteShaderPackRecord(id).catch(function (error) {
+					console.warn("[CastleClient] could not delete shader pack", error);
+				});
+				shaderPackRecords = shaderPackRecords.filter(function (r) { return r.id !== id; });
+				if (shaderPackSelectedId === id) {
+					clearShaderPack();
+				} else {
+					refreshShaderPackList();
+				}
+			}
+			function shaderPackButton(label, danger, handler) {
+				var button = document.createElement("button");
+				button.type = "button";
+				button.className = danger ? "castle-waypoint-delete" : "castle-setting-button";
+				button.textContent = label;
+				button.addEventListener("click", function (ev) { ev.preventDefault(); handler(); });
+				return button;
+			}
+			function shaderPackRow(title, meta, selected, actions) {
+				var row = document.createElement("div");
+				row.className = "castle-shaderpack-row" + (selected ? " castle-on" : "");
+				var name = document.createElement("div");
+				name.className = "castle-shaderpack-name";
+				name.textContent = title;
+				var actionsBox = document.createElement("div");
+				actionsBox.className = "castle-shaderpack-actions";
+				(actions || []).forEach(function (action) { actionsBox.appendChild(action); });
+				row.appendChild(name);
+				row.appendChild(actionsBox);
+				if (meta) {
+					var metaBox = document.createElement("div");
+					metaBox.className = "castle-shaderpack-meta";
+					metaBox.textContent = meta;
+					row.appendChild(metaBox);
+				}
+				return row;
+			}
+			function refreshShaderPackList() {
+				if (!settingsBody) return;
+				var list = settingsBody.querySelector('[data-castle-info="shaderpack-list"]');
+				if (!list) return;
+				list.innerHTML = "";
+				BUNDLED_SHADERS.forEach(function (entry) {
+					var selected = isShaderPackSelected(entry.id);
+					var select = shaderPackButton(selected ? "Selected" : "Select", false, function () {
+						selectBundledShader(entry.id);
+					});
+					select.disabled = selected;
+					list.appendChild(shaderPackRow(entry.title,
+						"by " + entry.author + " - bundled", selected, [select]));
+				});
+				if (shaderPackLibraryLoading && shaderPackRecords.length === 0) {
+					var loading = document.createElement("div");
+					loading.className = "castle-waypoint-empty";
+					loading.textContent = "Loading uploaded shader packs...";
+					list.appendChild(loading);
+				} else if (shaderPackRecords.length === 0) {
+					var empty = document.createElement("div");
+					empty.className = "castle-waypoint-empty";
+					empty.textContent = "No uploaded packs yet. Choose a .zip above to add one.";
+					list.appendChild(empty);
+				} else {
+					shaderPackRecords.forEach(function (record) {
+						var selected = isShaderPackSelected(record.id);
+						var select = shaderPackButton(selected ? "Selected" : "Select", false, function () {
+							selectUploadedShader(record.id);
+						});
+						select.disabled = selected;
+						list.appendChild(shaderPackRow(record.name,
+							"uploaded - " + (record.size ? Math.max(1, Math.round(record.size / 1024)) + " KB" : "saved in this browser"),
+							selected, [
+								select,
+								shaderPackButton("Rename", false, function () { renameUploadedShader(record.id); }),
+								shaderPackButton("Delete", true, function () { deleteUploadedShader(record.id); })
+							]));
+					});
+				}
+				var credits = document.createElement("div");
+				credits.className = "castle-shaderpack-credits";
+				credits.textContent = SHADER_CREDITS;
+				list.appendChild(credits);
+				refreshShaderPackInfo();
+			}
+			function uploadShaderPackFile() {
+				var input = document.createElement("input");
+				input.type = "file";
+				input.accept = ".zip";
+				input.style.position = "fixed";
+				input.style.left = "-9999px";
+				document.body.appendChild(input);
+				input.addEventListener("change", function () {
+					var file = input.files && input.files[0];
+					if (!file) { input.remove(); return; }
+					var reader = new FileReader();
+					reader.onload = function () {
+						var result = String(reader.result || "");
+						// The uploaded pack is named after the .zip the user picked.
+						var record = {
+							id: "user-" + Date.now() + "-" + Math.floor(Math.random() * 1e9),
+							name: file.name,
+							data: result,
+							size: file.size,
+							added: Date.now()
+						};
+						shaderPackRecords.push(record);
+						markShaderPackSelected(record.id);
+						queueShaderPack(record.name, result);
+						saveShaderPackRecord(record).catch(function (error) {
+							console.warn("[CastleClient] could not save shader pack", error);
+						});
+						input.remove();
+					};
+					reader.onerror = function () { input.remove(); };
+					reader.readAsDataURL(file);
+				});
+				input.click();
+			}
+			function clearShaderPack() {
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.shaderPackUpload = "__clear__\t";
+				window.CastleClient.shaderPackStatus = "No shader pack loaded.";
+				markShaderPackSelected("");
+				refreshShaderPackInfo();
+			}
+			function refreshShaderPackInfo() {
+				if (!settingsBody) return;
+				var box = settingsBody.querySelector('[data-castle-info="shaderpack"]');
+				if (!box) return;
+				var status = String((window.CastleClient && window.CastleClient.shaderPackStatus) || "No shader pack loaded.");
+				box.innerHTML = status.split("\n").map(esc).join("<br>");
+			}
+			function runSettingAction(mod, setting) {
+				if (setting.action === "uploadShaderPack") {
+					uploadShaderPackFile();
+				} else if (setting.action === "clearShaderPack") {
+					clearShaderPack();
+				} else if (setting.action === "uploadMusic") {
+					uploadMusicFile();
+				} else if (setting.action === "playMusic") {
+					playCustomMusic(true);
+				} else if (setting.action === "upload") {
+					uploadSchematicFile();
+				} else if (setting.action === "layerUp") {
+					adjustSchematicLayerY(1);
+				} else if (setting.action === "layerDown") {
+					adjustSchematicLayerY(-1);
+				} else if (setting.action === "add") {
+					pushWaypointAction("add", 0, "");
+				} else if (setting.action) {
+					setSchematicAction(setting.action);
+				}
+			}
+			function beginKeyCapture(mod, setting, button) {
+				capturingKey = { mod: mod, setting: setting, button: button };
+				button.textContent = "Press a key...";
+				button.classList.add("castle-keybind-capturing");
+			}
+			function endKeyCapture() {
+				if (!capturingKey) return;
+				var cap = capturingKey;
+				var stored = parseInt(state[cap.mod.id + "." + cap.setting.key], 10);
+				cap.button.textContent = glfwName(isFinite(stored) ? stored : cap.setting.def);
+				cap.button.classList.remove("castle-keybind-capturing");
+				capturingKey = null;
+			}
+			function wpUnescape(value) {
+				return String(value == null ? "" : value).replace(/\\([\\tnr])/g, function (_, c) {
+					return c === "t" ? "\t" : (c === "n" ? "\n" : (c === "r" ? "\r" : "\\"));
+				});
+			}
+			function readWaypointRows() {
+				var raw = window.CastleClient && window.CastleClient.waypointData;
+				if (!raw) return [];
+				return String(raw).split("\n").filter(function (line) { return line.length > 0; }).map(function (line) {
+					var p = line.split("\t");
+					if (p.length < 11) return null;
+					return {
+						id: p[0], name: wpUnescape(p[1]), dimension: wpUnescape(p[2]),
+						x: p[3], y: p[4], z: p[5], color: p[6], icon: p[7],
+						death: p[8] === "1", beam: p[9] === "1", visible: p[10] === "1"
+					};
+				}).filter(function (row) { return !!row; });
+			}
+			function colorHex(argb) {
+				var value = (parseInt(argb, 16) >>> 0).toString(16);
+				while (value.length < 8) value = "0" + value;
+				return "#" + value.slice(2);
+			}
+			function shortDimension(dimension) {
+				var text = String(dimension || "");
+				var slash = text.indexOf(":");
+				return slash >= 0 ? text.slice(slash + 1) : text;
+			}
+			function refreshSchematicInfo() {
+				if (!settingsBody) return;
+				var box = settingsBody.querySelector('[data-castle-info="schematic"]');
+				if (!box) return;
+				var raw = String((window.CastleClient && window.CastleClient.schematicData) || "0");
+				var p = raw.split("\t");
+				var status = wpUnescape(p[14] || "");
+				if (p[0] !== "1") {
+					box.innerHTML = "<strong>No schematic loaded</strong>"
+						+ (status ? "<br>" + esc(status) : "")
+						+ "<br>Choose a .litematic, .schem or .nbt file with the button below.";
+					return;
+				}
+				box.innerHTML = "<strong>" + esc(wpUnescape(p[1] || "")) + "</strong>"
+					+ (p[2] ? " &middot; " + esc(wpUnescape(p[2])) : "")
+					+ "<br>Size " + esc(p[3] || "0") + " x " + esc(p[4] || "0") + " x " + esc(p[5] || "0")
+					+ "<br>Origin " + esc(p[6] || "0") + ", " + esc(p[7] || "0") + ", " + esc(p[8] || "0")
+					+ "<br>Dimension " + esc(wpUnescape(p[9] || ""))
+					+ "<br>Verified " + esc(p[10] || "0") + " / " + esc(p[11] || "0")
+					+ " &middot; missing " + esc(p[12] || "0") + " &middot; wrong " + esc(p[13] || "0")
+					+ (status ? "<br>" + esc(status) : "");
+			}
+			function refreshWaypointList() {
+				if (!settingsBody) return;
+				var list = settingsBody.querySelector('[data-castle-info="waypoints"]');
+				if (!list) return;
+				var raw = String((window.CastleClient && window.CastleClient.waypointData) || "");
+				if (raw === lastWaypointSignature) return;
+				if (document.activeElement && list.contains(document.activeElement)
+					&& document.activeElement.tagName === "INPUT") return;
+				lastWaypointSignature = raw;
+				list.innerHTML = "";
+				var rows = readWaypointRows();
+				if (rows.length === 0) {
+					var empty = document.createElement("div");
+					empty.className = "castle-waypoint-empty";
+					empty.textContent = "No waypoints yet. Press your add key in game, or use Add waypoint here.";
+					list.appendChild(empty);
+					return;
+				}
+				rows.forEach(function (row) {
+					var item = document.createElement("div");
+					item.className = "castle-waypoint-row";
+					var name = document.createElement("input");
+					name.className = "castle-waypoint-name";
+					name.type = "text";
+					name.value = row.name;
+					name.setAttribute("aria-label", "Waypoint name");
+					name.addEventListener("change", function () {
+						pushWaypointAction("rename", row.id, name.value);
+					});
+					var color = document.createElement("input");
+					color.className = "castle-waypoint-color";
+					color.type = "color";
+					color.value = colorHex(row.color);
+					color.setAttribute("aria-label", "Waypoint colour");
+					color.addEventListener("change", function () {
+						var rgb = parseInt(String(color.value || "#ffffff").replace("#", ""), 16);
+						pushWaypointAction("color", row.id, String((0xff000000 | rgb) | 0));
+					});
+					var remove = document.createElement("button");
+					remove.type = "button";
+					remove.className = "castle-waypoint-delete";
+					remove.textContent = "Delete";
+					remove.addEventListener("click", function () {
+						pushWaypointAction("delete", row.id, "");
+						item.remove();
+						lastWaypointSignature = null;
+					});
+					var meta = document.createElement("div");
+					meta.className = "castle-waypoint-meta";
+					meta.textContent = shortDimension(row.dimension) + " - " + row.x + ", " + row.y + ", " + row.z
+						+ (row.death ? " - death" : "");
+					item.appendChild(name);
+					item.appendChild(color);
+					item.appendChild(remove);
+					item.appendChild(meta);
+					list.appendChild(item);
+				});
+			}
+			function startSettingsRefresh(mod) {
+				stopSettingsRefresh();
+				settingsRefreshTimer = setInterval(function () {
+					if (!settingsMod || settingsMod !== mod) { stopSettingsRefresh(); return; }
+					if (mod.id === "schematics") refreshSchematicInfo();
+					if (mod.id === "shader-packs") refreshShaderPackInfo();
+					if (mod.id === "waypoints") refreshWaypointList();
+				}, 600);
+			}
+			function stopSettingsRefresh() {
+				if (settingsRefreshTimer) {
+					clearInterval(settingsRefreshTimer);
+					settingsRefreshTimer = null;
+				}
+			}
 			// Real mods first; the rest of the two-column grid is filled with
 			// empty placeholder boxes so the layout still scrolls.
-			var EMPTY_SLOTS = 10;
-
+			var CATEGORIES = [
+				["all", "All"],
+				["combat", "Combat"],
+				["movement", "Movement"],
+				["gui", "Gui"],
+				["fps", "FPS"],
+				["world", "World"],
+				["misc", "Misc"]
+			];
 			var BUILTIN_MODS = [
-				{ id: "fullbright", name: "Fullbright", flag: "fullbright",
+				{ id: "fullbright", name: "Fullbright", flag: "fullbright", category: "gui",
 					description: "Maxes out the lightmap past the vanilla gamma limit.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("fullbright", on); } },
-				{ id: "totem-counter", name: "Totem Counter", flag: "totemCounter",
+				{ id: "totem-counter", name: "Totem Counter", flag: "totemCounter", category: "gui",
 					description: "Shows how many totems you carry, in the top-left corner.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("totemCounter", on); } },
-				{ id: "keystrokes", name: "Keystrokes", flag: "keystrokes",
+				{ id: "keystrokes", name: "Keystrokes", flag: "keystrokes", category: "gui",
 					description: "Animated WASD, space bar, LMB/RMB CPS and FPS.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("keystrokes", on); } },
-				{ id: "appleskin", name: "AppleSkin", flag: "appleSkin",
+				{ id: "appleskin", name: "AppleSkin", flag: "appleSkin", category: "gui",
 					description: "Shows saturation on the hunger bar and in food tooltips.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("appleSkin", on); } },
-				{ id: "minimap", name: "Minimap", flag: "minimap",
+				{ id: "minimap", name: "Minimap", flag: "minimap", category: "gui",
 					description: "Xaero-style circular minimap with coordinates in the top-right corner.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("minimap", on); } },
-				{ id: "armor-hud", name: "Armor HUD", flag: "armorHud",
+				{ id: "armor-hud", name: "Armor HUD", flag: "armorHud", category: "gui",
 					description: "Shows your armor and durability next to the hotbar, like uku's Armor HUD.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("armorHud", on); } },
-				{ id: "chat-heads", name: "Chat Heads", flag: "chatHeads",
-					description: "Shows the sender's skin next to player chat messages.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("chatHeads", on); } },
-				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools",
+				{ id: "smaller-tools", name: "Smaller Tools", flag: "smallerTools", category: "combat",
 					description: "Shrinks the item in your first-person hand so it covers less of the screen.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("smallerTools", on); } },
-				{ id: "no-hurt-cam", name: "No Hurt Cam", flag: "noHurtCam",
+				{ id: "no-hurt-cam", name: "No Hurt Cam", flag: "noHurtCam", category: "combat",
 					description: "Stops the camera shake when you take damage.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("noHurtCam", on); } },
-				{ id: "freelook", name: "Freelook", flag: "freelook",
-					description: "Hold Left Alt to look around without turning your character. Release and your character turns to face where you were looking.",
-					enabled: false,
-					onToggle: function (on) { setModFlag("freelook", on); } },
-				{ id: "dynamic-fov", name: "Dynamic FOV", flag: "dynamicFov",
+				{ id: "dynamic-fov", name: "Dynamic FOV", flag: "dynamicFov", category: "movement",
 					description: "Lets sprinting and speed effects widen the field of view. Off locks the FOV.",
 					enabled: true,
 					onToggle: function (on) { setModFlag("dynamicFov", on); } },
-				{ id: "entity-culling", name: "Entity Culling", flag: "entityCulling",
+				{ id: "entity-culling", name: "Entity Culling", flag: "entityCulling", category: "fps",
 					description: "Skips distant and block-hidden entities before they are rendered.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("entityCulling", on); } },
-				{ id: "no-glint", name: "No Glint", flag: "noGlint",
+				{ id: "no-glint", name: "No Glint", flag: "noGlint", category: "fps",
 					description: "Removes the enchantment glint overlay from items and armor.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("noGlint", on); } },
-				{ id: "health-bars", name: "Health Bars", flag: "healthBars",
-					description: "Shows mob and player health above entities in view. Some servers consider health bars cheating; check their rules before using.",
+				{ id: "better-totems", name: "Better Totems", flag: "betterTotems", category: "combat",
+					description: "Makes the totem activation smaller and adjustable. Right-click for size and opacity.",
+					enabled: false,
+					settings: [
+						{ key: "size", label: "Size", type: "range", min: 0.25, max: 1.5, step: 0.05, def: 0.75, format: "percent" },
+						{ key: "opacity", label: "Opacity", type: "range", min: 0.1, max: 1.0, step: 0.05, def: 0.7, format: "percent" }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var size = parseFloat(values.size);
+						var opacity = parseFloat(values.opacity);
+						window.CastleClient.betterTotemsSize = isFinite(size) ? Math.max(0.25, Math.min(1.5, size)) : 0.75;
+						window.CastleClient.betterTotemsOpacity = isFinite(opacity) ? Math.max(0.1, Math.min(1.0, opacity)) : 0.7;
+					},
+					onToggle: function (on) { setModFlag("betterTotems", on); } },
+				{ id: "mace-3d", name: "3D Mace", flag: "mace3d", category: "combat",
+					description: "Uses the Mace but 3D model while held, with the normal model in the GUI, ground and item frames.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("mace3d", on); } },
+				{ id: "health-bars", name: "Health Indicators", flag: "healthBars", category: "combat",
+					description: "Shows hearts above mobs and players for their current health. Some servers consider health indicators cheating; check their rules before using.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("healthBars", on); } },
-				{ id: "visual-fps-boosts", name: "Visual FPS Boosts", flag: "visualFpsBoosts",
+				{ id: "visual-fps-boosts", name: "Visual FPS Boosts", flag: "visualFpsBoosts", category: "fps",
 					description: "Renders the world at 70% internal resolution and caps distant entities, particles and block entities. Biggest FPS gain; slightly softer image.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("visualFpsBoosts", on); } },
-				{ id: "smart-hitboxes", name: "Smart Hitboxes", flag: "smartHitboxes",
+				{ id: "smart-hitboxes", name: "Smart Hitboxes", flag: "smartHitboxes", category: "combat",
 					description: "Outlines only the entity under your crosshair, inside vanilla reach, instead of every entity. Some servers consider hitbox overlays cheating; check their rules before using.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("smartHitboxes", on); } },
-				{ id: "mouse-tweaks", name: "Mouse Tweaks", flag: "mouseTweaks",
+				{ id: "mouse-tweaks", name: "Mouse Tweaks", flag: "mouseTweaks", category: "misc",
 					description: "Scroll over an inventory slot to quick-move that stack, exactly like shift-clicking it.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("mouseTweaks", on); } },
-				{ id: "fast-crystals", name: "Crystal Optimizer", flag: "fastCrystals",
+				{ id: "fast-crystals", name: "Crystal Optimizer", flag: "fastCrystals", category: "combat",
 					description: "Removes a crystal you just hit from your screen immediately instead of waiting for the server, so the next one can be placed right away. Client-side only; the server still owns the explosion.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("fastCrystals", on); } },
-				{ id: "anchor-optimizer", name: "Anchor Optimizer", flag: "anchorOptimizer",
+				{ id: "anchor-optimizer", name: "Anchor Optimizer", flag: "anchorOptimizer", category: "combat",
 					description: "Removes a respawn anchor you just detonated from your screen immediately, so you can place a new one right away. Client-side only; the server still owns the explosion.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("anchorOptimizer", on); } },
-				{ id: "block-outline", name: "Block Outline", flag: "blockOutline",
+				{ id: "block-outline", name: "Block Outline", flag: "blockOutline", category: "gui",
 					description: "Draws the block under your crosshair with your own colour instead of vanilla black. Right-click this card to pick the colour.",
 					enabled: false,
 					settings: [{ key: "color", label: "Outline colour", type: "color", def: "#ffffff" }],
 					onSettings: function (values) { setModColor("blockOutlineColor", values.color); },
 					onToggle: function (on) { setModFlag("blockOutline", on); } },
-				{ id: "low-fire", name: "Low Fire", flag: "lowFire",
+				{ id: "low-fire", name: "Low Fire", flag: "lowFire", category: "combat",
 					description: "Lowers the first-person fire overlay so it covers less of the screen while you burn.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("lowFire", on); } },
-				{ id: "shulker-tooltips", name: "Shulker Tooltips", flag: "shulkerTooltips",
+				{ id: "more-tooltips", name: "More Tooltips", flag: "moreTooltips", category: "gui",
+					description: "Adds durability, hunger/saturation, max stack size and repair cost lines to item tooltips. Right-click to choose which lines show.",
+					enabled: false,
+					settings: [
+						{ key: "durability", label: "Durability", type: "checkbox", def: true },
+						{ key: "food", label: "Hunger and saturation", type: "checkbox", def: true },
+						{ key: "stackSize", label: "Max stack size", type: "checkbox", def: true },
+						{ key: "repairCost", label: "Repair cost", type: "checkbox", def: true }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.moreTooltipsDurability = !!values.durability;
+						window.CastleClient.moreTooltipsFood = !!values.food;
+						window.CastleClient.moreTooltipsStackSize = !!values.stackSize;
+						window.CastleClient.moreTooltipsRepairCost = !!values.repairCost;
+					},
+					onToggle: function (on) { setModFlag("moreTooltips", on); } },
+				{ id: "shulker-tooltips", name: "Shulker Tooltips", flag: "shulkerTooltips", category: "gui",
 					description: "Shows the full 9x3 contents grid when you hover a shulker box.",
 					enabled: false,
 					onToggle: function (on) { setModFlag("shulkerTooltips", on); } },
-				{ id: "schematics", name: "Schematics", flag: "schematics",
-					description: "Loads .litematic, .schem and .nbt builds as see-through ghosts. L load, K place, R turn, M mirror, arrows nudge, G ghosts, X unload.",
+				{ id: "schematics", name: "Schematics", flag: "schematics", category: "world",
+					description: "Uploads .litematic, .schem and .nbt builds as normal block previews with a blue outline. Loading is in the settings panel; place and turn start unbound. X unloads.",
 					enabled: false,
+					settings: [
+						{ key: "place", label: "Move to you", type: "keybind", def: -1 },
+						{ key: "turn", label: "Turn 90 degrees", type: "keybind", def: -1 },
+						{ key: "unload", label: "Unload", type: "keybind", def: 88 },
+						{ key: "layerUp", label: "Layer up", type: "keybind", def: 266 },
+						{ key: "layerDown", label: "Layer down", type: "keybind", def: 267 },
+						{ key: "singleLayer", label: "Single layer only", type: "checkbox", def: false },
+						{ key: "layerY", label: "Layer Y", type: "number", def: 64 },
+						{ key: "uploadFile", label: "Upload a schematic file", type: "button", action: "upload", buttonLabel: "Upload..." },
+						{ key: "placeHere", label: "Move the schematic to you", type: "button", action: "place", buttonLabel: "Place here" },
+						{ key: "unloadNow", label: "Unload the current schematic", type: "button", action: "unload", buttonLabel: "Unload" },
+						{ key: "layerUpButton", label: "Move the layer up one", type: "button", action: "layerUp", buttonLabel: "Layer up" },
+						{ key: "layerDownButton", label: "Move the layer down one", type: "button", action: "layerDown", buttonLabel: "Layer down" }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.schematicSingleLayer = !!values.singleLayer;
+						var y = parseInt(values.layerY, 10);
+						window.CastleClient.schematicLayerY = isFinite(y) ? y : 64;
+					},
 					onToggle: function (on) { setModFlag("schematics", on); } },
-				{ id: "waypoints", name: "Waypoints", flag: "waypoints",
-					description: "Named, coloured places in each world with distance, beams, edge arrows and minimap dots. N adds where you stand, U lists them.",
-					enabled: false,
+				{ id: "waypoints", name: "Waypoints", flag: "waypoints", category: "world",
+					description: "Named, coloured places in each world with distance, beams, edge arrows and minimap dots. N adds where you stand, U lists them. Right-click to rebind keys, rename, recolour or delete waypoints.",
+					enabled: true,
+					settings: [
+						{ key: "add", label: "Add waypoint", type: "keybind", def: 78 },
+						{ key: "list", label: "Open waypoint list", type: "keybind", def: 85 },
+						{ key: "addHere", label: "Add a waypoint here", type: "button", action: "add", buttonLabel: "Add here" }
+					],
 					onToggle: function (on) { setModFlag("waypoints", on); } },
-				{ id: "cinematic-shaders", name: "Cinematic Shaders", flag: "cinematicShaders",
-					description: "One depth-aware film-grade post pass: crispening, cool shadows, warm highlights and a soft vignette that leaves the sky alone.",
+				{ id: "no-fog", name: "No Fog", flag: "noFog", category: "world",
+					description: "Removes distance and fluid fog so the world stays clear.",
 					enabled: false,
-					onToggle: function (on) { setModFlag("cinematicShaders", on); } }
+					onToggle: function (on) { setModFlag("noFog", on); } },
+				{ id: "hitbox", name: "Hitbox", flag: "hitboxes", category: "combat",
+					description: "Forces vanilla entity hitboxes on, exactly like F3+B, without any extra rendering.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("hitboxes", on); } },
+				{ id: "password-hider", name: "Password Hider", flag: "passwordHider", category: "misc",
+					description: "Masks everything after /login or /register as * in the chat box. Spaces stay visible. On by default.",
+					enabled: true,
+					onToggle: function (on) { setModFlag("passwordHider", on); } },
+				{ id: "clear-weather", name: "Clear Weather", flag: "clearWeather", category: "world",
+					description: "Hides rain and snow client-side while leaving the server weather alone.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("clearWeather", on); } },
+				{ id: "auto-sprint", name: "Auto Sprint", flag: "autoSprint", category: "movement",
+					description: "Starts sprinting automatically whenever you move forward.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("autoSprint", on); } },
+				{ id: "toggle-sprint", name: "Toggle Sprint", flag: "toggleSprint", category: "movement",
+					description: "Turns the game's Sprint: Toggle setting on or off from here.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("toggleSprint", on); } },
+				{ id: "toggle-sneak", name: "Toggle Sneak", flag: "toggleCrouch", category: "movement",
+					description: "Turns the game's Sneak: Toggle setting on or off from here.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("toggleCrouch", on); } },
+				{ id: "cpvp-mode", name: "CPvP Mode", flag: "cpvpMode", category: "combat",
+					description: "Hides explosion particles, including the large blast, puffs, smoke and flash, for clearer crystal PvP. Client-side only.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("cpvpMode", on); } },
+				{ id: "combo-counter", name: "Combo Counter", flag: "comboCounter", category: "combat",
+					description: "Counts consecutive hits on entities. The count clears after a short pause.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("comboCounter", on); } },
+				{ id: "auto-gg", name: "AutoGG", flag: "autoGG", category: "misc",
+					description: "Sends a configurable message after common game-end messages. Right-click for the message and delay.",
+					enabled: false,
+					settings: [
+						{ key: "message", label: "Message", type: "text", def: "gg" },
+						{ key: "delay", label: "Delay (seconds)", type: "range", min: 0, max: 5, step: 0.5, def: 1 }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.autoGGMessage = String(values.message == null ? "gg" : values.message);
+						var delay = parseFloat(values.delay);
+						window.CastleClient.autoGGDelay = isFinite(delay) ? Math.max(0, Math.min(5, delay)) : 1;
+					},
+					onToggle: function (on) { setModFlag("autoGG", on); } },
+				{ id: "custom-font", name: "Custom Font", flag: "customFont", category: "misc",
+					description: "Replaces the default text font with a bundled font. Right-click to choose one.",
+					enabled: true,
+					settings: [
+						{ key: "font", label: "Font", type: "select", def: "montserrat",
+							options: [["montserrat", "Montserrat"], ["silkscreen", "Silkscreen"], ["vt323", "VT323"], ["press_start", "Press Start 2P"], ["vanilla", "Vanilla"]] }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.customFontName = values.font || "montserrat";
+					},
+					onToggle: function (on) { setModFlag("customFont", on); } },
+				{ id: "shader-packs", name: "Shader Packs", flag: "shaderPacks", category: "misc",
+					description: "Loads OptiFine/Iris shader packs. Select a bundled pack (Photon, Complementary, MakeUp or Solas) or upload a .zip; the selected pack renders the world, shadows and post-processing automatically.",
+					enabled: true,
+					settings: [
+						{ key: "upload", label: "Upload shader pack (.zip)", type: "button", action: "uploadShaderPack", buttonLabel: "Choose..." },
+						{ key: "clear", label: "Loaded shader", type: "button", action: "clearShaderPack", buttonLabel: "Clear" }
+					],
+					onSettings: function (values) {
+						if (!SHADERS_ENABLED) return;
+						if (!window.CastleClient) window.CastleClient = {};
+						// There is no separate test-render switch: selecting a pack renders it
+						// whenever the Shader Packs card itself is enabled.
+						window.CastleClient.shaderPackPreview = false;
+						window.CastleClient.shaderPackPipeline = state["shader-packs"] === undefined
+							? true : !!state["shader-packs"];
+					},
+					onToggle: function (on) {
+						setModFlag("shaderPacks", on);
+						if (SHADERS_ENABLED && window.CastleClient) {
+							window.CastleClient.shaderPackPipeline = !!on;
+						}
+					} },
+				{ id: "motion-blur", name: "Motion Blur", flag: "motionBlur", category: "misc",
+					description: "Blends each frame with the previous one for smooth camera motion and trails, with almost no FPS cost.",
+					enabled: false,
+					settings: [
+						{ key: "strength", label: "Blur strength", type: "range", min: 0.05, max: 0.95, step: 0.05, def: 0.35, format: "percent" }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var strength = parseFloat(values.strength);
+						window.CastleClient.motionBlurStrength = isFinite(strength) ? Math.max(0.05, Math.min(0.95, strength)) : 0.35;
+					},
+					onToggle: function (on) { setModFlag("motionBlur", on); } },
+				{ id: "tnt-timer", name: "TNT Timer", flag: "tntTimer", category: "misc",
+					description: "Shows each primed TNT's remaining fuse above it.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("tntTimer", on); } },
+				{ id: "clock", name: "Clock", flag: "clock", category: "gui",
+					description: "Shows the overworld time as HH:MM at the top of the screen.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("clock", on); } },
+				{ id: "auto-respawn", name: "Auto Respawn", flag: "autoRespawn", category: "misc",
+					description: "Sends the normal respawn request as soon as the death screen appears. Hardcore deaths are left alone.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("autoRespawn", on); } },
+				{ id: "custom-music", name: "Custom Music", flag: "customMusic", category: "misc",
+					description: "Upload an MP3 and replace Minecraft music while it plays. Right-click for file, volume and frequency.",
+					enabled: false,
+					settings: [
+						{ key: "frequency", label: "How often", type: "select", def: "constant",
+							options: [["constant", "Constant"], ["often", "Often"], ["never", "Never"]] },
+						{ key: "volume", label: "Volume", type: "range", min: 0.0, max: 1.0, step: 0.05, def: 0.7, format: "percent" },
+						{ key: "upload", label: "MP3 file", type: "button", action: "uploadMusic", buttonLabel: "Upload..." },
+						{ key: "play", label: "Play now", type: "button", action: "playMusic", buttonLabel: "Play" }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var volume = parseFloat(values.volume);
+						window.CastleClient.customMusicFrequency = values.frequency || "constant";
+						window.CastleClient.customMusicVolume = isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.7;
+						updateCustomMusic();
+					},
+					onToggle: function (on) { setModFlag("customMusic", on); updateCustomMusic(); } },
+				{ id: "creamy-keys", name: "Creamy Keys", flag: "creamyKeys", category: "misc",
+					description: "Soft keyboard and mouse clicks on physical input. Right-click for volume and device toggles.",
+					enabled: false,
+					settings: [
+						{ key: "volume", label: "Volume", type: "range", min: 0.0, max: 1.0, step: 0.05, def: 0.5, format: "percent" },
+						{ key: "keyboard", label: "Keyboard clicks", type: "checkbox", def: true },
+						{ key: "mouse", label: "Mouse clicks", type: "checkbox", def: true }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var volume = parseFloat(values.volume);
+						window.CastleClient.creamyKeysVolume = isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.5;
+						window.CastleClient.creamyKeysKeyboard = !!values.keyboard;
+						window.CastleClient.creamyKeysMouse = !!values.mouse;
+					},
+					onToggle: function (on) { setModFlag("creamyKeys", on); } },
+				{ id: "freelook", name: "Freelook", flag: "freelook", category: "misc",
+					description: "Hold or toggle a key to look around without turning. Right-click for the key, mode, camera and invert settings.",
+					enabled: true,
+					settings: [
+						{ key: "key", action: "freelook", label: "Freelook key", type: "keybind", def: 342 },
+						{ key: "mode", label: "Key", type: "select", def: "hold",
+							options: [["hold", "Hold"], ["toggle", "Toggle"]] },
+						{ key: "view", label: "Camera", type: "select", def: "back",
+							options: [["back", "Behind"], ["front", "In front"], ["first", "First person"]] },
+						{ key: "invert", label: "Invert up and down", type: "checkbox", def: false }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.freelookMode = values.mode === "toggle" ? 1 : 0;
+						window.CastleClient.freelookView = values.view === "front" ? 1 : (values.view === "first" ? 2 : 0);
+						window.CastleClient.freelookInvert = !!values.invert;
+					},
+					onToggle: function (on) { setModFlag("freelook", on); } },
+				{ id: "elytra-pitch", name: "Elytra Pitch", flag: "elytraPitch", category: "gui",
+					description: "Shows glide pitch, optimal-angle brackets and optional flight stats. Right-click for the full HUD and keybind settings.",
+					enabled: false,
+					settings: [
+						{ key: "position", label: "HUD position", type: "select", def: "bottom",
+							options: [["bottom", "Bottom"], ["middle", "Middle"], ["top", "Top"]] },
+						{ key: "optimal", label: "Optimal angle brackets", type: "checkbox", def: true },
+						{ key: "color", label: "Text colour", type: "color", def: "#ffffff" },
+						{ key: "shadow", label: "Text shadow", type: "checkbox", def: true },
+						{ key: "delimiter", label: "Delimiter", type: "text", def: "" },
+						{ key: "yaw", label: "Show yaw", type: "checkbox", def: false },
+						{ key: "altitude", label: "Show altitude", type: "checkbox", def: false },
+						{ key: "speed", label: "Show speed", type: "checkbox", def: false },
+						{ key: "direction", label: "Show direction", type: "checkbox", def: false },
+						{ key: "durability", label: "Show elytra durability", type: "checkbox", def: false },
+						{ key: "durabilityPercent", label: "Durability as percent", type: "checkbox", def: true },
+						{ key: "item", label: "Show elytra icon", type: "checkbox", def: false },
+						{ key: "ascend", label: "Ascend angle", type: "number", def: -40 },
+						{ key: "descend", label: "Descend angle", type: "number", def: 40 },
+						{ key: "glide", label: "Glide angle", type: "number", def: 0 },
+						{ key: "indicatorWidth", label: "Indicator width", type: "number", def: 5 },
+						{ key: "toggleHud", label: "Toggle HUD key", type: "keybind", action: "elytraPitch.toggleHud", def: 72 },
+						{ key: "lock", label: "Lock pitch key", type: "keybind", action: "elytraPitch.lock", def: 0 },
+						{ key: "snapAscend", label: "Snap ascend key", type: "keybind", action: "elytraPitch.snapAscend", def: 0 },
+						{ key: "snapDescend", label: "Snap descend key", type: "keybind", action: "elytraPitch.snapDescend", def: 0 },
+						{ key: "snapGlide", label: "Snap glide key", type: "keybind", action: "elytraPitch.snapGlide", def: 0 }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						window.CastleClient.elytraPitchPosition = values.position === "middle" ? 1 : (values.position === "top" ? 2 : 0);
+						window.CastleClient.elytraPitchOptimal = !!values.optimal;
+						setModColor("elytraPitchColor", values.color);
+						window.CastleClient.elytraPitchShadow = !!values.shadow;
+						window.CastleClient.elytraPitchDelimiter = String(values.delimiter == null ? "" : values.delimiter);
+						window.CastleClient.elytraPitchYaw = !!values.yaw;
+						window.CastleClient.elytraPitchAltitude = !!values.altitude;
+						window.CastleClient.elytraPitchSpeed = !!values.speed;
+						window.CastleClient.elytraPitchDirection = !!values.direction;
+						window.CastleClient.elytraPitchDurability = !!values.durability;
+						window.CastleClient.elytraPitchDurabilityPercent = !!values.durabilityPercent;
+						window.CastleClient.elytraPitchItem = !!values.item;
+						window.CastleClient.elytraPitchAscend = parseFloat(values.ascend) || 0;
+						window.CastleClient.elytraPitchDescend = parseFloat(values.descend) || 0;
+						window.CastleClient.elytraPitchGlide = parseFloat(values.glide) || 0;
+						window.CastleClient.elytraPitchIndicatorWidth = parseFloat(values.indicatorWidth) || 0;
+					},
+					onToggle: function (on) { setModFlag("elytraPitch", on); } },
+				{ id: "chat-shrink", name: "Chat Shrink", flag: "chatShrink", category: "gui",
+					description: "Resizes chat with a size bar. Right-click for the slider.",
+					enabled: false,
+					settings: [
+						{ key: "scale", label: "Chat size", type: "range", min: 0.5, max: 1.0, step: 0.05, def: 0.75, format: "percent" }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var scale = parseFloat(values.scale);
+						window.CastleClient.chatShrinkScale = isFinite(scale) ? Math.max(0.5, Math.min(1.0, scale)) : 0.75;
+					},
+					onToggle: function (on) { setModFlag("chatShrink", on); } },
+				{ id: "smooth-chat", name: "Smooth Chat", flag: "smoothChat", category: "gui",
+					description: "Animates new chat lines with a short slide and fade. On by default; right-click for speed and animation settings.",
+					enabled: true,
+					settings: [
+						{ key: "duration", label: "Animation time", type: "range", min: 0.05, max: 1.0, step: 0.05, def: 0.6 },
+						{ key: "slide", label: "Slide in", type: "checkbox", def: true },
+						{ key: "fade", label: "Fade in", type: "checkbox", def: true }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var duration = parseFloat(values.duration);
+						window.CastleClient.smoothChatDuration = isFinite(duration) ? duration : 0.6;
+						window.CastleClient.smoothChatSlide = !!values.slide;
+						window.CastleClient.smoothChatFade = !!values.fade;
+					},
+					onToggle: function (on) { setModFlag("smoothChat", on); } },
+				{ id: "easy-f3", name: "Easy F3", flag: "easyF3", category: "gui",
+					description: "Shows or hides the F3 debug overlay from here.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("easyF3", on); } },
+				{ id: "clear-chat", name: "Clear Chat", flag: "clearChat", category: "gui",
+					description: "Removes the dark box behind chat, like Incari's Clear Chat.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("clearChat", on); } },
+				{ id: "more-chat-history", name: "More Chat History", flag: "moreChatHistory", category: "misc",
+					description: "Keeps far more chat lines and command history instead of trimming at 100.",
+					enabled: false,
+					onToggle: function (on) { setModFlag("moreChatHistory", on); } },
+				{ id: "custom-scoreboard", name: "Custom Scoreboard", flag: "customScoreboard", category: "gui",
+					description: "Moves and scales the server scoreboard. Right-click for horizontal and vertical offsets and scale.",
+					enabled: true,
+					settings: [
+						{ key: "x", label: "Horizontal offset", type: "number", def: 0 },
+						{ key: "y", label: "Vertical offset", type: "number", def: 0 },
+						{ key: "scale", label: "Scale", type: "number", def: 1.0 }
+					],
+					onSettings: function (values) {
+						if (!window.CastleClient) window.CastleClient = {};
+						var x = parseInt(values.x, 10);
+						var y = parseInt(values.y, 10);
+						var scale = parseFloat(values.scale);
+						window.CastleClient.scoreboardX = isFinite(x) ? x : 0;
+						window.CastleClient.scoreboardY = isFinite(y) ? y : 0;
+						window.CastleClient.scoreboardScale = isFinite(scale) && scale > 0 ? scale : 1.0;
+					},
+					onToggle: function (on) { setModFlag("customScoreboard", on); } }
 			];
-
 			function render() {
 				if (!list) return;
+				syncVanillaToggleMods();
 				var visible = mods.filter(matches);
 				if (count) count.textContent = visible.length + " of " + mods.length;
 				if (visible.length === 0) {
@@ -404,67 +1671,539 @@
 						var now = !isEnabled(mod);
 						state[mod.id] = now;
 						save();
-						render();
 						try { if (typeof mod.onToggle === "function") mod.onToggle(now); } catch (e) { console.error("[CastleClient] mod toggle failed", e); }
+						render();
 						try {
 							window.dispatchEvent(new CustomEvent("castleclient:mod-toggle", { detail: { id: mod.id, enabled: now, mod: mod } }));
 						} catch (e) {}
 					});
 					list.appendChild(row);
 				});
-				if (!query) {
-					for (var i = 0; i < EMPTY_SLOTS; i++) {
-						var empty = document.createElement("div");
-						empty.className = "castle-mod-empty";
-						empty.setAttribute("aria-hidden", "true");
-						list.appendChild(empty);
+			}
+			function screenshotDb() {
+				if (screenshotDbPromise) return screenshotDbPromise;
+				screenshotDbPromise = new Promise(function (resolve, reject) {
+					if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB unavailable")); return; }
+					var request = indexedDB.open("castle-client-screenshots", 1);
+					request.onupgradeneeded = function () {
+						var db = request.result;
+						if (!db.objectStoreNames.contains("shots")) {
+							db.createObjectStore("shots", { keyPath: "id", autoIncrement: true });
+						}
+					};
+					request.onsuccess = function () { resolve(request.result); };
+					request.onerror = function () { reject(request.error); };
+				});
+				return screenshotDbPromise;
+			}
+			function loadShotRecords() {
+				return screenshotDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("shots", "readonly");
+						var request = tx.objectStore("shots").getAll();
+						request.onsuccess = function () { resolve(request.result || []); };
+						request.onerror = function () { reject(request.error); };
+					});
+				});
+			}
+			function saveShot(record) {
+				return screenshotDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("shots", "readwrite");
+						tx.objectStore("shots").put(record);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+			function deleteShot(id) {
+				return screenshotDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("shots", "readwrite");
+						tx.objectStore("shots").delete(id);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+			function storeScreenshot(width, height, rgbaBase64) {
+				try {
+					var binary = atob(rgbaBase64);
+					var bytes = new Uint8Array(binary.length);
+					for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+					var canvas = document.createElement("canvas");
+					canvas.width = width;
+					canvas.height = height;
+					var context = canvas.getContext("2d");
+					var imageData = context.createImageData(width, height);
+					imageData.data.set(bytes);
+					context.putImageData(imageData, 0, 0);
+					var record = {
+						name: "Screenshot " + new Date().toLocaleString(),
+						png: canvas.toDataURL("image/png"),
+						created: Date.now()
+					};
+					saveShot(record).then(function () {
+						if (screenshotsOpen) renderScreenshots();
+					}).catch(function (error) {
+						console.error("[CastleClient] could not store screenshot", error);
+					});
+				} catch (error) {
+					console.error("[CastleClient] could not encode screenshot", error);
+				}
+			}
+			function openScreenshots() {
+				if (!screenshotsRoot) return;
+				if (isOpen()) close();
+				screenshotsOpen = true;
+				screenshotsRoot.hidden = false;
+				screenshotsRoot.setAttribute("aria-hidden", "false");
+				try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+				renderScreenshots();
+			}
+			function closeScreenshots() {
+				if (!screenshotsRoot) return;
+				screenshotsOpen = false;
+				screenshotsRoot.hidden = true;
+				screenshotsRoot.setAttribute("aria-hidden", "true");
+			}
+			function renderScreenshots() {
+				if (!screenshotsBody) return;
+				screenshotsBody.innerHTML = '<div class="castle-shot-empty">Loading screenshots...</div>';
+				loadShotRecords().then(function (records) {
+					records.sort(function (a, b) { return (b.created || 0) - (a.created || 0); });
+					screenshotsBody.innerHTML = "";
+					if (!records.length) {
+						screenshotsBody.innerHTML = '<div class="castle-shot-empty">No screenshots yet.<br>Press F2 in game to take one.</div>';
+						return;
 					}
+					records.forEach(function (record) {
+						var row = document.createElement("div");
+						row.className = "castle-shot-row";
+						var image = document.createElement("img");
+						image.className = "castle-shot-thumb";
+						image.src = record.png;
+						image.alt = record.name || "Screenshot";
+						var info = document.createElement("div");
+						info.className = "castle-shot-info";
+						var name = document.createElement("input");
+						name.className = "castle-shot-name";
+						name.type = "text";
+						name.value = record.name || "Screenshot";
+						name.setAttribute("aria-label", "Screenshot name");
+						name.addEventListener("change", function () {
+							record.name = name.value.trim() || "Screenshot";
+							saveShot(record).catch(function (error) {
+								console.error("[CastleClient] could not rename screenshot", error);
+							});
+						});
+						var meta = document.createElement("div");
+						meta.className = "castle-shot-meta";
+						meta.textContent = record.created ? new Date(record.created).toLocaleString() : "";
+						var actions = document.createElement("div");
+						actions.className = "castle-shot-actions";
+						var download = document.createElement("button");
+						download.type = "button";
+						download.className = "castle-shot-button";
+						download.textContent = "Download";
+						download.addEventListener("click", function () {
+							var link = document.createElement("a");
+							link.href = record.png;
+							link.download = (record.name || "screenshot").replace(/[\\/:*?"<>|]+/g, "_") + ".png";
+							document.body.appendChild(link);
+							link.click();
+							link.remove();
+						});
+						var remove = document.createElement("button");
+						remove.type = "button";
+						remove.className = "castle-shot-button castle-shot-delete";
+						remove.textContent = "Delete";
+						remove.addEventListener("click", function () {
+							deleteShot(record.id).then(renderScreenshots).catch(function (error) {
+								console.error("[CastleClient] could not delete screenshot", error);
+							});
+						});
+						actions.appendChild(download);
+						actions.appendChild(remove);
+						info.appendChild(name);
+						info.appendChild(meta);
+						info.appendChild(actions);
+						row.appendChild(image);
+						row.appendChild(info);
+						screenshotsBody.appendChild(row);
+					});
+				}).catch(function (error) {
+					screenshotsBody.innerHTML = '<div class="castle-shot-empty">Screenshots are unavailable in this browser.</div>';
+					console.error("[CastleClient] could not load screenshots", error);
+				});
+			}
+			// --- Custom Music -------------------------------------------------
+			var customMusicAudio = null;
+			var customMusicUrl = null;
+			var customMusicTrackName = "";
+			var customMusicNextAt = 0;
+			var customMusicDbPromise = null;
+
+			function customMusicDb() {
+				if (customMusicDbPromise) return customMusicDbPromise;
+				customMusicDbPromise = new Promise(function (resolve, reject) {
+					if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB unavailable")); return; }
+					var request = indexedDB.open("castle-client-music", 1);
+					request.onupgradeneeded = function () {
+						var db = request.result;
+						if (!db.objectStoreNames.contains("tracks")) db.createObjectStore("tracks", { keyPath: "id" });
+					};
+					request.onsuccess = function () { resolve(request.result); };
+					request.onerror = function () { reject(request.error); };
+				});
+				return customMusicDbPromise;
+			}
+
+			function loadCustomMusicRecord() {
+				return customMusicDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var request = db.transaction("tracks", "readonly").objectStore("tracks").get("custom");
+						request.onsuccess = function () { resolve(request.result || null); };
+						request.onerror = function () { reject(request.error); };
+					});
+				});
+			}
+
+			function saveCustomMusicRecord(record) {
+				return customMusicDb().then(function (db) {
+					return new Promise(function (resolve, reject) {
+						var tx = db.transaction("tracks", "readwrite");
+						tx.objectStore("tracks").put(record);
+						tx.oncomplete = function () { resolve(); };
+						tx.onerror = function () { reject(tx.error); };
+					});
+				});
+			}
+
+			function customMusicVolume() {
+				var v = parseFloat(window.CastleClient && window.CastleClient.customMusicVolume);
+				return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7;
+			}
+
+			function customMusicFrequency() {
+				var v = window.CastleClient && window.CastleClient.customMusicFrequency;
+				return v === "often" || v === "never" ? v : "constant";
+			}
+
+			function customMusicEnabled() {
+				return !!(window.CastleClient && window.CastleClient.customMusic);
+			}
+
+			function setCustomMusicActive(active) {
+				if (!window.CastleClient) window.CastleClient = {};
+				window.CastleClient.customMusicActive = !!active;
+				refreshMusicInfo();
+			}
+
+			function setCustomMusicTrack(blob, name) {
+				if (customMusicAudio) {
+					try { customMusicAudio.pause(); } catch (e) {}
+					customMusicAudio.src = "";
+				}
+				if (customMusicUrl) {
+					try { URL.revokeObjectURL(customMusicUrl); } catch (e) {}
+				}
+				customMusicUrl = URL.createObjectURL(blob);
+				customMusicTrackName = name || "Custom track";
+				customMusicAudio = new Audio(customMusicUrl);
+				customMusicAudio.loop = false;
+				customMusicAudio.volume = customMusicVolume();
+				customMusicAudio.addEventListener("playing", function () { setCustomMusicActive(true); });
+				customMusicAudio.addEventListener("pause", function () { setCustomMusicActive(false); });
+				customMusicAudio.addEventListener("ended", customMusicEnded);
+				customMusicAudio.addEventListener("error", function () { setCustomMusicActive(false); });
+				customMusicNextAt = 0;
+				refreshMusicInfo();
+				updateCustomMusic();
+			}
+
+			function customMusicEnded() {
+				setCustomMusicActive(false);
+				if (!customMusicEnabled()) { customMusicNextAt = 0; return; }
+				var frequency = customMusicFrequency();
+				if (frequency === "constant") customMusicNextAt = Date.now() + 250;
+				else if (frequency === "often") customMusicNextAt = Date.now() + 90000;
+				else customMusicNextAt = 0;
+			}
+
+			function playCustomMusic(manual) {
+				if (!customMusicAudio || !customMusicEnabled()) return;
+				try {
+					if (customMusicAudio.ended || (customMusicAudio.duration && customMusicAudio.currentTime >= customMusicAudio.duration)) {
+						customMusicAudio.currentTime = 0;
+					}
+					customMusicAudio.volume = customMusicVolume();
+					customMusicNextAt = 0;
+					var promise = customMusicAudio.play();
+					if (promise && promise.catch) promise.catch(function () { setCustomMusicActive(false); });
+				} catch (e) {
+					setCustomMusicActive(false);
 				}
 			}
 
+			function stopCustomMusic() {
+				if (customMusicAudio) {
+					try { customMusicAudio.pause(); customMusicAudio.currentTime = 0; } catch (e) {}
+				}
+				customMusicNextAt = 0;
+				setCustomMusicActive(false);
+			}
+
+			function updateCustomMusic() {
+				if (!customMusicEnabled() || !customMusicAudio) {
+					stopCustomMusic();
+					return;
+				}
+				customMusicAudio.volume = customMusicVolume();
+				var frequency = customMusicFrequency();
+				if (frequency === "never") {
+					if (customMusicAudio.paused) customMusicNextAt = 0;
+					return;
+				}
+				if (customMusicAudio.paused) {
+					customMusicNextAt = Date.now();
+					customMusicTick();
+				}
+			}
+
+			function customMusicTick() {
+				if (!customMusicAudio) return;
+				customMusicAudio.volume = customMusicVolume();
+				if (!customMusicEnabled()) {
+					if (!customMusicAudio.paused) stopCustomMusic();
+					return;
+				}
+				if (customMusicFrequency() === "never") return;
+				if (customMusicAudio.paused && customMusicNextAt && Date.now() >= customMusicNextAt) {
+					playCustomMusic(false);
+				}
+			}
+
+			function uploadMusicFile() {
+				var input = document.createElement("input");
+				input.type = "file";
+				input.accept = ".mp3,audio/mpeg,audio/*";
+				input.style.position = "fixed";
+				input.style.left = "-9999px";
+				document.body.appendChild(input);
+				input.addEventListener("change", function () {
+					var file = input.files && input.files[0];
+					if (!file) { input.remove(); return; }
+					var name = file.name || "Custom track";
+					var apply = function () {
+						setCustomMusicTrack(file, name);
+						if (customMusicEnabled() && customMusicFrequency() !== "never") {
+							customMusicNextAt = Date.now();
+							customMusicTick();
+						}
+						refreshMusicInfo();
+					};
+					saveCustomMusicRecord({ id: "custom", name: name, blob: file }).then(apply).catch(function (error) {
+						console.error("[CastleClient] could not save music", error);
+						apply();
+					});
+					input.remove();
+				});
+				input.click();
+			}
+
+			function loadCustomMusicTrack() {
+				loadCustomMusicRecord().then(function (record) {
+					if (record && record.blob) setCustomMusicTrack(record.blob, record.name);
+				}).catch(function (error) {
+					console.error("[CastleClient] could not load custom music", error);
+				}).finally(refreshMusicInfo);
+			}
+
+			function refreshMusicInfo() {
+				var box = settingsBody && settingsBody.querySelector('[data-castle-info="music"]');
+				if (!box) return;
+				var text = customMusicTrackName ? ("Track: " + customMusicTrackName) : "No MP3 uploaded yet.";
+				if (customMusicAudio && !customMusicAudio.paused) text += " — playing";
+				box.textContent = text;
+			}
+
+			function renderSidebar() {
+				if (!sidebar) return;
+				sidebar.innerHTML = "";
+				CATEGORIES.forEach(function (entry) {
+					var button = document.createElement("button");
+					button.type = "button";
+					button.className = "castle-nav-item" + (category === entry[0] ? " castle-nav-selected" : "");
+					button.textContent = entry[1];
+					button.addEventListener("click", function () {
+						category = entry[0];
+						renderSidebar();
+						render();
+					});
+					sidebar.appendChild(button);
+				});
+			}
 			// Right-clicking a mod card opens its settings view, which replaces
-			// the list inside the same panel. Values are saved as they change.
+			// the list inside the same panel. Values are saved as they change;
+			// keybind rows capture the next key and store its GLFW code.
 			function openSettings(mod) {
 				if (!mod || !mod.settings || !settingsView) return;
+				stopSettingsRefresh();
 				settingsMod = mod;
+				lastWaypointSignature = null;
 				if (settingsTitle) settingsTitle.textContent = mod.name || mod.id;
 				settingsBody.innerHTML = "";
 				var values = settingsValues(mod);
 				mod.settings.forEach(function (setting) {
-					var row = document.createElement("label");
+					var type = setting.type || "text";
+					if (type === "button") {
+						var actionRow = document.createElement("div");
+						actionRow.className = "castle-setting-row";
+						var actionLabel = document.createElement("span");
+						actionLabel.className = "castle-setting-label";
+						actionLabel.textContent = setting.label || setting.key;
+						var actionButton = document.createElement("button");
+						actionButton.type = "button";
+						actionButton.className = "castle-setting-button";
+						actionButton.textContent = setting.buttonLabel || "Run";
+						actionButton.addEventListener("click", function () { runSettingAction(mod, setting); });
+						actionRow.appendChild(actionLabel);
+						actionRow.appendChild(actionButton);
+						settingsBody.appendChild(actionRow);
+						return;
+					}
+					var row = document.createElement("div");
 					row.className = "castle-setting-row";
 					var label = document.createElement("span");
 					label.className = "castle-setting-label";
 					label.textContent = setting.label || setting.key;
-					var input = document.createElement("input");
-					input.className = "castle-setting-input";
-					input.type = setting.type === "color" ? "color" : "text";
-					input.value = values[setting.key];
-					input.setAttribute("aria-label", setting.label || setting.key);
-					input.addEventListener("input", function () {
-						state[mod.id + "." + setting.key] = input.value;
-						save();
-						applySettings(mod);
-					});
-					row.appendChild(label);
-					row.appendChild(input);
+					if (type === "keybind") {
+						var keyButton = document.createElement("button");
+						keyButton.type = "button";
+						keyButton.className = "castle-setting-input castle-keybind";
+						var current = parseInt(values[setting.key], 10);
+						keyButton.textContent = glfwName(isFinite(current) ? current : setting.def);
+						keyButton.setAttribute("aria-label", setting.label || setting.key);
+						keyButton.setAttribute("data-castle-setting", setting.key);
+						keyButton.addEventListener("click", function (ev) {
+							ev.preventDefault();
+							beginKeyCapture(mod, setting, keyButton);
+						});
+						row.appendChild(label);
+						row.appendChild(keyButton);
+					} else if (type === "select") {
+						var select = document.createElement("select");
+						select.className = "castle-setting-input castle-setting-select";
+						(setting.options || []).forEach(function (option) {
+							var item = document.createElement("option");
+							item.value = option[0];
+							item.textContent = option[1];
+							select.appendChild(item);
+						});
+						select.value = values[setting.key];
+						select.setAttribute("aria-label", setting.label || setting.key);
+						select.setAttribute("data-castle-setting", setting.key);
+						select.addEventListener("change", function () { storeSetting(mod, setting, select.value); });
+						row.appendChild(label);
+						row.appendChild(select);
+					} else if (type === "checkbox") {
+						var check = document.createElement("input");
+						check.className = "castle-setting-check";
+						check.type = "checkbox";
+						check.checked = !!values[setting.key];
+						check.setAttribute("aria-label", setting.label || setting.key);
+						check.setAttribute("data-castle-setting", setting.key);
+						check.addEventListener("change", function () { storeSetting(mod, setting, check.checked); });
+						row.appendChild(label);
+						row.appendChild(check);
+					} else if (type === "range") {
+						var range = document.createElement("input");
+						range.className = "castle-setting-input castle-setting-range";
+						range.type = "range";
+						range.min = setting.min != null ? setting.min : 0;
+						range.max = setting.max != null ? setting.max : 1;
+						range.step = setting.step != null ? setting.step : 0.01;
+						range.value = values[setting.key];
+						range.setAttribute("aria-label", setting.label || setting.key);
+						range.setAttribute("data-castle-setting", setting.key);
+						var rangeValue = document.createElement("span");
+						rangeValue.className = "castle-setting-value";
+						var updateRangeValue = function () {
+							var n = parseFloat(range.value);
+							if (!isFinite(n)) { rangeValue.textContent = ""; return; }
+							rangeValue.textContent = setting.format === "percent"
+								? Math.round(n * 100) + "%"
+								: String(Math.round(n * 100) / 100);
+						};
+						updateRangeValue();
+						range.addEventListener("input", function () {
+							updateRangeValue();
+							storeSetting(mod, setting, range.value);
+						});
+						row.appendChild(label);
+						row.appendChild(range);
+						row.appendChild(rangeValue);
+					} else {
+						var input = document.createElement("input");
+						input.className = "castle-setting-input";
+						input.type = type === "color" ? "color" : (type === "number" ? "number" : "text");
+						input.value = values[setting.key];
+						input.setAttribute("aria-label", setting.label || setting.key);
+						input.setAttribute("data-castle-setting", setting.key);
+						input.addEventListener("input", function () { storeSetting(mod, setting, input.value); });
+						row.appendChild(label);
+						row.appendChild(input);
+					}
 					settingsBody.appendChild(row);
 				});
+				if (mod.id === "schematics") {
+					var schematicInfo = document.createElement("div");
+					schematicInfo.className = "castle-setting-info";
+					schematicInfo.setAttribute("data-castle-info", "schematic");
+					settingsBody.appendChild(schematicInfo);
+					refreshSchematicInfo();
+				}
+				if (mod.id === "shader-packs") {
+					var shaderList = document.createElement("div");
+					shaderList.className = "castle-shaderpack-list";
+					shaderList.setAttribute("data-castle-info", "shaderpack-list");
+					settingsBody.appendChild(shaderList);
+					var shaderInfo = document.createElement("div");
+					shaderInfo.className = "castle-setting-info";
+					shaderInfo.setAttribute("data-castle-info", "shaderpack");
+					settingsBody.appendChild(shaderInfo);
+					refreshShaderPackList();
+					initShaderPackLibrary();
+				}
+				if (mod.id === "custom-music") {
+					var musicInfo = document.createElement("div");
+					musicInfo.className = "castle-setting-info";
+					musicInfo.setAttribute("data-castle-info", "music");
+					settingsBody.appendChild(musicInfo);
+					refreshMusicInfo();
+				}
+				if (mod.id === "waypoints") {
+					var waypointList = document.createElement("div");
+					waypointList.setAttribute("data-castle-info", "waypoints");
+					settingsBody.appendChild(waypointList);
+					refreshWaypointList();
+				}
+				startSettingsRefresh(mod);
 				if (panel) panel.classList.add("castle-settings-open");
 				settingsView.hidden = false;
 				try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
 			}
-
 			function closeSettings() {
+				stopSettingsRefresh();
+				endKeyCapture();
 				if (!settingsView) return;
 				settingsView.hidden = true;
 				if (panel) panel.classList.remove("castle-settings-open");
 				settingsMod = null;
 				render();
 			}
-
 			function isOpen() { return !!root && root.classList.contains("castle-open"); }
-
 			function open() {
 				if (!root) return;
 				// Start each visit with the full list visible.
@@ -477,16 +2216,13 @@
 				// Release the game's pointer lock so the overlay is clickable.
 				try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
 			}
-
 			function close() {
 				if (!root) return;
 				root.classList.remove("castle-open");
 				root.setAttribute("aria-hidden", "true");
 				if (search && document.activeElement === search) search.blur();
 			}
-
 			function toggle() { if (isOpen()) close(); else open(); }
-
 			window.CastleClient = window.CastleClient || {};
 			// Seed the flags from storage before the game starts so saved mods
 			// come back on boot without waiting for the menu.
@@ -496,10 +2232,8 @@
 			window.CastleClient.appleSkin = state.appleskin === undefined ? false : !!state.appleskin;
 			window.CastleClient.minimap = state.minimap === undefined ? false : !!state.minimap;
 			window.CastleClient.armorHud = state["armor-hud"] === undefined ? false : !!state["armor-hud"];
-			window.CastleClient.chatHeads = state["chat-heads"] === undefined ? false : !!state["chat-heads"];
 			window.CastleClient.smallerTools = state["smaller-tools"] === undefined ? false : !!state["smaller-tools"];
 			window.CastleClient.noHurtCam = state["no-hurt-cam"] === undefined ? false : !!state["no-hurt-cam"];
-			window.CastleClient.freelook = state.freelook === undefined ? false : !!state.freelook;
 			window.CastleClient.dynamicFov = state["dynamic-fov"] === undefined ? true : !!state["dynamic-fov"];
 			window.CastleClient.entityCulling = state["entity-culling"] === undefined ? false : !!state["entity-culling"];
 			window.CastleClient.noGlint = state["no-glint"] === undefined ? false : !!state["no-glint"];
@@ -510,16 +2244,107 @@
 			window.CastleClient.blockOutline = state["block-outline"] === undefined ? false : !!state["block-outline"];
 			window.CastleClient.lowFire = state["low-fire"] === undefined ? false : !!state["low-fire"];
 			window.CastleClient.shulkerTooltips = state["shulker-tooltips"] === undefined ? false : !!state["shulker-tooltips"];
+			window.CastleClient.noFog = state["no-fog"] === undefined ? false : !!state["no-fog"];
+			window.CastleClient.hitboxes = state.hitbox === undefined ? false : !!state.hitbox;
+			window.CastleClient.passwordHider = state["password-hider"] === undefined ? true : !!state["password-hider"];
+			window.CastleClient.clearWeather = state["clear-weather"] === undefined ? false : !!state["clear-weather"];
+			window.CastleClient.autoSprint = state["auto-sprint"] === undefined ? false : !!state["auto-sprint"];
+			window.CastleClient.freelook = state.freelook === undefined ? true : !!state.freelook;
+			window.CastleClient.customScoreboard = state["custom-scoreboard"] === undefined ? true : !!state["custom-scoreboard"];
+			window.CastleClient.clearChat = state["clear-chat"] === undefined ? false : !!state["clear-chat"];
+			window.CastleClient.toggleSprint = state["toggle-sprint"] === undefined ? false : !!state["toggle-sprint"];
+			window.CastleClient.toggleCrouch = state["toggle-sneak"] === undefined ? false : !!state["toggle-sneak"];
+			window.CastleClient.chatShrink = state["chat-shrink"] === undefined ? false : !!state["chat-shrink"];
+			var chatScaleState = parseFloat(state["chat-shrink.scale"]);
+			window.CastleClient.chatShrinkScale = isFinite(chatScaleState) ? chatScaleState : 0.75;
+			window.CastleClient.easyF3 = state["easy-f3"] === undefined ? false : !!state["easy-f3"];
+			window.CastleClient.comboCounter = state["combo-counter"] === undefined ? false : !!state["combo-counter"];
+			window.CastleClient.tntTimer = state["tnt-timer"] === undefined ? false : !!state["tnt-timer"];
+			window.CastleClient.clock = state.clock === undefined ? false : !!state.clock;
+			window.CastleClient.creamyKeys = state["creamy-keys"] === undefined ? false : !!state["creamy-keys"];
+			var creamyVolume = parseFloat(state["creamy-keys.volume"]);
+			window.CastleClient.creamyKeysVolume = isFinite(creamyVolume) ? creamyVolume : 0.5;
+			window.CastleClient.creamyKeysKeyboard = state["creamy-keys.keyboard"] === undefined ? true : !!state["creamy-keys.keyboard"];
+			window.CastleClient.creamyKeysMouse = state["creamy-keys.mouse"] === undefined ? true : !!state["creamy-keys.mouse"];
+			window.CastleClient.betterTotems = state["better-totems"] === undefined ? false : !!state["better-totems"];
+			var totemSize = parseFloat(state["better-totems.size"]);
+			var totemOpacity = parseFloat(state["better-totems.opacity"]);
+			window.CastleClient.betterTotemsSize = isFinite(totemSize) ? totemSize : 0.75;
+			window.CastleClient.betterTotemsOpacity = isFinite(totemOpacity) ? totemOpacity : 0.7;
+			window.CastleClient.autoRespawn = state["auto-respawn"] === undefined ? false : !!state["auto-respawn"];
+			window.CastleClient.mace3d = state["mace-3d"] === undefined ? false : !!state["mace-3d"];
+			window.CastleClient.elytraPitch = state["elytra-pitch"] === undefined ? false : !!state["elytra-pitch"];
+			window.CastleClient.elytraPitchPosition = 0;
+			window.CastleClient.elytraPitchOptimal = true;
+			window.CastleClient.elytraPitchColor = -1;
+			window.CastleClient.elytraPitchShadow = true;
+			window.CastleClient.elytraPitchDelimiter = "";
+			window.CastleClient.elytraPitchYaw = false;
+			window.CastleClient.elytraPitchAltitude = false;
+			window.CastleClient.elytraPitchSpeed = false;
+			window.CastleClient.elytraPitchDirection = false;
+			window.CastleClient.elytraPitchDurability = false;
+			window.CastleClient.elytraPitchDurabilityPercent = true;
+			window.CastleClient.elytraPitchItem = false;
+			window.CastleClient.elytraPitchAscend = -40;
+			window.CastleClient.elytraPitchDescend = 40;
+			window.CastleClient.elytraPitchGlide = 0;
+			window.CastleClient.elytraPitchIndicatorWidth = 5;
+			window.CastleClient.autoGG = state["auto-gg"] === undefined ? false : !!state["auto-gg"];
+			window.CastleClient.autoGGMessage = state["auto-gg.message"] === undefined ? "gg" : String(state["auto-gg.message"]);
+			var autoGGDelay = parseFloat(state["auto-gg.delay"]);
+			window.CastleClient.autoGGDelay = isFinite(autoGGDelay) ? Math.max(0, Math.min(5, autoGGDelay)) : 1;
+			window.CastleClient.customFont = state["custom-font"] === undefined ? true : !!state["custom-font"];
+			var savedCustomFont = state["custom-font.font"];
+			if (savedCustomFont === undefined || savedCustomFont === "default" || savedCustomFont === "") {
+				savedCustomFont = "montserrat";
+				state["custom-font.font"] = savedCustomFont;
+				save();
+			}
+			window.CastleClient.customFontName = String(savedCustomFont);
+			window.CastleClient.cpvpMode = state["cpvp-mode"] === undefined ? false : !!state["cpvp-mode"];
+			window.CastleClient.moreChatHistory = state["more-chat-history"] === undefined ? false : !!state["more-chat-history"];
+			window.CastleClient.smoothChat = state["smooth-chat"] === undefined ? true : !!state["smooth-chat"];
+			var smoothChatDuration = parseFloat(state["smooth-chat.duration"]);
+			window.CastleClient.smoothChatDuration = isFinite(smoothChatDuration) ? smoothChatDuration : 0.6;
+			window.CastleClient.smoothChatSlide = state["smooth-chat.slide"] === undefined ? true : !!state["smooth-chat.slide"];
+			window.CastleClient.smoothChatFade = state["smooth-chat.fade"] === undefined ? true : !!state["smooth-chat.fade"];
+			window.CastleClient.shaderPacks = state["shader-packs"] === undefined ? true : !!state["shader-packs"];
+			window.CastleClient.shaderPackStatus = "No shader pack loaded.";
+			window.CastleClient.shaderPackUpload = null;
+			// No test-render switch: the card's own on/off state controls the pipeline.
+			window.CastleClient.shaderPackPreview = false;
+			window.CastleClient.shaderPackPipeline = state["shader-packs"] === undefined
+				? true : !!state["shader-packs"];
+			window.CastleClient.motionBlur = state["motion-blur"] === undefined ? false : !!state["motion-blur"];
+			var motionBlurStrength = parseFloat(state["motion-blur.strength"]);
+			window.CastleClient.motionBlurStrength = isFinite(motionBlurStrength) ? Math.max(0.05, Math.min(0.95, motionBlurStrength)) : 0.35;
+			window.CastleClient.moreTooltips = state["more-tooltips"] === undefined ? false : !!state["more-tooltips"];
+			window.CastleClient.moreTooltipsDurability = state["more-tooltips.durability"] === undefined ? true : !!state["more-tooltips.durability"];
+			window.CastleClient.moreTooltipsFood = state["more-tooltips.food"] === undefined ? true : !!state["more-tooltips.food"];
+			window.CastleClient.moreTooltipsStackSize = state["more-tooltips.stackSize"] === undefined ? true : !!state["more-tooltips.stackSize"];
+			window.CastleClient.moreTooltipsRepairCost = state["more-tooltips.repairCost"] === undefined ? true : !!state["more-tooltips.repairCost"];
+
+			window.CastleClient.customMusic = state["custom-music"] === undefined ? false : !!state["custom-music"];
+			window.CastleClient.customMusicFrequency = state["custom-music.frequency"] || "constant";
+			var customVolume = parseFloat(state["custom-music.volume"]);
+			window.CastleClient.customMusicVolume = isFinite(customVolume) ? customVolume : 0.7;
+			window.CastleClient.customMusicActive = false;
+			loadCustomMusicTrack();
+			setInterval(customMusicTick, 1000);
 			// Per-mod settings (currently the block outline colour) must be
 			// pushed before the game boots, not only when their panel is opened.
 			BUILTIN_MODS.forEach(function (mod) {
+				if (!SHADERS_ENABLED && mod.id === "shader-packs") return;
 				if (typeof mod.onSettings === "function") applySettings(mod);
 			});
 			window.CastleClient.smartHitboxes = state["smart-hitboxes"] === undefined ? false : !!state["smart-hitboxes"];
 			window.CastleClient.mouseTweaks = state["mouse-tweaks"] === undefined ? false : !!state["mouse-tweaks"];
 			window.CastleClient.schematics = state.schematics === undefined ? false : !!state.schematics;
-			window.CastleClient.waypoints = state.waypoints === undefined ? false : !!state.waypoints;
-			window.CastleClient.cinematicShaders = state["cinematic-shaders"] === undefined ? false : !!state["cinematic-shaders"];
+			window.CastleClient.waypoints = state.waypoints === undefined ? true : !!state.waypoints;
+			window.CastleClient.adjustSchematicLayerY = adjustSchematicLayerY;
+			window.CastleClient.storeScreenshot = storeScreenshot;
+			window.CastleClient.openScreenshots = openScreenshots;
 			window.CastleClient.mods = {
 				register: function (mod) {
 					if (!mod || !mod.id) return null;
@@ -552,21 +2377,29 @@
 				isOpen: isOpen
 			};
 			window.CastleClient.__modMenuInstalled = true;
-
 			function boot() {
 				root = document.getElementById("castle-mod-menu");
 				list = document.getElementById("castle-mod-list");
+				sidebar = document.getElementById("castle-mod-sidebar");
 				panel = document.getElementById("castle-mod-panel");
 				count = document.getElementById("castle-mod-count");
 				search = document.getElementById("castle-mod-search");
 				settingsView = document.getElementById("castle-mod-settings");
 				settingsTitle = document.getElementById("castle-mod-settings-title");
 				settingsBody = document.getElementById("castle-mod-settings-body");
+				screenshotsRoot = document.getElementById("castle-screenshots");
+				screenshotsBody = document.getElementById("castle-screenshots-body");
+				var screenshotsClose = document.getElementById("castle-screenshots-close");
+				if (screenshotsClose) screenshotsClose.addEventListener("click", function (ev) { ev.preventDefault(); closeScreenshots(); });
+				if (screenshotsRoot) screenshotsRoot.addEventListener("pointerdown", function (ev) {
+					if (ev.target === screenshotsRoot) closeScreenshots();
+				});
 				var back = document.getElementById("castle-mod-back");
 				if (back) back.addEventListener("click", function (ev) { ev.preventDefault(); closeSettings(); });
 				// Built-in mods come first; anything registered through
 				// CastleClient.mods.register() is appended after them.
 				BUILTIN_MODS.forEach(function (mod) {
+					if (!SHADERS_ENABLED && mod.id === "shader-packs") return;
 					if (!mods.some(function (existing) { return existing.id === mod.id; })) mods.push(mod);
 				});
 				if (search) {
@@ -583,17 +2416,57 @@
 				}, true);
 				// Restore the persisted state of every flag-backed mod on boot.
 				BUILTIN_MODS.forEach(function (mod) {
+					if (!SHADERS_ENABLED && mod.id === "shader-packs") return;
 					if (mod.flag) setModFlag(mod.flag, isEnabled(mod));
 				});
+				if (!SHADERS_ENABLED) {
+					window.CastleClient.shaderPacks = false;
+					window.CastleClient.shaderPackPreview = false;
+					window.CastleClient.shaderPackPipeline = false;
+				}
+				// Load the user's saved shader-pack list in the background so the card
+				// already has it when it is opened.
+				if (SHADERS_ENABLED) initShaderPackLibrary();
+				applyKeybinds();
+				renderSidebar();
 				render();
 			}
-
 			function isRightShift(ev) {
 				return ev.code === "ShiftRight" || (ev.key === "Shift" && ev.location === 2) || ev.keyCode === 344;
 			}
-
 			// Capture phase: the game must never see the menu key.
 			window.addEventListener("keydown", function (ev) {
+				if (screenshotsOpen) {
+					if (ev.key === "Escape" || ev.code === "Escape" || ev.keyCode === 27) {
+						ev.preventDefault();
+						ev.stopImmediatePropagation();
+						closeScreenshots();
+						return;
+					}
+					ev.stopImmediatePropagation();
+					return;
+				}
+				if (capturingKey) {
+					ev.preventDefault();
+					ev.stopImmediatePropagation();
+					if (ev.repeat) return;
+					swallowCaptureKeyup = true;
+					if (ev.key === "Escape" || ev.code === "Escape" || ev.keyCode === 27) {
+						endKeyCapture();
+						return;
+					}
+					var captured = eventToGlfw(ev);
+					if (!captured) return;
+					var cap = capturingKey;
+					state[cap.mod.id + "." + cap.setting.key] = captured;
+					save();
+					cap.button.textContent = glfwName(captured);
+					cap.button.classList.remove("castle-keybind-capturing");
+					capturingKey = null;
+					applySettings(cap.mod);
+					applyKeybinds();
+					return;
+				}
 				if (isRightShift(ev)) {
 					// The game pushes `typing` every frame while a text field (chat,
 					// sign, book, search box...) has focus: never steal the menu key
@@ -618,6 +2491,13 @@
 					ev.stopImmediatePropagation();
 					return;
 				}
+				if (isOpen() && panel && ev.target && panel.contains(ev.target)
+					&& (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA" || ev.target.tagName === "SELECT")) {
+					// Settings fields (rename boxes, colour/number inputs) must keep
+					// normal typing; the game's gameplay key handler would cancel it.
+					ev.stopImmediatePropagation();
+					return;
+				}
 				if (ev.key === "Escape" || ev.code === "Escape" || ev.keyCode === 27) {
 					if (isOpen()) {
 						ev.preventDefault();
@@ -629,13 +2509,27 @@
 				}
 			}, true);
 			window.addEventListener("keyup", function (ev) {
+				if (screenshotsOpen) {
+					ev.stopImmediatePropagation();
+					return;
+				}
+				if (isOpen() && panel && ev.target && panel.contains(ev.target)
+					&& (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA" || ev.target.tagName === "SELECT")) {
+					ev.stopImmediatePropagation();
+					return;
+				}
+				if (swallowCaptureKeyup) {
+					swallowCaptureKeyup = false;
+					ev.preventDefault();
+					ev.stopImmediatePropagation();
+					return;
+				}
 				if (isRightShift(ev) && swallowRightShift) {
 					swallowRightShift = false;
 					ev.preventDefault();
 					ev.stopImmediatePropagation();
 				}
 			}, true);
-
 			if (document.readyState === "loading") {
 				document.addEventListener("DOMContentLoaded", boot);
 			} else {
@@ -704,7 +2598,6 @@
 						serverWorker: window.location.search.indexOf("singlethread") < 0
 					};
 				}
-
 				function unlockAudio() {
 					try {
 						var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -718,7 +2611,6 @@
 						}
 					} catch(e) {}
 				}
-
 				// Java updates the early boot status and progress bar.
 				window.__eaglerBoot = function(pct, text) {
 					try {
@@ -730,7 +2622,6 @@
 						if(wrap) { wrap.style.visibility = "visible"; }
 					} catch(e) {}
 				};
-
 				var launched = false;
 				function startGame() {
 					if(launched) { return; }
@@ -781,20 +2672,17 @@
 							setTimeout(poll, 150);
 						})();
 				}
-
 				function beginLoad() {
 					var cd = document.getElementById("launch_countdown_screen");
 					if(cd && cd.parentNode) { cd.parentNode.removeChild(cd); }
 					// Let the early-load layer paint before synchronous startup.
 					setTimeout(startGame, 100);
 				}
-
 				window.addEventListener("load", function() {
 					if(window.location.href.indexOf("file:") === 0) {
 						alert("HTTP please, do not open this file locally, run a local HTTP server and load it via HTTP");
 						return;
 					}
-
 					// Unlock audio on the first user gesture.
 					function gestureUnlock() {
 						if(!window.__eaglerGesture) { window.__eaglerGesture = true; unlockAudio(); }
@@ -802,13 +2690,11 @@
 					window.addEventListener("mousedown", gestureUnlock, true);
 					window.addEventListener("keydown", gestureUnlock, true);
 					window.addEventListener("touchstart", gestureUnlock, true);
-
 					// Headless probes skip the countdown.
 					if(window.location.search.indexOf("autostart") >= 0) {
 						beginLoad();
 						return;
 					}
-
 					// Legacy launch countdown.
 					var launchInterval = -1;
 					var launchCounter = 1;
@@ -850,22 +2736,35 @@
 			</div>
 		</div>
 		<div id="game_frame" style="margin:0px;width:100%;height:100%;overflow:hidden;"></div>
-
 		<div id="castle-mod-menu" role="dialog" aria-modal="true" aria-label="Mods" aria-hidden="true">
 			<div id="castle-mod-panel">
 				<div id="castle-mod-header"><span>Mods</span><span id="castle-mod-count"></span></div>
-				<div id="castle-mod-search-wrap">
-					<input id="castle-mod-search" type="search" placeholder="Search mods..." autocomplete="off" spellcheck="false" aria-label="Search mods" />
-				</div>
-				<div id="castle-mod-list"></div>
-				<div id="castle-mod-settings" hidden>
-					<div id="castle-mod-settings-head">
-						<button id="castle-mod-back" type="button">&#8249; Back</button>
-						<span id="castle-mod-settings-title"></span>
+				<div id="castle-mod-body">
+					<div id="castle-mod-sidebar" aria-label="Mod categories"></div>
+					<div id="castle-mod-content">
+						<div id="castle-mod-search-wrap">
+							<input id="castle-mod-search" type="search" placeholder="Search mods..." autocomplete="off" spellcheck="false" aria-label="Search mods" />
+						</div>
+						<div id="castle-mod-list"></div>
+						<div id="castle-mod-settings" hidden>
+							<div id="castle-mod-settings-head">
+								<button id="castle-mod-back" type="button">&#8249; Back</button>
+								<span id="castle-mod-settings-title"></span>
+							</div>
+							<div id="castle-mod-settings-body"></div>
+						</div>
 					</div>
-					<div id="castle-mod-settings-body"></div>
 				</div>
 			</div>
 		</div>
-	</body>
+		<div id="castle-screenshots" role="dialog" aria-modal="true" aria-label="Screenshots" aria-hidden="true" hidden>
+		<div id="castle-screenshots-panel">
+			<div id="castle-screenshots-head">
+				<span>Screenshots</span>
+				<button id="castle-screenshots-close" type="button" aria-label="Close screenshots">&times;</button>
+			</div>
+			<div id="castle-screenshots-body"></div>
+		</div>
+	</div>
+</body>
 </html>

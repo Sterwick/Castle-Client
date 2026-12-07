@@ -7,6 +7,7 @@ import com.mojang.blaze3d.platform.Window;
 import com.mojang.datafixers.util.Pair;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -66,6 +67,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
@@ -129,6 +131,18 @@ public class Hud {
    private static final Identifier HEART_VEHICLE_CONTAINER_SPRITE = Identifier.withDefaultNamespace("hud/heart/vehicle_container");
    private static final Identifier HEART_VEHICLE_FULL_SPRITE = Identifier.withDefaultNamespace("hud/heart/vehicle_full");
    private static final Identifier HEART_VEHICLE_HALF_SPRITE = Identifier.withDefaultNamespace("hud/heart/vehicle_half");
+   // Castle Client: Health Indicators' world-space hearts.
+   private static final Identifier INDICATOR_HEART_CONTAINER = Identifier.withDefaultNamespace("hud/heart/container");
+   private static final Identifier INDICATOR_HEART_FULL = Identifier.withDefaultNamespace("hud/heart/full");
+   private static final Identifier INDICATOR_HEART_HALF = Identifier.withDefaultNamespace("hud/heart/half");
+   private static final Identifier INDICATOR_HEART_POISONED_FULL = Identifier.withDefaultNamespace("hud/heart/poisoned_full");
+   private static final Identifier INDICATOR_HEART_POISONED_HALF = Identifier.withDefaultNamespace("hud/heart/poisoned_half");
+   private static final Identifier INDICATOR_HEART_WITHERED_FULL = Identifier.withDefaultNamespace("hud/heart/withered_full");
+   private static final Identifier INDICATOR_HEART_WITHERED_HALF = Identifier.withDefaultNamespace("hud/heart/withered_half");
+   private static final Identifier INDICATOR_HEART_FROZEN_FULL = Identifier.withDefaultNamespace("hud/heart/frozen_full");
+   private static final Identifier INDICATOR_HEART_FROZEN_HALF = Identifier.withDefaultNamespace("hud/heart/frozen_half");
+   private static final Identifier INDICATOR_HEART_ABSORBING_FULL = Identifier.withDefaultNamespace("hud/heart/absorbing_full");
+   private static final Identifier INDICATOR_HEART_ABSORBING_HALF = Identifier.withDefaultNamespace("hud/heart/absorbing_half");
    private static final Identifier VIGNETTE_LOCATION = Identifier.withDefaultNamespace("textures/misc/vignette.png");
    public static final Identifier NAUSEA_LOCATION = Identifier.withDefaultNamespace("textures/misc/nausea.png");
    private static final Identifier SPYGLASS_SCOPE_LOCATION = Identifier.withDefaultNamespace("textures/misc/spyglass_scope.png");
@@ -301,8 +315,11 @@ public class Hud {
             int castleHudTop = this.extractCastleKeystrokes(graphics);
             this.extractCastleTotemCounter(graphics, castleHudTop == 0 ? 3 : castleHudTop + 3);
             this.extractCastleMinimap(graphics, deltaTracker);
-            this.extractCastleSchematicHud(graphics, castleHudTop == 0 ? 3 : castleHudTop + 3);
             net.minecraft.client.castle.waypoints.WaypointManager.INSTANCE.extractHud(graphics);
+            this.extractCastleClock(graphics);
+            this.extractCastleComboCounter(graphics);
+            this.extractCastleTntTimers(graphics);
+            net.minecraft.client.castle.elytra.ElytraPitch.INSTANCE.extractHud(graphics);
             this.extractCastleHealthBars(graphics);
             this.extractEffects(graphics, deltaTracker);
             this.extractBossOverlay(graphics, deltaTracker);
@@ -1117,64 +1134,6 @@ public class Hud {
    }
 
    /**
-    * Castle Client: Schematics panel. Shows what file is loaded, where it stands,
-    * the verify progress and the top few materials still missing. The ghosts
-    * themselves are drawn by the level renderer.
-    */
-   private void extractCastleSchematicHud(final GuiGraphicsExtractor graphics, final int top) {
-      if (!CastleClientBridge.isSchematicsEnabled()) {
-         return;
-      }
-
-      net.minecraft.client.castle.schematics.SchematicManager manager =
-         net.minecraft.client.castle.schematics.SchematicManager.INSTANCE;
-      if (!manager.isLoaded()) {
-         return;
-      }
-
-      java.util.List<net.minecraft.client.castle.schematics.SchematicManager.MaterialLine> materials =
-         manager.materials(this.minecraft.player);
-      Font font = this.getFont();
-      int x = 4;
-      int y = top + 14;
-      int width = 186;
-      int height = 40 + Math.min(materials.size(), 6) * 10;
-      graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0x8055AAFF);
-      graphics.fill(x, y, x + width, y + height, 0x90000000);
-
-      int textY = y + 3;
-      graphics.text(font, manager.name(), x + 4, textY, 0xFFFFFFFF, false);
-      textY += 10;
-
-      boolean sameDimension = manager.isInCurrentDimension(this.minecraft);
-      String where = sameDimension
-         ? manager.originX() + " " + manager.originY() + " " + manager.originZ()
-         : "in " + manager.dimensionName() + " (K to move)";
-      graphics.text(font, where, x + 4, textY, sameDimension ? 0xFFB8C2CC : 0xFFFFAA55, false);
-      textY += 10;
-
-      String progress = manager.correct() + "/" + manager.total() + "  " + Math.round(manager.progress() * 100.0F) + "%";
-      graphics.text(font, progress, x + 4, textY, 0xFF9CFF4D, false);
-      textY += 10;
-
-      int barWidth = width - 8;
-      graphics.fill(x + 4, textY, x + 4 + barWidth, textY + 3, 0xFF2C333A);
-      graphics.fill(x + 4, textY, x + 4 + Math.round(barWidth * manager.progress()), textY + 3, 0xFF4DFF7A);
-      textY += 6;
-
-      String counts = "missing " + manager.missing() + "   wrong " + manager.wrong() + "   extra " + manager.extra();
-      graphics.text(font, counts, x + 4, textY, 0xFFE0B060, false);
-      textY += 10;
-
-      for (int i = 0; i < materials.size() && i < 6; i++) {
-         net.minecraft.client.castle.schematics.SchematicManager.MaterialLine line = materials.get(i);
-         String label = line.name() + " x" + line.needed();
-         graphics.text(font, label, x + 4, textY, line.enough() ? 0xFF9CFF4D : 0xFFE0B060, false);
-         textY += 10;
-      }
-   }
-
-   /**
     * Castle Client: Armor HUD mod, reproducing the default look of uku's Armor
     * HUD: a vanilla-hotbar-style strip attached to the left of the hotbar with
     * the four armor slots, empty-slot icons, item durability bars and a red
@@ -1185,6 +1144,88 @@ public class Hud {
     * space and draws a small bar above each one, including other players.
     * Occlusion is ignored, which is why some servers treat this as cheating.
     */
+   private void extractCastleClock(final GuiGraphicsExtractor graphics) {
+      if (!CastleClientBridge.getCastleBoolean("clock") || this.minecraft.level == null) {
+         return;
+      }
+
+      long dayTime = Math.floorMod(this.minecraft.level.getOverworldClockTime(), 24000L);
+      int hours = (int)((dayTime / 1000L + 6L) % 24L);
+      int minutes = (int)(dayTime % 1000L * 60L / 1000L);
+      String label = String.format(Locale.ROOT, "%02d:%02d", hours, minutes);
+      Font font = this.getFont();
+      int x = graphics.guiWidth() / 2 - font.width(label) / 2;
+      graphics.fill(x - 4, 2, x + font.width(label) + 4, 13, 0x90000000);
+      graphics.text(font, label, x, 4, 0xFFFFFFFF, true);
+   }
+
+   private void extractCastleComboCounter(final GuiGraphicsExtractor graphics) {
+      if (!CastleClientBridge.getCastleBoolean("comboCounter")) {
+         return;
+      }
+
+      int count = net.minecraft.client.castle.combo.ComboCounter.count();
+      if (count <= 0) {
+         return;
+      }
+
+      String label = count + " COMBO";
+      Font font = this.getFont();
+      int x = graphics.guiWidth() / 2 - font.width(label) / 2;
+      int y = graphics.guiHeight() - 64;
+      graphics.fill(x - 4, y - 2, x + font.width(label) + 4, y + 10, 0x90000000);
+      graphics.text(font, label, x, y, count >= 10 ? 0xFFFFD23A : 0xFFFFFFFF, true);
+   }
+
+   private void extractCastleTntTimers(final GuiGraphicsExtractor graphics) {
+      if (!CastleClientBridge.getCastleBoolean("tntTimer") || this.minecraft.level == null || this.minecraft.player == null) {
+         return;
+      }
+
+      Camera camera = this.minecraft.gameRenderer.mainCamera();
+      Vec3 cameraPos = camera.position();
+      float yaw = camera.yRot() * Mth.DEG_TO_RAD;
+      float pitch = camera.xRot() * Mth.DEG_TO_RAD;
+      double forwardX = -Mth.sin(yaw) * Mth.cos(pitch);
+      double forwardY = -Mth.sin(pitch);
+      double forwardZ = Mth.cos(yaw) * Mth.cos(pitch);
+      int screenWidth = graphics.guiWidth();
+      int screenHeight = graphics.guiHeight();
+      Font font = this.getFont();
+
+      for (Entity entity : this.minecraft.level.entitiesForRendering()) {
+         if (!(entity instanceof PrimedTnt tnt) || tnt.isInvisible()) {
+            continue;
+         }
+
+         double dx = tnt.getX() - cameraPos.x();
+         double dy = tnt.getY() + tnt.getBbHeight() * 0.75 - cameraPos.y();
+         double dz = tnt.getZ() - cameraPos.z();
+         if (dx * dx + dy * dy + dz * dz > 64.0 * 64.0 || dx * forwardX + dy * forwardY + dz * forwardZ <= 0.05) {
+            continue;
+         }
+
+         Vec3 screen = this.minecraft.gameRenderer.projectPointToScreen(
+            new Vec3(tnt.getX(), tnt.getY() + tnt.getBbHeight() + 0.35, tnt.getZ())
+         );
+         if (screen.z < -1.0 || screen.z > 1.0) {
+            continue;
+         }
+
+         int fuse = tnt.getFuse();
+         String label = fuse < 20 ? String.format(Locale.ROOT, "%.1fs", Math.max(0, fuse) / 20.0F)
+            : Integer.toString((fuse + 19) / 20) + "s";
+         int x = (int)Math.round((screen.x * 0.5 + 0.5) * screenWidth) - font.width(label) / 2;
+         int y = (int)Math.round((0.5 - screen.y * 0.5) * screenHeight);
+         if (x < -40 || x > screenWidth + 40 || y < -20 || y > screenHeight + 20) {
+            continue;
+         }
+         int color = fuse <= 20 ? 0xFFFF5555 : 0xFFFFD23A;
+         graphics.fill(x - 3, y - 1, x + font.width(label) + 3, y + 9, 0x90000000);
+         graphics.text(font, label, x, y, color, true);
+      }
+   }
+
    private void extractCastleHealthBars(final GuiGraphicsExtractor graphics) {
       if (!CastleClientBridge.isHealthBarsEnabled() || this.minecraft.level == null || this.minecraft.player == null) {
          return;
@@ -1199,8 +1240,9 @@ public class Hud {
       double forwardZ = Mth.cos(yaw) * Mth.cos(pitch);
       int screenWidth = graphics.guiWidth();
       int screenHeight = graphics.guiHeight();
-      int barWidth = 36;
-      int barHeight = 4;
+      int heartSize = 9;
+      int heartStep = 8;
+      int heartsPerRow = 10;
 
       for (Entity entity : this.minecraft.level.entitiesForRendering()) {
          if (!(entity instanceof LivingEntity living)
@@ -1231,22 +1273,62 @@ public class Hud {
 
          int centerX = (int)Math.round((screen.x * 0.5 + 0.5) * screenWidth);
          int top = (int)Math.round((0.5 - screen.y * 0.5) * screenHeight);
-         if (centerX < -barWidth || centerX > screenWidth + barWidth || top < -barHeight || top > screenHeight + barHeight) {
+         if (centerX < -80 || centerX > screenWidth + 80 || top < -80 || top > screenHeight + 80) {
             continue;
          }
 
-         int left = centerX - barWidth / 2;
-         float ratio = Mth.clamp(living.getHealth() / living.getMaxHealth(), 0.0F, 1.0F);
-         int fillWidth = Math.max(1, Math.round(barWidth * ratio));
-         int fillColor = ratio >= 0.66F ? 0xFF37D24B : ratio >= 0.33F ? 0xFFFFD23A : 0xFFE14444;
-         int healthValue = (int)Math.ceil(living.getHealth());
-         String label = Integer.toString(healthValue);
-         Font font = this.getFont();
+         float health = Math.max(0.0F, living.getHealth());
+         float absorption = Math.max(0.0F, living.getAbsorptionAmount());
+         int healthHearts = Math.max(1, Mth.ceil(living.getMaxHealth() / 2.0F));
+         int absorptionHearts = Mth.ceil(absorption / 2.0F);
+         int totalHearts = healthHearts + absorptionHearts;
+         if (totalHearts <= 0) {
+            continue;
+         }
 
-         graphics.fill(left - 1, top - 1, left + barWidth + 1, top + barHeight + 1, 0xB0000000);
-         graphics.fill(left, top, left + barWidth, top + barHeight, 0xFF3A0C0C);
-         graphics.fill(left, top, left + fillWidth, top + barHeight, fillColor);
-         graphics.text(font, label, centerX - font.width(label) / 2, top - 10, fillColor, true);
+         boolean poisoned = living.hasEffect(MobEffects.POISON);
+         boolean withered = living.hasEffect(MobEffects.WITHER);
+         boolean frozen = living.getTicksFrozen() > 0;
+         Identifier full = poisoned ? INDICATOR_HEART_POISONED_FULL
+            : withered ? INDICATOR_HEART_WITHERED_FULL
+            : frozen ? INDICATOR_HEART_FROZEN_FULL
+            : INDICATOR_HEART_FULL;
+         Identifier half = poisoned ? INDICATOR_HEART_POISONED_HALF
+            : withered ? INDICATOR_HEART_WITHERED_HALF
+            : frozen ? INDICATOR_HEART_FROZEN_HALF
+            : INDICATOR_HEART_HALF;
+         int fullHealth = Math.min(healthHearts, (int)Math.floor(health / 2.0F));
+         boolean halfHealth = healthHearts > fullHealth && health - fullHealth * 2.0F >= 0.5F;
+         int fullAbsorption = Math.min(absorptionHearts, (int)Math.floor(absorption / 2.0F));
+         boolean halfAbsorption = absorptionHearts > fullAbsorption && absorption - fullAbsorption * 2.0F >= 0.5F;
+
+         for (int row = 0; row < (totalHearts + heartsPerRow - 1) / heartsPerRow; row++) {
+            int first = row * heartsPerRow;
+            int count = Math.min(heartsPerRow, totalHearts - first);
+            int rowWidth = count * heartStep + 1;
+            int left = centerX - rowWidth / 2;
+            int y = top - 4 - row * 10;
+
+            for (int col = 0; col < count; col++) {
+               int index = first + col;
+               int x = left + col * heartStep;
+               if (index < healthHearts) {
+                  graphics.blitSprite(RenderPipelines.GUI_TEXTURED, INDICATOR_HEART_CONTAINER, x, y, heartSize, heartSize);
+                  if (index < fullHealth) {
+                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, full, x, y, heartSize, heartSize);
+                  } else if (index == fullHealth && halfHealth) {
+                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, half, x, y, heartSize, heartSize);
+                  }
+               } else {
+                  int absorptionIndex = index - healthHearts;
+                  if (absorptionIndex < fullAbsorption) {
+                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, INDICATOR_HEART_ABSORBING_FULL, x, y, heartSize, heartSize);
+                  } else if (absorptionIndex == fullAbsorption && halfAbsorption) {
+                     graphics.blitSprite(RenderPipelines.GUI_TEXTURED, INDICATOR_HEART_ABSORBING_HALF, x, y, heartSize, heartSize);
+                  }
+               }
+            }
+         }
       }
    }
 
@@ -1449,6 +1531,23 @@ public class Hud {
    }
 
    private void displayScoreboardSidebar(final GuiGraphicsExtractor graphics, final Objective objective) {
+      boolean castleCustom = CastleClientBridge.isCustomScoreboardEnabled();
+      if (castleCustom) {
+         float scale = CastleClientBridge.getCastleScoreboardScale();
+         float offsetX = CastleClientBridge.getCastleScoreboardX();
+         float offsetY = CastleClientBridge.getCastleScoreboardY();
+         if (net.minecraft.client.castle.scoreboard.CustomScoreboardLayout.useCastleSmpDefaults(this.minecraft)) {
+            scale = net.minecraft.client.castle.scoreboard.CustomScoreboardLayout.CASTLE_SMP_SCALE;
+            offsetX = net.minecraft.client.castle.scoreboard.CustomScoreboardLayout.CASTLE_SMP_X;
+            offsetY = net.minecraft.client.castle.scoreboard.CustomScoreboardLayout.CASTLE_SMP_Y;
+         }
+         graphics.pose().pushMatrix();
+         graphics.pose().translate(offsetX, offsetY);
+         graphics.pose().translate(graphics.guiWidth(), 0.0F);
+         graphics.pose().scale(scale, scale);
+         graphics.pose().translate(-graphics.guiWidth(), 0.0F);
+      }
+      try {
       Scoreboard scoreboard = objective.getScoreboard();
       NumberFormat objectiveScoreFormat = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
 
@@ -1497,6 +1596,11 @@ public class Hud {
          int y = bottom - (entriesCount - i) * 9;
          graphics.text(this.getFont(), e.name, left, y, -1, false);
          graphics.text(this.getFont(), e.score, right - e.scoreWidth, y, -1, false);
+      }
+      } finally {
+         if (castleCustom) {
+            graphics.pose().popMatrix();
+         }
       }
    }
 

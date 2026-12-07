@@ -1,22 +1,60 @@
 package net.minecraft.client.castle.schematics;
 
+import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.IndexType;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.QuadInstance;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.lax1dude.eaglercraft.v1_8.EagRuntime;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
-import net.lax1dude.eaglercraft.v1_8.internal.FileChooserResult;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.StagedVertexBuffer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockQuadOutput;
+import net.minecraft.client.renderer.block.BlockStateModelSet;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
+import net.minecraft.client.renderer.block.MovingBlockRenderState;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -27,63 +65,46 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4fStack;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Castle Client's Schematics mod: loads a build from a file, places it in the world, draws
- * the blocks that are still missing as see-through ghosts, verifies what is already there,
- * and keeps a material list for the HUD.
+ * each missing block's real model with a blue outline, verifies what is already there, and
+ * keeps a material list.
  *
- * <p>Controls, all in game with no screen open:
- * <ul>
- *    <li><b>L</b> choose a file, <b>K</b> move it to you, <b>X</b> unload it</li>
- *    <li><b>R</b> turn, <b>M</b> mirror, <b>G</b> toggle ghosts</li>
- *    <li>Arrow keys nudge on X/Z, Page Up/Down nudge on Y</li>
- * </ul>
+ * <p>Loading is done from the mod's right-click settings panel ("Upload schematic"),
+ * so there is no in-game load key. The remaining controls are <b>K</b> place and
+ * <b>X</b> unload, plus the layer keys; place and turn start unbound and every
+ * action can be rebound from the same panel.
  */
-public final class SchematicManager {
+public final class SchematicManager implements SchematicGhostRenderer.Source {
 
    public static final SchematicManager INSTANCE = new SchematicManager();
 
-   private static final int KEY_LOAD = 76;
-   private static final int KEY_PLACE = 75;
-   private static final int KEY_TURN = 82;
-   private static final int KEY_MIRROR = 77;
-   private static final int KEY_GHOSTS = 71;
+   private static final int KEY_PLACE = -1;
+   private static final int KEY_TURN = -1;
    private static final int KEY_UNLOAD = 88;
-   private static final int KEY_LEFT = 263;
-   private static final int KEY_RIGHT = 262;
-   private static final int KEY_UP = 265;
-   private static final int KEY_DOWN = 264;
-   private static final int KEY_PAGE_UP = 266;
-   private static final int KEY_PAGE_DOWN = 267;
+   private static final int KEY_LAYER_UP = 266;
+   private static final int KEY_LAYER_DOWN = 267;
 
    private static final int VERIFY_BUDGET = 8192;
-   private static final int MAX_GHOSTS = 2048;
-   private static final int GHOST_SCAN_BUDGET = 65536;
-   private static final long GHOST_REBUILD_MS = 400L;
+   private static final long PREVIEW_REBUILD_MIN_MS = 1000L;
    private static final long MATERIAL_REBUILD_MS = 1000L;
 
    private @Nullable Schematic schematic;
    private @Nullable SchematicPlacement placement;
-   private boolean ghosts = true;
-   private int range = 48;
-   private boolean waitingForFile;
+   private int range = 96;
 
-   private boolean lastLoad;
    private boolean lastPlace;
    private boolean lastTurn;
-   private boolean lastMirror;
-   private boolean lastGhosts;
    private boolean lastUnload;
-   private boolean lastLeft;
-   private boolean lastRight;
-   private boolean lastUp;
-   private boolean lastDown;
-   private boolean lastPageUp;
-   private boolean lastPageDown;
+   private boolean lastLayerUp;
+   private boolean lastLayerDown;
 
    private int verifyCursor;
    private int passCorrect;
@@ -100,16 +121,19 @@ public final class SchematicManager {
    private int wrongState;
    private int extra;
 
-   private final long[] ghostPositions = new long[MAX_GHOSTS];
-   private final byte[] ghostKinds = new byte[MAX_GHOSTS];
-   private int ghostCount;
-   private long ghostBuiltAt;
+   private final SchematicGhostRenderer ghostRenderer = new SchematicGhostRenderer();
+   private long ghostRevision = 1L;
+   private boolean singleLayer;
+   private int layerY = 64;
+   private final BlockPos.MutableBlockPos ghostPos = new BlockPos.MutableBlockPos();
 
    private List<MaterialLine> materialCache = Collections.emptyList();
    private long materialBuiltAt;
 
    private String status = "";
    private long statusUntil;
+   private String lastPublishedStatus;
+   private long lastPublishedAt;
 
    private SchematicManager() {
    }
@@ -199,10 +223,6 @@ public final class SchematicManager {
       return total <= 0 ? 1.0F : Math.min(1.0F, (float)this.correct / total);
    }
 
-   public boolean ghosts() {
-      return this.ghosts;
-   }
-
    public int range() {
       return this.range;
    }
@@ -285,6 +305,18 @@ public final class SchematicManager {
    }
 
    public void tick(final Minecraft minecraft) {
+      this.handleSettingsActions(minecraft);
+      this.pollUpload(minecraft);
+      this.publishStatus();
+
+      boolean singleLayer = CastleClientBridge.isCastleSchematicSingleLayer();
+      int layerY = CastleClientBridge.getCastleSchematicLayerY();
+      if (singleLayer != this.singleLayer || layerY != this.layerY) {
+         this.singleLayer = singleLayer;
+         this.layerY = layerY;
+         this.ghostRevision++;
+      }
+
       if (!CastleClientBridge.isSchematicsEnabled()) {
          this.captureKeys(minecraft);
          return;
@@ -292,141 +324,139 @@ public final class SchematicManager {
 
       if (minecraft.gui.screen() != null) {
          this.captureKeys(minecraft);
-         this.pollFileChooser(minecraft);
          return;
       }
 
-      boolean load = key(minecraft, KEY_LOAD);
-      boolean place = key(minecraft, KEY_PLACE);
-      boolean turn = key(minecraft, KEY_TURN);
-      boolean mirror = key(minecraft, KEY_MIRROR);
-      boolean ghosts = key(minecraft, KEY_GHOSTS);
-      boolean unload = key(minecraft, KEY_UNLOAD);
-      boolean left = key(minecraft, KEY_LEFT);
-      boolean right = key(minecraft, KEY_RIGHT);
-      boolean up = key(minecraft, KEY_UP);
-      boolean down = key(minecraft, KEY_DOWN);
-      boolean pageUp = key(minecraft, KEY_PAGE_UP);
-      boolean pageDown = key(minecraft, KEY_PAGE_DOWN);
+      boolean place = key(minecraft, "schematics.place", KEY_PLACE);
+      boolean turn = key(minecraft, "schematics.turn", KEY_TURN);
+      boolean unload = key(minecraft, "schematics.unload", KEY_UNLOAD);
+      boolean layerUp = key(minecraft, "schematics.layerUp", KEY_LAYER_UP);
+      boolean layerDown = key(minecraft, "schematics.layerDown", KEY_LAYER_DOWN);
 
-      if (load && !this.lastLoad) {
-         this.chooseFile(minecraft);
-      }
       if (place && !this.lastPlace) {
          this.placeHere(minecraft);
       }
       if (turn && !this.lastTurn) {
          this.turn(minecraft);
       }
-      if (mirror && !this.lastMirror) {
-         this.mirror(minecraft);
-      }
-      if (ghosts && !this.lastGhosts) {
-         this.ghosts = !this.ghosts;
-         this.ghostBuiltAt = 0L;
-      }
       if (unload && !this.lastUnload) {
          this.unload(minecraft);
       }
-      if (left && !this.lastLeft) {
-         this.nudge(minecraft, -1, 0, 0);
+      if (layerUp && !this.lastLayerUp) {
+         CastleClientBridge.adjustCastleSchematicLayerY(1);
       }
-      if (right && !this.lastRight) {
-         this.nudge(minecraft, 1, 0, 0);
-      }
-      if (up && !this.lastUp) {
-         this.nudge(minecraft, 0, 0, -1);
-      }
-      if (down && !this.lastDown) {
-         this.nudge(minecraft, 0, 0, 1);
-      }
-      if (pageUp && !this.lastPageUp) {
-         this.nudge(minecraft, 0, 1, 0);
-      }
-      if (pageDown && !this.lastPageDown) {
-         this.nudge(minecraft, 0, -1, 0);
+      if (layerDown && !this.lastLayerDown) {
+         CastleClientBridge.adjustCastleSchematicLayerY(-1);
       }
 
-      this.lastLoad = load;
       this.lastPlace = place;
       this.lastTurn = turn;
-      this.lastMirror = mirror;
-      this.lastGhosts = ghosts;
       this.lastUnload = unload;
-      this.lastLeft = left;
-      this.lastRight = right;
-      this.lastUp = up;
-      this.lastDown = down;
-      this.lastPageUp = pageUp;
-      this.lastPageDown = pageDown;
-
-      this.pollFileChooser(minecraft);
+      this.lastLayerUp = layerUp;
+      this.lastLayerDown = layerDown;
 
       if (this.schematic != null && this.placement != null && minecraft.level != null) {
          if (this.placement.dimension().equals(minecraft.level.dimension())) {
             this.verifyTick(minecraft);
-            this.ghostTick(minecraft);
          }
       }
    }
 
-   private void captureKeys(final Minecraft minecraft) {
-      this.lastLoad = key(minecraft, KEY_LOAD);
-      this.lastPlace = key(minecraft, KEY_PLACE);
-      this.lastTurn = key(minecraft, KEY_TURN);
-      this.lastMirror = key(minecraft, KEY_MIRROR);
-      this.lastGhosts = key(minecraft, KEY_GHOSTS);
-      this.lastUnload = key(minecraft, KEY_UNLOAD);
-      this.lastLeft = key(minecraft, KEY_LEFT);
-      this.lastRight = key(minecraft, KEY_RIGHT);
-      this.lastUp = key(minecraft, KEY_UP);
-      this.lastDown = key(minecraft, KEY_DOWN);
-      this.lastPageUp = key(minecraft, KEY_PAGE_UP);
-      this.lastPageDown = key(minecraft, KEY_PAGE_DOWN);
+   private void handleSettingsActions(final Minecraft minecraft) {
+      String action;
+      while ((action = CastleClientBridge.takeCastleSchematicAction()) != null && !action.isEmpty()) {
+         switch (action) {
+            case "place":
+               this.placeHere(minecraft);
+               break;
+            case "unload":
+               this.unload(minecraft);
+               break;
+            default:
+               break;
+         }
+      }
    }
 
-   private static boolean key(final Minecraft minecraft, final int key) {
-      return InputConstants.isKeyDown(minecraft.getWindow(), key);
-   }
-
-   private void chooseFile(final Minecraft minecraft) {
-      if (minecraft.level == null || minecraft.player == null) {
-         this.setStatus("Join a world before loading a schematic");
+   private void pollUpload(final Minecraft minecraft) {
+      String upload = CastleClientBridge.takeCastleSchematicUpload();
+      if (upload == null || upload.isEmpty()) {
          return;
       }
 
-      EagRuntime.displayFileChooser(".litematic,.schem,.nbt", "litematic,schem,nbt");
-      this.waitingForFile = true;
-      this.setStatus("Choose a .litematic, .schem or .nbt file");
-   }
-
-   private void pollFileChooser(final Minecraft minecraft) {
-      if (!this.waitingForFile) {
+      int tab = upload.indexOf('\t');
+      if (tab <= 0) {
+         this.setStatus("Could not read the uploaded file");
          return;
       }
 
-      FileChooserResult result;
+      String fileName = upload.substring(0, tab);
       try {
-         result = EagRuntime.getFileChooserResult();
-      } catch (RuntimeException exception) {
-         this.waitingForFile = false;
-         return;
-      }
-
-      if (result == null) {
-         return;
-      }
-
-      this.waitingForFile = false;
-      try {
-         this.load(minecraft, result.fileName, result.fileData);
+         byte[] data = Base64.getDecoder().decode(upload.substring(tab + 1));
+         this.load(minecraft, fileName, data);
       } catch (SchematicException exception) {
          this.setStatus("Could not load: " + exception.getMessage());
+      } catch (IllegalArgumentException exception) {
+         this.setStatus("Could not decode the uploaded file");
       } catch (RuntimeException exception) {
          this.setStatus("Could not load: " + exception.getClass().getSimpleName());
-      } finally {
-         EagRuntime.clearFileChooserResult();
       }
+   }
+
+   /**
+    * Sends the loaded schematic's file, size, origin, dimension and progress to
+    * the web settings panel. The panel polls the frame loop, so this is cheap.
+    */
+   private void publishStatus() {
+      long now = Util.getMillis();
+      if (now - this.lastPublishedAt < 250L) {
+         return;
+      }
+      this.lastPublishedAt = now;
+
+      String current = this.status();
+      StringBuilder builder = new StringBuilder();
+      builder.append(this.isLoaded() ? '1' : '0')
+         .append('\t').append(encodeField(this.name()))
+         .append('\t').append(encodeField(this.format()))
+         .append('\t').append(this.sizeX())
+         .append('\t').append(this.sizeY())
+         .append('\t').append(this.sizeZ())
+         .append('\t').append(this.originX())
+         .append('\t').append(this.originY())
+         .append('\t').append(this.originZ())
+         .append('\t').append(encodeField(this.dimensionName()))
+         .append('\t').append(this.correct())
+         .append('\t').append(this.total())
+         .append('\t').append(this.missing())
+         .append('\t').append(this.wrong())
+         .append('\t').append(encodeField(current == null ? "" : current));
+
+      String data = builder.toString();
+      if (!data.equals(this.lastPublishedStatus)) {
+         this.lastPublishedStatus = data;
+         CastleClientBridge.setCastleSchematicStatus(data);
+      }
+   }
+
+   private static String encodeField(final @Nullable String value) {
+      if (value == null) {
+         return "";
+      }
+      return value.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r");
+   }
+
+   private void captureKeys(final Minecraft minecraft) {
+      this.lastPlace = key(minecraft, "schematics.place", KEY_PLACE);
+      this.lastTurn = key(minecraft, "schematics.turn", KEY_TURN);
+      this.lastUnload = key(minecraft, "schematics.unload", KEY_UNLOAD);
+      this.lastLayerUp = key(minecraft, "schematics.layerUp", KEY_LAYER_UP);
+      this.lastLayerDown = key(minecraft, "schematics.layerDown", KEY_LAYER_DOWN);
+   }
+
+   private static boolean key(final Minecraft minecraft, final String action, final int fallback) {
+      int code = CastleClientBridge.getCastleKeybind(action, fallback);
+      return code > 0 && InputConstants.isKeyDown(minecraft.getWindow(), code);
    }
 
    private void load(final Minecraft minecraft, final String fileName, final byte[] fileData) throws SchematicException {
@@ -441,7 +471,7 @@ public final class SchematicManager {
          loaded, minecraft.level.dimension(), minecraft.player.getBlockX(), minecraft.player.getBlockY(), minecraft.player.getBlockZ()
       );
       this.resetVerifier();
-      this.ghostBuiltAt = 0L;
+      this.ghostRevision++;
       this.materialBuiltAt = 0L;
       this.setStatus(
          "Loaded " + loaded.name() + " (" + loaded.sizeX() + "x" + loaded.sizeY() + "x" + loaded.sizeZ() + ", " + loaded.total() + " blocks)"
@@ -458,7 +488,6 @@ public final class SchematicManager {
          this.placement.setDimension(minecraft.level.dimension());
       }
       this.resetVerifier();
-      this.ghostBuiltAt = 0L;
       this.setStatus("Moved the schematic to you");
    }
 
@@ -469,29 +498,7 @@ public final class SchematicManager {
 
       this.placement.turn(1);
       this.resetVerifier();
-      this.ghostBuiltAt = 0L;
       this.setStatus("Turned 90 degrees");
-   }
-
-   private void mirror(final Minecraft minecraft) {
-      if (this.placement == null) {
-         return;
-      }
-
-      this.placement.mirror((this.placement.mirror() + 1) % 3);
-      this.resetVerifier();
-      this.ghostBuiltAt = 0L;
-      this.setStatus(this.placement.mirror() == SchematicPlacement.MIRROR_NONE ? "Mirror off" : "Mirrored");
-   }
-
-   private void nudge(final Minecraft minecraft, final int dx, final int dy, final int dz) {
-      if (this.placement == null) {
-         return;
-      }
-
-      this.placement.nudge(dx, dy, dz);
-      this.resetVerifier();
-      this.ghostBuiltAt = 0L;
    }
 
    private void unload(final Minecraft minecraft) {
@@ -501,7 +508,7 @@ public final class SchematicManager {
 
       this.schematic = null;
       this.placement = null;
-      this.ghostCount = 0;
+      this.ghostRevision++;
       this.materialCache = Collections.emptyList();
       this.materialBuiltAt = 0L;
       this.resetVerifier();
@@ -533,6 +540,7 @@ public final class SchematicManager {
       int paletteSize = this.schematic == null ? 0 : this.schematic.paletteSize();
       this.passCorrectByPalette = new int[paletteSize];
       this.correctByPalette = new int[paletteSize];
+      this.ghostRevision++;
    }
 
    private void verifyTick(final Minecraft minecraft) {
@@ -584,11 +592,19 @@ public final class SchematicManager {
 
       if (this.verifyCursor >= volume) {
          this.verifyCursor = 0;
+         boolean changed = this.correct != this.passCorrect
+            || this.missing != this.passMissing
+            || this.wrongBlock != this.passWrongBlock
+            || this.wrongState != this.passWrongState
+            || this.extra != this.passExtra;
          this.correct = this.passCorrect;
          this.missing = this.passMissing;
          this.wrongBlock = this.passWrongBlock;
          this.wrongState = this.passWrongState;
          this.extra = this.passExtra;
+         if (changed) {
+            this.ghostRevision++;
+         }
          System.arraycopy(this.passCorrectByPalette, 0, this.correctByPalette, 0, this.passCorrectByPalette.length);
          Arrays.fill(this.passCorrectByPalette, 0);
          this.passCorrect = 0;
@@ -601,163 +617,20 @@ public final class SchematicManager {
       }
    }
 
-   private void ghostTick(final Minecraft minecraft) {
-      if (this.schematic == null || this.placement == null || minecraft.level == null || minecraft.player == null) {
-         this.ghostCount = 0;
-         return;
-      }
-
-      if (!this.ghosts) {
-         this.ghostCount = 0;
-         return;
-      }
-
-      long now = Util.getMillis();
-      if (now - this.ghostBuiltAt < GHOST_REBUILD_MS) {
-         return;
-      }
-      this.ghostBuiltAt = now;
-      this.ghostCount = 0;
-
-      int localPlayerX = minecraft.player.getBlockX() - this.placement.originX();
-      int localPlayerY = minecraft.player.getBlockY() - this.placement.originY();
-      int localPlayerZ = minecraft.player.getBlockZ() - this.placement.originZ();
-      int sectionRadius = (this.range >> 4) + 1;
-      int playerSectionX = localPlayerX >> 4;
-      int playerSectionY = localPlayerY >> 4;
-      int playerSectionZ = localPlayerZ >> 4;
-      int sectionsX = this.schematic.sectionsX();
-      int sectionsY = this.schematic.sectionsY();
-      int sectionsZ = this.schematic.sectionsZ();
-
-      List<Integer> sections = new ArrayList<>();
-      for (int sy = Math.max(0, playerSectionY - sectionRadius); sy <= Math.min(sectionsY - 1, playerSectionY + sectionRadius); sy++) {
-         for (int sz = Math.max(0, playerSectionZ - sectionRadius); sz <= Math.min(sectionsZ - 1, playerSectionZ + sectionRadius); sz++) {
-            for (int sx = Math.max(0, playerSectionX - sectionRadius); sx <= Math.min(sectionsX - 1, playerSectionX + sectionRadius); sx++) {
-               int sectionIndex = (sy * sectionsZ + sz) * sectionsX + sx;
-               if (this.schematic.sectionCount(sectionIndex) > 0) {
-                  sections.add(sectionIndex);
-               }
-            }
-         }
-      }
-
-      sections.sort((a, b) -> Integer.compare(sectionDistanceSq(a, sectionsX, sectionsZ, localPlayerX, localPlayerY, localPlayerZ),
-         sectionDistanceSq(b, sectionsX, sectionsZ, localPlayerX, localPlayerY, localPlayerZ)));
-
-      int sizeX = this.schematic.sizeX();
-      int sizeY = this.schematic.sizeY();
-      int sizeZ = this.schematic.sizeZ();
-      int rangeSq = this.range * this.range;
-      int scanned = 0;
-
-      for (int sectionIndex : sections) {
-         if (this.ghostCount >= MAX_GHOSTS || scanned >= GHOST_SCAN_BUDGET) {
-            break;
-         }
-
-         int sy = sectionIndex / (sectionsX * sectionsZ);
-         int remainder = sectionIndex % (sectionsX * sectionsZ);
-         int sz = remainder / sectionsX;
-         int sx = remainder % sectionsX;
-
-         for (int ly = 0; ly < 16; ly++) {
-            int y = (sy << 4) + ly;
-            if (y >= sizeY) {
-               break;
-            }
-            for (int lz = 0; lz < 16; lz++) {
-               int z = (sz << 4) + lz;
-               if (z >= sizeZ) {
-                  break;
-               }
-               for (int lx = 0; lx < 16; lx++) {
-                  int x = (sx << 4) + lx;
-                  if (x >= sizeX) {
-                     break;
-                  }
-                  int paletteIndex = this.schematic.paletteIndexAt(x, y, z);
-                  if (paletteIndex == 0) {
-                     continue;
-                  }
-
-                  int worldX = this.placement.worldX(x, z);
-                  int worldY = this.placement.worldY(y);
-                  int worldZ = this.placement.worldZ(x, z);
-                  int dx = worldX - minecraft.player.getBlockX();
-                  int dy = worldY - minecraft.player.getBlockY();
-                  int dz = worldZ - minecraft.player.getBlockZ();
-                  if (dx * dx + dy * dy + dz * dz > rangeSq) {
-                     continue;
-                  }
-
-                  scanned++;
-                  BlockPos pos = new BlockPos(worldX, worldY, worldZ);
-                  if (!minecraft.level.isLoaded(pos)) {
-                     continue;
-                  }
-
-                  BlockState expected = this.schematic.palette().get(paletteIndex);
-                  BlockState actual = minecraft.level.getBlockState(pos);
-                  if (expected.isAir()) {
-                     if (!actual.isAir()) {
-                        this.addGhost(pos, 4);
-                     }
-                  } else if (actual == expected) {
-                     // Correct: nothing to draw.
-                  } else if (actual.isAir()) {
-                     this.addGhost(pos, 1);
-                  } else if (actual.getBlock() != expected.getBlock()) {
-                     this.addGhost(pos, 2);
-                  } else {
-                     this.addGhost(pos, 3);
-                  }
-
-                  if (this.ghostCount >= MAX_GHOSTS || scanned >= GHOST_SCAN_BUDGET) {
-                     break;
-                  }
-               }
-               if (this.ghostCount >= MAX_GHOSTS || scanned >= GHOST_SCAN_BUDGET) {
-                  break;
-               }
-            }
-            if (this.ghostCount >= MAX_GHOSTS || scanned >= GHOST_SCAN_BUDGET) {
-               break;
-            }
-         }
-      }
-   }
-
-   private static int sectionDistanceSq(
-      final int sectionIndex, final int sectionsX, final int sectionsZ, final int x, final int y, final int z
-   ) {
-      int sy = sectionIndex / (sectionsX * sectionsZ);
-      int remainder = sectionIndex % (sectionsX * sectionsZ);
-      int sz = remainder / sectionsX;
-      int sx = remainder % sectionsX;
-      int dx = (sx << 4) + 8 - x;
-      int dy = (sy << 4) + 8 - y;
-      int dz = (sz << 4) + 8 - z;
-      return dx * dx + dy * dy + dz * dz;
-   }
-
-   private void addGhost(final BlockPos pos, final int kind) {
-      if (this.ghostCount >= MAX_GHOSTS) {
-         return;
-      }
-      this.ghostPositions[this.ghostCount] = pos.asLong();
-      this.ghostKinds[this.ghostCount] = (byte)kind;
-      this.ghostCount++;
-   }
-
-   /** Called from the level renderer while the gizmo collector is open. */
-   public void render() {
+   /**
+    * Called from the level renderer while the submit/gizmo collectors are open.
+    * Missing blocks are drawn as their real model plus a blue outline; wrong
+    * blocks keep the world's own model and only receive a coloured outline with
+    * a light shade. Correct blocks and correct air get no overlay at all.
+    */
+   public void render(final PoseStack poseStack, final SubmitNodeCollector submitNodeCollector, final LevelRenderState levelRenderState) {
       if (!CastleClientBridge.isSchematicsEnabled() || this.schematic == null || this.placement == null) {
          return;
       }
 
       Minecraft minecraft = Minecraft.getInstance();
-      if (minecraft.level == null || !this.placement.dimension().equals(minecraft.level.dimension())) {
+      ClientLevel level = minecraft.level;
+      if (level == null || !this.placement.dimension().equals(level.dimension())) {
          return;
       }
 
@@ -769,30 +642,86 @@ public final class SchematicManager {
          this.placement.originY() + this.placement.sizeY(),
          this.placement.originZ() + this.placement.sizeZ()
       );
-      Gizmos.cuboid(box, GizmoStyle.stroke(0xC055AAFF, 1.5F)).setAlwaysOnTop();
-
-      if (!this.ghosts) {
-         return;
-      }
-
-      for (int i = 0; i < this.ghostCount; i++) {
-         Gizmos.cuboid(BlockPos.of(this.ghostPositions[i]), 0.002F, styleFor(this.ghostKinds[i])).setAlwaysOnTop();
-      }
+      Gizmos.cuboid(box, GizmoStyle.stroke(0xC055AAFF, 1.5F));
+      this.ghostRenderer.draw(this, poseStack, submitNodeCollector, levelRenderState.cameraRenderState);
    }
 
-   private static GizmoStyle styleFor(final int kind) {
-      switch (kind) {
-         case 1:
-            return GizmoStyle.strokeAndFill(0xC055AAFF, 1.0F, 0x3055AAFF);
-         case 2:
-            return GizmoStyle.strokeAndFill(0xC0FF3333, 1.0F, 0x30FF3333);
-         case 3:
-            return GizmoStyle.strokeAndFill(0xC0FFAA00, 1.0F, 0x30FFAA00);
-         case 4:
-            return GizmoStyle.strokeAndFill(0xC0FF55FF, 1.0F, 0x30FF55FF);
-         default:
-            return GizmoStyle.stroke(0xC055AAFF, 1.0F);
+   @Override
+   public int minX() {
+      return this.placement == null ? 0 : this.placement.originX();
+   }
+
+   @Override
+   public int minY() {
+      return this.placement == null ? 0 : this.placement.originY();
+   }
+
+   @Override
+   public int minZ() {
+      return this.placement == null ? 0 : this.placement.originZ();
+   }
+
+   @Override
+   public int maxX() {
+      return this.placement == null ? 0 : this.placement.originX() + this.placement.sizeX();
+   }
+
+   @Override
+   public int maxY() {
+      return this.placement == null ? 0 : this.placement.originY() + this.placement.sizeY();
+   }
+
+   @Override
+   public int maxZ() {
+      return this.placement == null ? 0 : this.placement.originZ() + this.placement.sizeZ();
+   }
+
+   @Override
+   public SchematicGhostRenderer.@Nullable GhostBlock ghostAt(final int x, final int y, final int z) {
+      if (this.schematic == null || this.placement == null) {
+         return null;
       }
+      int localX = this.placement.localX(x, z);
+      int localZ = this.placement.localZ(x, z);
+      int localY = y - this.placement.originY();
+      if (localX < 0 || localX >= this.schematic.sizeX()
+         || localY < 0 || localY >= this.schematic.sizeY()
+         || localZ < 0 || localZ >= this.schematic.sizeZ()) {
+         return null;
+      }
+      if (this.singleLayer && y != this.layerY) {
+         return null;
+      }
+
+      int index = this.schematic.paletteIndexAt(localX, localY, localZ);
+      if (index == 0) {
+         return null;
+      }
+      BlockState wanted = this.schematic.palette().get(index);
+      if (wanted == null) {
+         return null;
+      }
+
+      ClientLevel level = Minecraft.getInstance().level;
+      if (level == null) {
+         return null;
+      }
+      BlockState actual = level.getBlockState(this.ghostPos.set(x, y, z));
+      if (actual == wanted) {
+         return null;
+      }
+      if (wanted.isAir()) {
+         return actual.isAir() ? null : new SchematicGhostRenderer.GhostBlock(actual, 0xFF55FF);
+      }
+      if (actual.isAir()) {
+         return new SchematicGhostRenderer.GhostBlock(wanted, 0xFFFFFF);
+      }
+      return new SchematicGhostRenderer.GhostBlock(actual, 0xFF5555);
+   }
+
+   @Override
+   public long revision() {
+      return this.ghostRevision;
    }
 
    public record MaterialLine(String name, int needed, boolean enough) {

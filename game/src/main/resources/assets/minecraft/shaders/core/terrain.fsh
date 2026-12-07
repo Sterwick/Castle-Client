@@ -4,6 +4,10 @@
 #moj_import <minecraft:globals.glsl>
 #moj_import <minecraft:chunksection.glsl>
 
+#ifdef CASTLE_DRAW_ROWS
+flat in float castleChunkVisibility;
+#endif
+
 uniform sampler2D Sampler0;
 
 in float sphericalVertexDistance;
@@ -86,8 +90,15 @@ vec4 sampleRGSS(sampler2D source, vec2 uv, vec2 pixelSize) {
 }
 
 void main() {
-    vec4 color = (UseRgss == 1 ? sampleRGSS(Sampler0, texCoord0, 1.0f / vec2(TextureSize)) : sampleNearest(Sampler0, texCoord0, 1.0f / vec2(TextureSize))) * vertexColor;
-    color = mix(FogColor * vec4(1, 1, 1, color.a), color, ChunkVisibility);
+#ifdef CASTLE_DRAW_ROWS
+    vec2 textureSize = vec2(textureSize(Sampler0, 0));
+    float chunkVisibility = castleChunkVisibility;
+#else
+    vec2 textureSize = vec2(TextureSize);
+    float chunkVisibility = ChunkVisibility;
+#endif
+    vec4 color = (UseRgss == 1 ? sampleRGSS(Sampler0, texCoord0, 1.0f / textureSize) : sampleNearest(Sampler0, texCoord0, 1.0f / textureSize)) * vertexColor;
+    color = mix(FogColor * vec4(1, 1, 1, color.a), color, chunkVisibility);
 #ifdef ALPHA_CUTOUT
     if (color.a < ALPHA_CUTOUT) {
         discard;

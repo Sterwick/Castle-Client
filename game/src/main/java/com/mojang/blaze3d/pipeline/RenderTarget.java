@@ -145,6 +145,10 @@ public abstract class RenderTarget {
       }
    }
 
+   /** Iris extension: bind this target's framebuffer for raw GL draws. */
+   public void iris$bindFramebuffer() {
+   }
+
    public @Nullable GpuTexture getColorTexture() {
       return this.colorTexture;
    }

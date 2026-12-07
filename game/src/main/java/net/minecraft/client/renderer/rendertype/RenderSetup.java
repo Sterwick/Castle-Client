@@ -19,10 +19,10 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 public final class RenderSetup {
-   final RenderPipeline pipeline;
+   public final RenderPipeline pipeline;
    final Map<String, RenderSetup.TextureBinding> textures;
    final TextureTransform textureTransform;
-   final OutputTarget outputTarget;
+   public final OutputTarget outputTarget;
    final RenderSetup.OutlineProperty outlineProperty;
    final boolean useLightmap;
    final boolean useOverlay;

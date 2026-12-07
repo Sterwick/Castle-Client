@@ -1,6 +1,7 @@
 package net.minecraft.client.gui.screens;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.client.castle.via.ViaVersionSupport;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.ChannelFuture;
 import java.net.InetSocketAddress;
@@ -250,6 +251,7 @@ public class ConnectScreen extends Screen {
                      );
                   }
                   ConnectScreen.this.channelFuture.syncUninterruptibly();
+                  ViaVersionSupport.install(pendingConnection.getChannel(), server.protocol);
                }
 
                synchronized (ConnectScreen.this) {

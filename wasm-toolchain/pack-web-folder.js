@@ -15,6 +15,9 @@ const crypto = require("node:crypto");
 const repo = path.resolve(__dirname, "..");
 const buildDir = path.join(repo, "target_teavm_wasm_gc", "build", "web");
 const shellDir = path.join(repo, "target_teavm_wasm_gc", "src", "web");
+// The release artifact is one uploadable folder. Its name states which linked
+// image it came from, so a fast preview can never be mistaken for a release.
+const RELEASE_VERSION = "1.14";
 const shellSrc = path.join(shellDir, "index.html");
 // Only compiled sources belong here. The web shell (index.html, worker-bootstrap.js)
 // is copied verbatim by deploy:web and is covered by the deployed-shell check below;
@@ -32,11 +35,16 @@ const REQUIRED = [
   "classes.wasm",
   "classes.wasm-runtime.js",
   "worker-bootstrap.js",
+  "sw.js",
   "favicon.png",
   "assets.epk",
   "sounds.epk",
   "mesh-worker.wasm",
-  "server-worker.wasm"
+  "server-worker.wasm",
+  "shaderpacks/photon_v1.4.zip",
+  "shaderpacks/ComplementaryReimagined_r5.10.zip",
+  "shaderpacks/MakeUp-UltraFast-9.6a.zip",
+  "shaderpacks/Solas-Shader-V3.9.zip"
 ];
 
 const rawArgs = process.argv.slice(2);
@@ -60,17 +68,26 @@ function isInside(candidate, parent) {
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
 
+function deployedImageIsFast() {
+  try {
+    return fs.realpathSync(path.join(buildDir, "classes.wasm")).includes("wasm-gc-fast-analysis");
+  } catch {
+    return false;
+  }
+}
+
+const defaultOutput = `dist/${RELEASE_VERSION}-${deployedImageIsFast() ? "fast" : "full"}`;
 const outputFlagIndex = rawArgs.indexOf("--output");
 const outputArg = outputFlagIndex >= 0
   ? rawArgs[outputFlagIndex + 1]
-  : "dist/castle-web";
+  : defaultOutput;
 
 // The destination is deleted recursively before packing. An empty value used to
 // resolve to the repo root and wipe the whole checkout, so validate before any
 // filesystem work. This is intentionally strict: only a real subdirectory can
 // be replaced.
 if (outputFlagIndex >= 0 && (outputArg === undefined || outputArg.trim() === "")) {
-  fail("--output requires a non-empty destination, e.g. --output dist/castle-web");
+  fail(`--output requires a non-empty destination, e.g. --output dist/${RELEASE_VERSION}-full`);
 }
 
 const output = path.resolve(repo, outputArg);
@@ -78,7 +95,7 @@ const output = path.resolve(repo, outputArg);
 if (isInside(repo, output)) {
   fail(
     `refusing to pack into "${output}": that is the repository root or one of its parents. ` +
-    "Pass a dedicated folder such as --output dist/castle-web."
+    `Pass a dedicated folder such as --output dist/${RELEASE_VERSION}-full.`
   );
 }
 if (isInside(output, buildDir) || isInside(buildDir, output)) {

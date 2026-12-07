@@ -132,15 +132,12 @@ public class SoundManager extends SimplePreparableReloadListener<SoundManager.Pr
    private static boolean validateSoundResource(final Sound sound, final Identifier eventLocation, final ResourceProvider resourceProvider) {
       Identifier soundPath = sound.getPath();
       if (resourceProvider.getResource(soundPath).isEmpty()) {
-         // The lean browser distribution intentionally ships music and records as
-         // an optional resource pack, matching Eagler 1.8. Missing optional audio
-         // is not a broken base asset and must not flood DevTools with one warning
-         // per track (which also makes the synchronous startup reload slower).
-         if (net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isBrowserRuntime()
-               && isOptionalMusicPath(soundPath)) {
-            return false;
+         // The browser packs deliberately omit optional audio (music, records and
+         // some ambience). Missing entries are expected there, not broken assets,
+         // so keep DevTools clean; desktop keeps the diagnostic warning.
+         if (!net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isBrowserRuntime()) {
+            LOGGER.warn("File {} does not exist, cannot add it to event {}", soundPath, eventLocation);
          }
-         LOGGER.warn("File {} does not exist, cannot add it to event {}", soundPath, eventLocation);
          return false;
       } else {
          return true;

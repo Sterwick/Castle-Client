@@ -187,10 +187,8 @@ function menuState(cdp) {
       appleskin: !!document.querySelector('.castle-mod-row[data-mod-id="appleskin"]'),
       minimap: !!document.querySelector('.castle-mod-row[data-mod-id="minimap"]'),
       armorHud: !!document.querySelector('.castle-mod-row[data-mod-id="armor-hud"]'),
-      chatHeads: !!document.querySelector('.castle-mod-row[data-mod-id="chat-heads"]'),
       smallerTools: !!document.querySelector('.castle-mod-row[data-mod-id="smaller-tools"]'),
       noHurtCam: !!document.querySelector('.castle-mod-row[data-mod-id="no-hurt-cam"]'),
-      freelook: !!document.querySelector('.castle-mod-row[data-mod-id="freelook"]'),
       dynamicFov: !!document.querySelector('.castle-mod-row[data-mod-id="dynamic-fov"]'),
       entityCulling: !!document.querySelector('.castle-mod-row[data-mod-id="entity-culling"]'),
       noGlint: !!document.querySelector('.castle-mod-row[data-mod-id="no-glint"]'),
@@ -205,7 +203,36 @@ function menuState(cdp) {
       shulkerTooltips: !!document.querySelector('.castle-mod-row[data-mod-id="shulker-tooltips"]'),
       schematics: !!document.querySelector('.castle-mod-row[data-mod-id="schematics"]'),
       waypoints: !!document.querySelector('.castle-mod-row[data-mod-id="waypoints"]'),
-      cinematicShaders: !!document.querySelector('.castle-mod-row[data-mod-id="cinematic-shaders"]'),
+      noFog: !!document.querySelector('.castle-mod-row[data-mod-id="no-fog"]'),
+      hitbox: !!document.querySelector('.castle-mod-row[data-mod-id="hitbox"]'),
+      passwordHider: !!document.querySelector('.castle-mod-row[data-mod-id="password-hider"]'),
+      clearWeather: !!document.querySelector('.castle-mod-row[data-mod-id="clear-weather"]'),
+      autoSprint: !!document.querySelector('.castle-mod-row[data-mod-id="auto-sprint"]'),
+      freelook: !!document.querySelector('.castle-mod-row[data-mod-id="freelook"]'),
+      clearChat: !!document.querySelector('.castle-mod-row[data-mod-id="clear-chat"]'),
+      customScoreboard: !!document.querySelector('.castle-mod-row[data-mod-id="custom-scoreboard"]'),
+      toggleSprint: !!document.querySelector('.castle-mod-row[data-mod-id="toggle-sprint"]'),
+      toggleSneak: !!document.querySelector('.castle-mod-row[data-mod-id="toggle-sneak"]'),
+      chatShrink: !!document.querySelector('.castle-mod-row[data-mod-id="chat-shrink"]'),
+      easyF3: !!document.querySelector('.castle-mod-row[data-mod-id="easy-f3"]'),
+      comboCounter: !!document.querySelector('.castle-mod-row[data-mod-id="combo-counter"]'),
+      tntTimer: !!document.querySelector('.castle-mod-row[data-mod-id="tnt-timer"]'),
+      clock: !!document.querySelector('.castle-mod-row[data-mod-id="clock"]'),
+      creamyKeys: !!document.querySelector('.castle-mod-row[data-mod-id="creamy-keys"]'),
+      betterTotems: !!document.querySelector('.castle-mod-row[data-mod-id="better-totems"]'),
+      autoRespawn: !!document.querySelector('.castle-mod-row[data-mod-id="auto-respawn"]'),
+      customMusic: !!document.querySelector('.castle-mod-row[data-mod-id="custom-music"]'),
+      mace3d: !!document.querySelector('.castle-mod-row[data-mod-id="mace-3d"]'),
+      elytraPitch: !!document.querySelector('.castle-mod-row[data-mod-id="elytra-pitch"]'),
+      motionBlur: !!document.querySelector('.castle-mod-row[data-mod-id="motion-blur"]'),
+      moreTooltips: !!document.querySelector('.castle-mod-row[data-mod-id="more-tooltips"]'),
+      autoGG: !!document.querySelector('.castle-mod-row[data-mod-id="auto-gg"]'),
+      customFont: !!document.querySelector('.castle-mod-row[data-mod-id="custom-font"]'),
+      killMessage: !!document.querySelector('.castle-mod-row[data-mod-id="kill-message"]'),
+      cpvpMode: !!document.querySelector('.castle-mod-row[data-mod-id="cpvp-mode"]'),
+      shaderPacks: !!document.querySelector('.castle-mod-row[data-mod-id="shader-packs"]'),
+      navItems: document.querySelectorAll(".castle-nav-item").length,
+      navSelected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
       placeholders: document.querySelectorAll(".castle-mod-empty").length,
       empty: !!document.querySelector(".castle-empty"),
       width: r ? r.width : 0,
@@ -309,8 +336,10 @@ async function main() {
   check("Right Shift opens the menu", menu.open);
   check("search bar present", menu.search);
   check("all built-in mods are listed",
-    menu.rows === 25 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.chatHeads && menu.smallerTools && menu.noHurtCam && menu.freelook && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.cinematicShaders,
-    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, totem: menu.totem, keystrokes: menu.keystrokes, appleskin: menu.appleskin, minimap: menu.minimap, armorHud: menu.armorHud, chatHeads: menu.chatHeads, smallerTools: menu.smallerTools, noHurtCam: menu.noHurtCam, freelook: menu.freelook, dynamicFov: menu.dynamicFov, entityCulling: menu.entityCulling, noGlint: menu.noGlint, visualFpsBoosts: menu.visualFpsBoosts, healthBars: menu.healthBars, smartHitboxes: menu.smartHitboxes, mouseTweaks: menu.mouseTweaks, fastCrystals: menu.fastCrystals, anchorOptimizer: menu.anchorOptimizer, blockOutline: menu.blockOutline, lowFire: menu.lowFire, shulkerTooltips: menu.shulkerTooltips, schematics: menu.schematics, waypoints: menu.waypoints, cinematicShaders: menu.cinematicShaders }));
+    menu.rows === 51 && menu.fullbright && menu.totem && menu.keystrokes && menu.appleskin && menu.minimap && menu.armorHud && menu.smallerTools && menu.noHurtCam && menu.dynamicFov && menu.entityCulling && menu.noGlint && menu.visualFpsBoosts && menu.healthBars && menu.smartHitboxes && menu.mouseTweaks && menu.fastCrystals && menu.anchorOptimizer && menu.blockOutline && menu.lowFire && menu.shulkerTooltips && menu.schematics && menu.waypoints && menu.noFog && menu.hitbox && menu.passwordHider && menu.clearWeather && menu.autoSprint && menu.freelook && menu.clearChat && menu.customScoreboard && menu.toggleSprint && menu.toggleSneak && menu.chatShrink && menu.easyF3 && menu.comboCounter && menu.tntTimer && menu.clock && menu.creamyKeys && menu.betterTotems && menu.autoRespawn && menu.customMusic && menu.mace3d && menu.elytraPitch && menu.motionBlur && menu.moreTooltips && menu.autoGG && menu.customFont && menu.killMessage && menu.cpvpMode && menu.shaderPacks,
+    JSON.stringify({ rows: menu.rows, fullbright: menu.fullbright, freelook: menu.freelook, clearChat: menu.clearChat, customScoreboard: menu.customScoreboard }));
+  check("category sidebar has seven sections with All selected",
+    menu.navItems === 7 && menu.navSelected === "All", JSON.stringify({ navItems: menu.navItems, navSelected: menu.navSelected }));
   check("empty placeholder boxes fill the grid", menu.placeholders >= 8,
     String(menu.placeholders));
   check(`panel is centered (dx=${menu.dx.toFixed(1)}, dy=${menu.dy.toFixed(1)})`,
@@ -337,8 +366,75 @@ async function main() {
   })()`);
   check("search filters the mod list",
     searchFilter.filtered && searchFilter.filtered.length === 1 && searchFilter.filtered[0] === "fullbright"
-      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 19 && searchFilter.placeholders >= 8,
+      && searchFilter.hiddenPlaceholders === 0 && searchFilter.restored === 51 && searchFilter.placeholders >= 8,
     JSON.stringify(searchFilter));
+
+  const categoryFilter = await evaluate(cdp, `(() => {
+    const buttons = Array.from(document.querySelectorAll(".castle-nav-item"));
+    const pick = function (name) {
+      const button = buttons.find(function (b) { return b.textContent === name; });
+      if (!button) return null;
+      button.click();
+      return {
+        selected: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || "",
+        ids: Array.from(document.querySelectorAll(".castle-mod-row")).map(function (r) { return r.getAttribute("data-mod-id"); })
+      };
+    };
+    const combat = pick("Combat");
+    const movement = pick("Movement");
+    const misc = pick("Misc");
+    const gui = pick("Gui");
+    const all = buttons.find(function (b) { return b.textContent === "All"; });
+    if (all) all.click();
+    return {
+      combat: combat, movement: movement, misc: misc, gui: gui,
+      restored: document.querySelectorAll(".castle-mod-row").length,
+      selectedAfterAll: (document.querySelector(".castle-nav-item.castle-nav-selected") || {}).textContent || ""
+    };
+  })()`);
+  const inCategory = (category, id) => !!category && category.ids.indexOf(id) !== -1;
+  check("Combat category filters the mod list",
+    categoryFilter.combat && categoryFilter.combat.selected === "Combat"
+      && inCategory(categoryFilter.combat, "fast-crystals")
+      && inCategory(categoryFilter.combat, "hitbox")
+      && inCategory(categoryFilter.combat, "no-hurt-cam")
+      && inCategory(categoryFilter.combat, "smaller-tools")
+      && inCategory(categoryFilter.combat, "low-fire")
+      && !inCategory(categoryFilter.combat, "fullbright")
+      && !inCategory(categoryFilter.combat, "freelook")
+      && categoryFilter.restored === 51
+      && categoryFilter.selectedAfterAll === "All",
+    JSON.stringify(categoryFilter));
+  check("Freelook is in Misc, Fullbright/Clear Chat/Chat Shrink/Easy F3 are in Gui, Toggle Sprint/Sneak are in Movement",
+    inCategory(categoryFilter.misc, "freelook")
+      && !inCategory(categoryFilter.misc, "no-hurt-cam")
+      && inCategory(categoryFilter.gui, "fullbright")
+      && inCategory(categoryFilter.gui, "clear-chat")
+      && inCategory(categoryFilter.gui, "chat-shrink")
+      && inCategory(categoryFilter.gui, "easy-f3")
+      && !inCategory(categoryFilter.gui, "smaller-tools")
+      && !inCategory(categoryFilter.gui, "low-fire")
+      && inCategory(categoryFilter.movement, "toggle-sprint")
+      && inCategory(categoryFilter.movement, "toggle-sneak")
+      && !inCategory(categoryFilter.movement, "freelook")
+      && inCategory(categoryFilter.combat, "combo-counter")
+      && inCategory(categoryFilter.combat, "cpvp-mode")
+      && inCategory(categoryFilter.gui, "clock")
+      && inCategory(categoryFilter.misc, "creamy-keys")
+      && inCategory(categoryFilter.misc, "auto-respawn")
+      && inCategory(categoryFilter.misc, "custom-music")
+      && inCategory(categoryFilter.combat, "better-totems")
+      && inCategory(categoryFilter.combat, "mace-3d")
+      && inCategory(categoryFilter.gui, "elytra-pitch")
+      && inCategory(categoryFilter.misc, "motion-blur")
+      && inCategory(categoryFilter.misc, "shader-packs")
+      && inCategory(categoryFilter.misc, "auto-gg")
+      && inCategory(categoryFilter.misc, "custom-font")
+      && inCategory(categoryFilter.gui, "more-tooltips")
+      && inCategory(categoryFilter.gui, "kill-message")
+      && inCategory(categoryFilter.misc, "tnt-timer")
+      && !inCategory(categoryFilter.combat, "tnt-timer"),
+    JSON.stringify({ movement: categoryFilter.movement, misc: categoryFilter.misc, gui: categoryFilter.gui }));
 
   const fullbright = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="fullbright"]');
@@ -381,7 +477,7 @@ async function main() {
   check("Totem Counter state persists", totemToggle.stored === false, JSON.stringify(totemToggle));
 
   const modToggles = await evaluate(cdp, `(() => {
-    const flags = { keystrokes: "keystrokes", appleskin: "appleSkin", minimap: "minimap", "armor-hud": "armorHud", "chat-heads": "chatHeads", "smaller-tools": "smallerTools", "no-hurt-cam": "noHurtCam", freelook: "freelook", "dynamic-fov": "dynamicFov" };
+    const flags = { keystrokes: "keystrokes", appleskin: "appleSkin", minimap: "minimap", "armor-hud": "armorHud", "smaller-tools": "smallerTools", "no-hurt-cam": "noHurtCam", "dynamic-fov": "dynamicFov" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -419,19 +515,9 @@ async function main() {
     JSON.stringify(modToggles["smaller-tools"]));
   check("Smaller Tools state persists", modToggles["smaller-tools"].stored === false,
     JSON.stringify(modToggles["smaller-tools"]));
-  check("Chat Heads flips its render flag",
-    modToggles["chat-heads"].on === true && modToggles["chat-heads"].off === true,
-    JSON.stringify(modToggles["chat-heads"]));
-  check("Chat Heads state persists", modToggles["chat-heads"].stored === false,
-    JSON.stringify(modToggles["chat-heads"]));
-  check("Freelook flips its camera flag",
-    modToggles.freelook.on === true && modToggles.freelook.off === true,
-    JSON.stringify(modToggles.freelook));
-  check("Freelook state persists", modToggles.freelook.stored === false,
-    JSON.stringify(modToggles.freelook));
 
   const newModToggles = await evaluate(cdp, `(() => {
-    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips" };
+    const flags = { "fast-crystals": "fastCrystals", "anchor-optimizer": "anchorOptimizer", "block-outline": "blockOutline", "low-fire": "lowFire", "shulker-tooltips": "shulkerTooltips", "no-fog": "noFog", "hitbox": "hitboxes", "clear-weather": "clearWeather", "auto-sprint": "autoSprint", "clear-chat": "clearChat", "toggle-sprint": "toggleSprint", "toggle-sneak": "toggleCrouch", "chat-shrink": "chatShrink", "easy-f3": "easyF3", "combo-counter": "comboCounter", "tnt-timer": "tntTimer", clock: "clock", "creamy-keys": "creamyKeys", "better-totems": "betterTotems", "auto-respawn": "autoRespawn", "custom-music": "customMusic", "mace-3d": "mace3d", "elytra-pitch": "elytraPitch", "motion-blur": "motionBlur", "more-tooltips": "moreTooltips", "auto-gg": "autoGG", "cpvp-mode": "cpvpMode", "shader-packs": "shaderPacks" };
     const out = {};
     Object.keys(flags).forEach(function (id) {
       const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
@@ -446,11 +532,161 @@ async function main() {
     });
     return out;
   })()`);
-  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips"].forEach(function (id) {
+  ["fast-crystals", "anchor-optimizer", "block-outline", "low-fire", "shulker-tooltips", "no-fog", "hitbox", "clear-weather", "auto-sprint", "clear-chat", "toggle-sprint", "toggle-sneak", "chat-shrink", "easy-f3", "combo-counter", "tnt-timer", "clock", "creamy-keys", "better-totems", "auto-respawn", "custom-music", "mace-3d", "elytra-pitch", "motion-blur", "more-tooltips", "auto-gg", "cpvp-mode", "shader-packs"].forEach(function (id) {
     check(id + " flips its flag", newModToggles[id].on === true && newModToggles[id].off === true,
       JSON.stringify(newModToggles[id]));
     check(id + " state persists", newModToggles[id].stored === false, JSON.stringify(newModToggles[id]));
   });
+
+  const optionSync = await evaluate(cdp, `(async () => {
+    const click = function (id) {
+      const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
+      const button = row && row.querySelector(".castle-toggle");
+      if (button) button.click();
+    };
+    const readOptions = async () => {
+      for (const key of Object.keys(localStorage)) {
+        if (!/\\.g$/.test(key)) continue;
+        try {
+          const bytes = Uint8Array.from(atob(localStorage.getItem(key)), (c) => c.charCodeAt(0));
+          const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+          if (text.includes("toggleSprint:")) return text;
+        } catch (error) { /* not the options blob */ }
+      }
+      return "";
+    };
+    const values = (text) => ({
+      sprint: /toggleSprint:true/.test(text),
+      sneak: /toggleCrouch:true/.test(text),
+      chat: /chatScale:0\\.6/.test(text)
+    });
+    const lines = (text) => String(text || "").split("\\n")
+      .filter((line) => /^(toggleSprint|toggleCrouch|chatScale):/.test(line)).join(",");
+    window.CastleClient.chatShrinkScale = 0.6;
+    click("toggle-sprint"); click("toggle-sneak"); click("chat-shrink"); click("easy-f3");
+    await new Promise((r) => setTimeout(r, 1500));
+    const on = {
+      sprint: window.CastleClient.toggleSprint,
+      sneak: window.CastleClient.toggleCrouch,
+      chat: window.CastleClient.chatShrink,
+      f3: window.CastleClient.easyF3
+    };
+    const onText = await readOptions();
+    click("toggle-sprint"); click("toggle-sneak"); click("chat-shrink"); click("easy-f3");
+    await new Promise((r) => setTimeout(r, 1500));
+    const offText = await readOptions();
+    return {
+      on: on,
+      onOptions: values(onText),
+      onLines: lines(onText),
+      off: {
+        sprint: window.CastleClient.toggleSprint,
+        sneak: window.CastleClient.toggleCrouch,
+        chat: window.CastleClient.chatShrink,
+        f3: window.CastleClient.easyF3
+      },
+      offOptions: values(offText),
+      offLines: lines(offText)
+    };
+  })()`);
+  check("movement/chat/F3 mods drive the game options",
+    optionSync.on.sprint === true && optionSync.on.sneak === true
+      && optionSync.on.chat === true && optionSync.on.f3 === true
+      && optionSync.off.sprint === false && optionSync.off.sneak === false
+      && optionSync.off.chat === false && optionSync.off.f3 === false
+      && optionSync.onOptions.sprint === true && optionSync.onOptions.sneak === true
+      && optionSync.onOptions.chat === true
+      && optionSync.offOptions.sprint === false && optionSync.offOptions.sneak === false
+      && optionSync.offOptions.chat === false,
+    JSON.stringify(optionSync));
+
+  const passwordDefault = await evaluate(cdp, `(() => ({
+    flag: window.CastleClient.passwordHider === true,
+    rowOn: !!document.querySelector('.castle-mod-row[data-mod-id="password-hider"].castle-on')
+  }))()`);
+  check("Password Hider is enabled by default", passwordDefault.flag === true && passwordDefault.rowOn === true,
+    JSON.stringify(passwordDefault));
+
+  const scoreboardDefault = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="custom-scoreboard"]');
+    const button = row && row.querySelector(".castle-toggle");
+    const before = window.CastleClient.customScoreboard === true && !!row && row.classList.contains("castle-on");
+    if (button) button.click();
+    const off = window.CastleClient.customScoreboard === false;
+    if (button) button.click();
+    const on = window.CastleClient.customScoreboard === true;
+    return { before: before, off: off, on: on };
+  })()`);
+  check("Custom Scoreboard is enabled by default and toggles",
+    scoreboardDefault.before === true && scoreboardDefault.off === true && scoreboardDefault.on === true,
+    JSON.stringify(scoreboardDefault));
+
+  const fontDefault = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="custom-font"]');
+    return {
+      flag: window.CastleClient.customFont === true,
+      name: window.CastleClient.customFontName,
+      rowOn: !!row && row.classList.contains("castle-on")
+    };
+  })()`);
+  check("Custom Font is enabled with Montserrat by default",
+    fontDefault.flag === true && fontDefault.name === "montserrat" && fontDefault.rowOn === true,
+    JSON.stringify(fontDefault));
+
+  const killDefault = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="kill-message"]');
+    const button = row && row.querySelector(".castle-toggle");
+    const before = window.CastleClient.killMessage === true && !!row && row.classList.contains("castle-on");
+    if (button) button.click();
+    const off = window.CastleClient.killMessage === false;
+    if (button) button.click();
+    const on = window.CastleClient.killMessage === true;
+    return { before: before, off: off, on: on };
+  })()`);
+  check("Kill Message is enabled by default and toggles",
+    killDefault.before === true && killDefault.off === true && killDefault.on === true,
+    JSON.stringify(killDefault));
+
+  const freelookSettings = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="freelook"]');
+    if (!row) return { error: "missing freelook row" };
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const panel = document.getElementById("castle-mod-settings");
+    const result = {
+      enabledByDefault: row.classList.contains("castle-on"),
+      keybinds: panel ? panel.querySelectorAll(".castle-keybind").length : -1,
+      selects: panel ? panel.querySelectorAll(".castle-setting-select").length : -1,
+      checks: panel ? panel.querySelectorAll(".castle-setting-check").length : -1
+    };
+    const back = document.getElementById("castle-mod-back");
+    if (back) back.click();
+    return result;
+  })()`);
+  check("Freelook is on and has its key/mode/camera settings",
+    freelookSettings.enabledByDefault === true && freelookSettings.keybinds === 1
+      && freelookSettings.selects === 2 && freelookSettings.checks === 1,
+    JSON.stringify(freelookSettings));
+
+  const chatShrinkSettings = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="chat-shrink"]');
+    if (!row) return { error: "missing chat shrink row" };
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const panel = document.getElementById("castle-mod-settings");
+    const range = panel && panel.querySelector('input[type="range"]');
+    const value = panel && panel.querySelector(".castle-setting-value");
+    if (range) {
+      range.value = "0.6";
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    const stored = window.CastleClient && window.CastleClient.chatShrinkScale;
+    const back = document.getElementById("castle-mod-back");
+    if (back) back.click();
+    return { range: !!range, value: !!value, stored: stored };
+  })()`);
+  check("Chat Shrink has a working size slider",
+    chatShrinkSettings.range === true && chatShrinkSettings.value === true
+      && Math.abs(chatShrinkSettings.stored - 0.6) < 1.0E-6,
+    JSON.stringify(chatShrinkSettings));
 
   const outlineSettings = await evaluate(cdp, `(() => {
     const row = document.querySelector('.castle-mod-row[data-mod-id="block-outline"]');
@@ -480,6 +716,71 @@ async function main() {
     outlineSettings.color === ((0xff000000 | 0x12ab34) | 0), JSON.stringify(outlineSettings));
   check("outline colour persists", outlineSettings.stored === "#12ab34", JSON.stringify(outlineSettings));
   check("Back returns to the mod list", outlineSettings.closed === true, JSON.stringify(outlineSettings));
+
+  const moreSettings = await evaluate(cdp, `(() => {
+    const out = {};
+    function open(id) {
+      const row = document.querySelector('.castle-mod-row[data-mod-id="' + id + '"]');
+      if (!row) return null;
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+      const panel = document.getElementById("castle-mod-settings");
+      return panel && !panel.hidden ? panel : null;
+    }
+    let panel = open("schematics");
+    out.schematicKeys = panel ? panel.querySelectorAll(".castle-keybind").length : -1;
+    out.schematicButtons = panel ? panel.querySelectorAll(".castle-setting-button").length : -1;
+    out.schematicInfo = !!(panel && panel.querySelector('[data-castle-info="schematic"]'));
+    document.getElementById("castle-mod-back").click();
+
+    panel = open("waypoints");
+    out.waypointKeys = panel ? panel.querySelectorAll(".castle-keybind").length : -1;
+    out.waypointAdd = panel ? panel.querySelectorAll(".castle-setting-button").length : -1;
+    out.waypointList = !!(panel && panel.querySelector('[data-castle-info="waypoints"]'));
+    document.getElementById("castle-mod-back").click();
+
+    out.menuOpen = document.getElementById("castle-mod-menu").classList.contains("castle-open");
+    return out;
+  })()`);
+  check("Schematics settings list keys, upload/layer buttons and status",
+    moreSettings.schematicKeys === 5 && moreSettings.schematicButtons === 5 && moreSettings.schematicInfo === true,
+    JSON.stringify(moreSettings));
+  check("Waypoints settings list keys, add and the waypoint list",
+    moreSettings.waypointKeys === 2 && moreSettings.waypointAdd === 1 && moreSettings.waypointList === true,
+    JSON.stringify(moreSettings));
+  check("settings panels return to the open menu", moreSettings.menuOpen === true, JSON.stringify(moreSettings));
+
+  const settingsField = await evaluate(cdp, `(() => {
+    const row = document.querySelector('.castle-mod-row[data-mod-id="schematics"]');
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    const input = document.querySelector('#castle-mod-settings [data-castle-setting="layerY"]');
+    if (!input) return { error: "missing layer Y input" };
+    input.focus();
+    input.value = "";
+    return { focused: document.activeElement === input, type: input.type };
+  })()`);
+  for (const digit of ["1", "2", "3"]) {
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyDown", text: digit, unmodifiedText: digit, key: digit, code: "Digit" + digit,
+      windowsVirtualKeyCode: 48 + Number(digit), nativeVirtualKeyCode: 48 + Number(digit)
+    });
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyUp", key: digit, code: "Digit" + digit,
+      windowsVirtualKeyCode: 48 + Number(digit), nativeVirtualKeyCode: 48 + Number(digit)
+    });
+  }
+  const typedField = await evaluate(cdp, `(() => {
+    const input = document.querySelector('#castle-mod-settings [data-castle-setting="layerY"]');
+    const result = {
+      value: input ? input.value : null,
+      stored: JSON.parse(localStorage.getItem("castleclient.mods.v1") || "{}")["schematics.layerY"]
+    };
+    const back = document.getElementById("castle-mod-back");
+    if (back) back.click();
+    return result;
+  })()`);
+  check("settings number fields accept typing",
+    settingsField.focused === true && typedField.value === "123" && typedField.stored === "123",
+    JSON.stringify({ settingsField, typedField }));
 
   const menuShot = await screenshot(cdp, "mod-menu");
 
@@ -522,58 +823,89 @@ async function main() {
   // reopen anything.
   await key(cdp, "keyUp", "Shift", "ShiftRight", 16, 2);
 
-  // ---- Options screen: Performance Mode button ----
-  const storageSnapshot = () => evaluate(cdp, "JSON.stringify(localStorage)");
-
+  // ---- Options screen: screenshot gallery (replaces Performance Mode) ----
   await guiClick(layout.titleOptions.x, layout.titleOptions.y);
   await new Promise((r) => setTimeout(r, 700));
   const optionsShot = await screenshot(cdp, "options");
-  const storageBefore = await storageSnapshot();
 
-  // Row 5, column 2 of the options grid (directly under Accessibility).
+  // Row 5, column 2 of the options grid (directly under Accessibility); this is
+  // the same slot the old Performance Mode button used.
   const contentY = Math.min(91, layout.h - 33 - 5 * 24);
-  const perf = { x: layout.w / 2 + 79, y: contentY + 4 * 24 + 10 };
-  await guiClick(perf.x, perf.y);
-  await new Promise((r) => setTimeout(r, 2600));
-  const perfShot = await screenshot(cdp, "performance-mode");
-  const storageAfter = await storageSnapshot();
-  check("Performance Mode saves options", storageAfter !== storageBefore);
+  const shotsButton = { x: layout.w / 2 + 79, y: contentY + 4 * 24 + 10 };
+  await guiClick(shotsButton.x, shotsButton.y);
+  await new Promise((r) => setTimeout(r, 900));
 
-  // The browser persists options as base64(gzip(options.txt)) in localStorage.
-  const readOptions = () => evaluate(cdp, `(async () => {
-    for (const key of Object.keys(localStorage)) {
-      if (!/\\.g$/.test(key)) continue;
-      try {
-        const bytes = Uint8Array.from(atob(localStorage.getItem(key)), (c) => c.charCodeAt(0));
-        const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-        if (text.includes("renderDistance:")) return text;
-      } catch (error) { /* not the options blob */ }
-    }
-    return null;
+  const galleryOpen = await evaluate(cdp, `(() => {
+    const root = document.getElementById("castle-screenshots");
+    return {
+      present: !!root,
+      visible: !!root && !root.hidden,
+      aria: root && root.getAttribute("aria-hidden"),
+      panel: !!document.getElementById("castle-screenshots-panel"),
+      api: !!(window.CastleClient && window.CastleClient.storeScreenshot
+        && window.CastleClient.openScreenshots)
+    };
   })()`);
+  check("Screenshots button opens the gallery",
+    galleryOpen.present && galleryOpen.visible && galleryOpen.aria === "false" && galleryOpen.panel,
+    JSON.stringify(galleryOpen));
+  check("screenshot gallery API is exposed", galleryOpen.api, JSON.stringify(galleryOpen));
+  const galleryShot = await screenshot(cdp, "screenshots");
 
-  const optionsText = await readOptions();
-  const perfValues = (optionsText || "").split("\n")
-    .filter((line) => /^(renderDistance|simulationDistance|maxFps|mipmapLevels|particles|renderClouds|maxAnisotropyBit|textureFiltering|entityShadows|ao|biomeBlendRadius|cutoutLeaves|entityDistanceScaling|castlePerformanceMode):/.test(line))
-    .join(", ");
-  check("Performance Mode applies low settings",
-    !!optionsText && /renderDistance:2/.test(perfValues) && /simulationDistance:2/.test(perfValues)
-      && /maxFps:60/.test(perfValues) && /renderClouds:"false"/.test(perfValues)
-      && /mipmapLevels:0/.test(perfValues) && /castlePerformanceMode:true/.test(perfValues),
-    perfValues || "options blob not found");
+  const galleryRoundTrip = await evaluate(cdp, `(async () => {
+    const body = document.getElementById("castle-screenshots-body");
+    const rgba = btoa(String.fromCharCode.apply(null, new Uint8Array(4 * 4 * 4).fill(255)));
+    window.CastleClient.storeScreenshot(4, 4, rgba);
+    for (let i = 0; i < 60 && body.querySelectorAll(".castle-shot-row").length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const row = body.querySelector(".castle-shot-row");
+    const input = row && row.querySelector(".castle-shot-name");
+    const buttons = row ? row.querySelectorAll(".castle-shot-button") : [];
+    const before = body.querySelectorAll(".castle-shot-row").length;
+    if (input) {
+      input.value = "Smoke shot";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    const renamePersisted = await new Promise((resolve) => {
+      const request = indexedDB.open("castle-client-screenshots", 1);
+      request.onsuccess = function () {
+        const db = request.result;
+        const all = db.transaction("shots", "readonly").objectStore("shots").getAll();
+        all.onsuccess = function () {
+          resolve((all.result || []).some(function (record) { return record.name === "Smoke shot"; }));
+        };
+        all.onerror = function () { resolve(false); };
+      };
+      request.onerror = function () { resolve(false); };
+    });
+    const remove = row && row.querySelector(".castle-shot-delete");
+    if (remove) remove.click();
+    await new Promise((r) => setTimeout(r, 400));
+    return {
+      rows: before,
+      input: !!input,
+      buttons: buttons.length,
+      renamePersisted: renamePersisted,
+      rowsAfterDelete: body.querySelectorAll(".castle-shot-row").length
+    };
+  })()`);
+  check("gallery stores, renames and deletes a screenshot",
+    galleryRoundTrip.rows >= 1 && galleryRoundTrip.input && galleryRoundTrip.buttons >= 2
+      && galleryRoundTrip.renamePersisted === true
+      && galleryRoundTrip.rowsAfterDelete === galleryRoundTrip.rows - 1,
+    JSON.stringify(galleryRoundTrip));
 
-  // Clicking again must put the previous settings back (captured when it was
-  // switched on) and clear the persisted toggle flag.
-  await guiClick(perf.x, perf.y);
-  await new Promise((r) => setTimeout(r, 1200));
-  const restoredText = await readOptions();
-  const restoredValues = (restoredText || "").split("\n")
-    .filter((line) => /^(renderDistance|simulationDistance|maxFps|mipmapLevels|castlePerformanceMode):/.test(line))
-    .join(", ");
-  check("Performance Mode toggles back off",
-    !!restoredText && /renderDistance:4/.test(restoredValues) && /maxFps:120/.test(restoredValues)
-      && /mipmapLevels:2/.test(restoredValues) && /castlePerformanceMode:false/.test(restoredValues),
-    restoredValues || "options blob not found");
+  await key(cdp, "keyDown", "Escape", "Escape", 27);
+  await key(cdp, "keyUp", "Escape", "Escape", 27);
+  await new Promise((r) => setTimeout(r, 400));
+  const galleryClosed = await evaluate(cdp, `(() => {
+    const root = document.getElementById("castle-screenshots");
+    return { visible: !!root && !root.hidden };
+  })()`);
+  check("Escape closes the screenshot gallery", galleryClosed.visible === false,
+    JSON.stringify(galleryClosed));
 
   // ---- Multiplayer list: CastleSMP must already be there ----
   // Click Done rather than Escape: synthetic Escape is not always delivered to
@@ -599,7 +931,7 @@ async function main() {
 
   fs.writeFileSync(`${OUT}/report.json`, JSON.stringify({ state, checks: CHECKS, toggle, errors }, null, 2));
   const failed = CHECKS.filter((c) => !c.ok);
-  console.log(`[smoke] screenshots: ${titleShot} , ${menuShot} , ${optionsShot} , ${perfShot} , ${multiplayerShot}`);
+  console.log(`[smoke] screenshots: ${titleShot} , ${menuShot} , ${optionsShot} , ${galleryShot} , ${multiplayerShot}`);
   console.log(`[smoke] RESULT: ${CHECKS.length - failed.length}/${CHECKS.length} passed`);
   ws.close();
   chrome.kill("SIGKILL");

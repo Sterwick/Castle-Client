@@ -1,5 +1,7 @@
 package net.minecraft.client.gui.screens;
 
+import java.util.Locale;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -265,7 +267,45 @@ public class ChatScreen extends Screen {
    }
 
    private @Nullable FormattedCharSequence formatChat(final String text, final int offset) {
-      return this.isDraft ? FormattedCharSequence.forward(text, Style.EMPTY.withColor(ChatFormatting.GRAY).withItalic(true)) : null;
+      String display = text;
+      boolean masked = false;
+      if (this.input != null && CastleClientBridge.isPasswordHiderEnabled()) {
+         int passwordStart = passwordMaskStart(this.input.getValue());
+         if (passwordStart >= 0) {
+            StringBuilder builder = new StringBuilder(text.length());
+            for (int i = 0; i < text.length(); i++) {
+               char c = text.charAt(i);
+               builder.append(offset + i >= passwordStart && c != ' ' ? '*' : c);
+            }
+            display = builder.toString();
+            masked = true;
+         }
+      }
+
+      if (!masked && !this.isDraft) {
+         return null;
+      }
+      Style style = this.isDraft ? Style.EMPTY.withColor(ChatFormatting.GRAY).withItalic(true) : Style.EMPTY;
+      return FormattedCharSequence.forward(display, style);
+   }
+
+   private static int passwordMaskStart(final String value) {
+      String lower = value.toLowerCase(Locale.ROOT);
+      int i = 0;
+      while (i < lower.length() && Character.isWhitespace(lower.charAt(i))) {
+         i++;
+      }
+      int afterLogin = i + 6;
+      if (lower.startsWith("/login", i)
+         && (afterLogin == lower.length() || lower.charAt(afterLogin) == ' ')) {
+         return afterLogin;
+      }
+      int afterRegister = i + 9;
+      if (lower.startsWith("/register", i)
+         && (afterRegister == lower.length() || lower.charAt(afterRegister) == ' ')) {
+         return afterRegister;
+      }
+      return -1;
    }
 
    @Override

@@ -2,6 +2,38 @@ plugins {
 	id("java")
 }
 
+repositories {
+	maven("https://maven.caffeinemc.net/releases") {
+		content { includeGroup("net.caffeinemc") }
+	}
+	maven("https://maven.fabricmc.net/") {
+		content { includeGroup("net.fabricmc") }
+	}
+}
+
+// Iris 26.2 common sources live in src/iris/java. They are compiled on demand
+// by :game:compileIrisJava while the runtime hooks are being ported, so the
+// normal game build stays green.
+val irisSourceSet = sourceSets.create("iris") {
+	java.srcDir("src/iris/java")
+	compileClasspath += sourceSets["main"].output
+	runtimeClasspath += output + compileClasspath
+}
+configurations[irisSourceSet.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+configurations[irisSourceSet.compileOnlyConfigurationName].extendsFrom(configurations.compileOnly.get())
+
+dependencies {
+	"irisCompileOnly"("net.caffeinemc:sodium-fabric:0.9.2+mc26.2")
+	"irisCompileOnly"("net.fabricmc:fabric-loader:0.19.2")
+	"irisCompileOnly"("net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7")
+	"irisCompileOnly"("io.github.llamalad7:mixinextras-fabric:0.5.1")
+	"irisImplementation"("org.anarres:jcpp:1.4.14")
+	"irisImplementation"("org.antlr:antlr4-runtime:4.13.1")
+	"irisImplementation"("io.github.douira:glsl-transformer:3.0.0-pre3")
+	"irisCompileOnly"("org.ow2.asm:asm-tree:9.8")
+	"irisCompileOnly"(files("libs/DHApi.jar"))
+}
+
 dependencies {
 	implementation(project(":platform"))
 
@@ -23,6 +55,9 @@ dependencies {
 	implementation("com.mojang:logging:1.7.12")
 	implementation("com.mojang:patchy:2.2.10")
 	implementation("com.mojang:text2speech:1.19.12")
+	// ViaVersion/ViaBackwards for cross-version server joins (background Via mod).
+	implementation("com.viaversion:viaversion-common:5.12.2")
+	implementation("com.viaversion:viabackwards-common:5.12.2")
 	implementation("commons-codec:commons-codec:1.22.0")
 	implementation("commons-io:commons-io:2.20.0")
 	implementation("io.netty:netty-buffer:4.2.15.Final")
@@ -110,4 +145,17 @@ tasks.register<JavaExec>("webSocketPacketBridgePolicyTest") {
 	dependsOn(webSocketPacketBridgePolicyTestClasses)
 	classpath = files(webSocketPacketBridgePolicyTestClasses.flatMap { it.destinationDirectory }) + sourceSets["main"].runtimeClasspath
 	mainClass.set("net.lax1dude.eaglercraft.v1_8.socket.WebSocketPacketBridgePolicyTest")
+}
+
+
+tasks.register<JavaExec>("runIrisHarness") {
+	group = "verification"
+	description = "Loads a bundled shader pack through the vendored Iris loader."
+	dependsOn("compileIrisJava")
+	classpath = sourceSets["main"].runtimeClasspath + sourceSets["iris"].runtimeClasspath
+	mainClass.set("net.irisshaders.iris.CastleIrisHarness")
+	args("ComplementaryReimagined_r5.10.zip")
+	workingDir = projectDir
+	systemProperty("castle.iris.gameDir", rootDir.absolutePath)
+	systemProperty("castle.iris.configDir", layout.buildDirectory.dir("iris-config").get().asFile.absolutePath)
 }

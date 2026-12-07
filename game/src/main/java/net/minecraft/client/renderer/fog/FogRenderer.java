@@ -9,6 +9,7 @@ import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.ByteBuffer;
 import java.util.List;
+import net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -86,7 +87,7 @@ public class FogRenderer implements AutoCloseable {
    }
 
    public GpuBufferSlice getBuffer(final FogRenderer.FogMode mode) {
-      if (!fogEnabled) {
+      if (!fogEnabled || CastleClientBridge.isNoFogEnabled()) {
          return this.emptyBuffer.slice(0L, FOG_UBO_SIZE);
       }
 

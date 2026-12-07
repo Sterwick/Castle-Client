@@ -49,7 +49,10 @@ npm run link:server
 # 4. Assemble the website
 npm run deploy:web
 
-# 5. Serve it
+# 5. Pack the single uploadable folder (assets resolved, .nojekyll included)
+npm run pack:web          # -> dist/1.14-full/ for the precise client
+
+# 6. Serve the assembled folder locally
 npm run serve:web
 ```
 
@@ -142,17 +145,17 @@ Headless Chrome boots the real client, dismisses the first-launch profile and
 username screens, checks the title screen (including the Mods button), the mod
 overlay (Right Shift, Escape, outside click, centering, search bar, two-column
 grid, Fullbright + Totem Counter + Keystrokes + AppleSkin + Minimap +
-Armor HUD + Chat Heads + Smaller Tools + Freelook with empty placeholders, each
+Armor HUD + Smaller Tools with empty placeholders, each
 mod flag including Crystal Optimizer, Anchor Optimizer, Block Outline, Low Fire,
-Shulker Tooltips, Schematics, Waypoints and Cinematic Shaders, the Block Outline
-right-click colour panel, the On/Off toggle,
+Shulker Tooltips, Schematics and Waypoints, No Fog, Hitbox, Password Hider, Clear Weather and Auto Sprint, the category sidebar (including the moved Combat/Misc/Gui mods), the Block Outline
+right-click colour panel, the Schematics upload/layer panel and the
+Waypoints key/rename/colour/delete panel, the On/Off toggle,
 and that Right Shift stays inert while the game reports a focused text field), then
-opens Options,
-toggles Performance Mode on and off and asserts both the low settings and the
-restored ones in storage. It ends on the multiplayer screen so the
-top-of-list CastleSMP row is visible. Screenshots plus `report.json` land in
-`/tmp/castle-smoke` (`title`, `mod-menu`, `options`, `performance-mode`,
-`multiplayer`). It takes a couple of minutes because it waits for the Wasm
+opens Options and the **Screenshots...** gallery, stores a test capture, checks
+that it can be renamed and deleted, and closes the gallery with Escape. It ends on
+the multiplayer screen so the top-of-list CastleSMP row is visible. Screenshots
+plus `report.json` land in `/tmp/castle-smoke` (`title`, `mod-menu`, `options`,
+`screenshots`, `multiplayer`). It takes a couple of minutes because it waits for the Wasm
 client to paint.
 
 ## B. Single HTML
@@ -212,10 +215,33 @@ the packer instead:
 
 ```sh
 npm run deploy:web:fast   # or the precise pair, link:client + deploy:web
-npm run pack:web          # -> dist/castle-web (rebuilt from scratch)
+npm run pack:web          # -> dist/1.14-full (or 1.14-fast for a fast preview)
 ```
 
-The packer deletes `dist/castle-web` first, copies every file with symlinks
+The packer writes exactly one uploadable folder: `dist/1.14-full` when the
+deployed `classes.wasm` came from the precise linker, or `dist/1.14-fast` when it
+came from `wasm-gc-fast-analysis`. Both names contain the whole site — the shell,
+the wasm runtime, all three worker images, `assets.epk`, `sounds.epk`,
+`favicon.png` and `lang/en_us.json` — with every symlink already resolved. Do not
+upload `target_teavm_wasm_gc/build/web` directly, and do not use the single-file
+`pack:single` path for a normal release: the folder is the only release artifact.
+
+For a full, shippable build:
+
+```sh
+npm run link:client
+npm run link:mesh
+npm run link:server
+npm run deploy:web
+npm run pack:web          # -> dist/1.14-full/
+```
+
+Then upload everything **inside** `dist/1.14-full/` to the static host, keeping
+`index.html` at the site root. A fast preview uses `link:client:fast` +
+`deploy:web:fast` and produces `dist/1.14-fast/`; `pack:web:release` refuses that
+image.
+
+The packer deletes the destination folder first, copies every file with symlinks
 resolved, adds `.nojekyll` and `build-info.txt`, and refuses to run if:
 
 - a required file is missing or empty in `build/web`;
@@ -229,7 +255,7 @@ In the last case it tells you whether the current fast image is usable
 rejects the fast-analysis image; use it after the precise `link:client` +
 `deploy:web` pair.
 
-Upload the **contents** of `dist/castle-web` so `index.html` is at the host
+Upload the **contents** of `dist/1.14-full` so `index.html` is at the host
 root. The folder is about 170 MB; `classes.wasm` alone is 93 MB (fast) or
 103 MB (precise). Check your host's per-file limit first: GitHub Pages allows
 100 MB per file, Cloudflare Pages only 25 MB, and some hosts also decompress
@@ -300,7 +326,7 @@ antivirus web shield, or a body-size limit. Verify the payload first:
 
 ```sh
 curl -sI https://<host>/classes.wasm | grep -i content-length   # expect 102950076
-shasum -a 256 dist/castle-web/classes.wasm                     # compare build-info.txt
+shasum -a 256 dist/1.14-full/classes.wasm                      # compare build-info.txt
 ```
 
 ### `pack:web` says the client wasm is older than the shell

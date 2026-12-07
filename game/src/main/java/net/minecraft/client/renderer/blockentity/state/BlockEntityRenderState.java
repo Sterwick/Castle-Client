@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 public class BlockEntityRenderState {
    public BlockPos blockPos = BlockPos.ZERO;
-   private BlockState blockState = Blocks.AIR.defaultBlockState();
+   public BlockState blockState = Blocks.AIR.defaultBlockState();
    public BlockEntityType<?> blockEntityType = BlockEntityTypes.TEST_BLOCK;
    public int lightCoords;
    public ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress;

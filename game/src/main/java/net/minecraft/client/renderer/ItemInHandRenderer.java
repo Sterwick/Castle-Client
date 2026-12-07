@@ -37,6 +37,21 @@ import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
 public class ItemInHandRenderer {
+   /** Iris extension: custom hand rendering (typed as Object to keep the game free of Iris imports). */
+   public boolean iris$isAnyHandSolid() {
+      return false;
+   }
+
+   public boolean iris$isAnyHandTranslucent() {
+      return false;
+   }
+
+   public void iris$renderHandsWithCustomRenderer(final Object handRenderer, final float tickDelta,
+         final com.mojang.blaze3d.vertex.PoseStack poseStack,
+         final net.minecraft.client.renderer.SubmitNodeStorage submitNodeCollector,
+         final net.minecraft.client.player.LocalPlayer player, final int packedLightCoords) {
+   }
+
    private static final RenderType MAP_BACKGROUND = RenderTypes.text(Identifier.withDefaultNamespace("textures/map/map_background.png"));
    private static final RenderType MAP_BACKGROUND_CHECKERBOARD = RenderTypes.text(
       Identifier.withDefaultNamespace("textures/map/map_background_checkerboard.png")

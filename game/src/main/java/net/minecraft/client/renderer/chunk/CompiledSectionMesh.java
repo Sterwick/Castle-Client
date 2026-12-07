@@ -30,6 +30,9 @@ public class CompiledSectionMesh implements SectionMesh {
    private final Map<ChunkSectionLayer, SectionMesh.SectionDraw> draws = new EnumMap<>(ChunkSectionLayer.class);
    private final Map<ChunkSectionLayer, AtomicBoolean> vertexBufferUploaded = Util.makeEnumMap(ChunkSectionLayer.class, layer -> new AtomicBoolean());
    private final Map<ChunkSectionLayer, AtomicBoolean> indexBufferUploaded = Util.makeEnumMap(ChunkSectionLayer.class, layer -> new AtomicBoolean());
+   // ADR 0030: the uber-buffer slice only changes when the mesh is (re)uploaded or re-sorted,
+   // so keep it instead of hashing the heap allocation maps every frame.
+   private final Map<ChunkSectionLayer, SectionRenderDispatcher.RenderSectionBufferSlice> cachedSlices = new EnumMap<>(ChunkSectionLayer.class);
 
    public CompiledSectionMesh(final TranslucencyPointOfView translucencyPointOfView, final SectionCompiler.Results results) {
       this.translucencyPointOfView = translucencyPointOfView;
@@ -102,10 +105,24 @@ public class CompiledSectionMesh implements SectionMesh {
       return this.transparencyState;
    }
 
+   /** The last slice looked up for {@code layer}, or null after an upload invalidated it. */
+   public SectionRenderDispatcher.@Nullable RenderSectionBufferSlice cachedSlice(final ChunkSectionLayer layer) {
+      return this.cachedSlices.get(layer);
+   }
+
+   public void setCachedSlice(final ChunkSectionLayer layer, final SectionRenderDispatcher.RenderSectionBufferSlice slice) {
+      this.cachedSlices.put(layer, slice);
+   }
+
+   public void invalidateSlice(final ChunkSectionLayer layer) {
+      this.cachedSlices.remove(layer);
+   }
+
    @Override
    public void close() {
       this.draws.clear();
       this.vertexBufferUploaded.clear();
       this.indexBufferUploaded.clear();
+      this.cachedSlices.clear();
    }
 }

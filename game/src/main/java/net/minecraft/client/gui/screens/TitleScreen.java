@@ -48,6 +48,14 @@ public class TitleScreen extends Screen {
    private boolean fading;
    private long fadeInStart;
    private final LogoRenderer logoRenderer;
+   private int menuX;
+   private int logoX;
+   private int logoY;
+   private int panelX;
+   private int panelY;
+   private static final int MENU_WIDTH = 200;
+   private static final int PANEL_WIDTH = 200;
+   private static final int PANEL_HEIGHT = 250;
 
    public TitleScreen() {
       this(false);
@@ -88,7 +96,13 @@ public class TitleScreen extends Screen {
       int copyrightWidth = this.font.width(COPYRIGHT_TEXT);
       int copyrightX = this.width - copyrightWidth - 2;
       int spacing = 24;
-      int topPos = this.height / 4 + 48;
+      int totalWidth = MENU_WIDTH + 64 + PANEL_WIDTH;
+      this.menuX = Math.max(8, this.width / 2 - totalWidth / 2);
+      this.panelX = this.menuX + MENU_WIDTH + 64;
+      this.panelY = Math.max(24, this.height / 2 - PANEL_HEIGHT / 2);
+      this.logoX = this.menuX + MENU_WIDTH / 2 - LogoRenderer.LOGO_WIDTH / 2;
+      this.logoY = Math.max(20, this.height / 4 - 20);
+      int topPos = this.height / 4 + 72;
       boolean liteMode = net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.liteModeEnabled;
       boolean demoMode = !liteMode && this.minecraft.isDemo();
       if (demoMode) {
@@ -97,9 +111,9 @@ public class TitleScreen extends Screen {
          topPos = this.createNormalMenuOptions(topPos, 24, liteMode);
       }
 
-      int numberOfButtons = demoMode ? 2 : 3;
-      int currentButton = 0;
-      topPos += 24;
+      // Top-right utility icons, as in the reformatted title screen.
+      int iconY = 6;
+      int iconX = this.width - 3 * 20 - 2 * 4 - 4;
       if (!demoMode) {
          SpriteIconButton profile = this.addRenderableWidget(
             CommonButtons.profile(
@@ -108,33 +122,58 @@ public class TitleScreen extends Screen {
                true
             )
          );
-         profile.setPosition(this.getHorizontalPosition(++currentButton, numberOfButtons, 20), topPos);
+         profile.setPosition(iconX, iconY);
+         iconX += 24;
       }
       SpriteIconButton language = this.addRenderableWidget(
          CommonButtons.language(
             20, var1x -> this.minecraft.gui.setScreen(new LanguageSelectScreen(this, this.minecraft.options, this.minecraft.getLanguageManager())), true
          )
       );
-      language.setPosition(this.getHorizontalPosition(++currentButton, numberOfButtons, 20), topPos);
+      language.setPosition(iconX, iconY);
+      iconX += 24;
       SpriteIconButton accessibility = this.addRenderableWidget(
          CommonButtons.accessibility(20, var1x -> this.minecraft.gui.setScreen(new AccessibilityOptionsScreen(this, this.minecraft.options)), true)
       );
-      accessibility.setPosition(this.getHorizontalPosition(++currentButton, numberOfButtons, 20), topPos);
-      Button.Builder var10001 = Button.builder(
-         Component.translatable("menu.options"), var1x -> this.minecraft.gui.setScreen(new OptionsScreen(this, this.minecraft.options, false))
-      );
-      int var10002 = this.width / 2 - 100;
-      topPos += 24;
-      this.addRenderableWidget(var10001.bounds(var10002, topPos, 98, 20).build());
-      boolean eaglerHosted = net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isActive();
+      accessibility.setPosition(iconX, iconY);
+
+      int optionsY = topPos + spacing; // below the Mods row
       this.addRenderableWidget(
-         Button.builder(eaglerHosted ? Component.translatableWithFallback("menu.credits", "Credits") : Component.translatable("menu.quit"), var1x -> {
+         Button.builder(Component.translatable("menu.options"),
+            var1x -> this.minecraft.gui.setScreen(new OptionsScreen(this, this.minecraft.options, false)))
+            .bounds(this.menuX, optionsY, MENU_WIDTH, 20).build()
+      );
+      boolean eaglerHosted = net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isActive();
+      if (!eaglerHosted) {
+         this.addRenderableWidget(
+            Button.builder(Component.translatable("menu.quit"), var1x -> this.minecraft.stop())
+               .bounds(this.menuX, optionsY + spacing, MENU_WIDTH, 20).build()
+         );
+      }
+
+      // Right-hand profile showcase.
+      int skinX = this.panelX + (PANEL_WIDTH - 76) / 2;
+      int skinY = this.panelY + 22;
+      this.addRenderableWidget(new net.lax1dude.eaglercraft.v1_8.profile.EaglerCapedSkinWidget26(
+         76, 126, this.minecraft.getEntityModels(),
+         net.lax1dude.eaglercraft.v1_8.profile.EaglerProfile::getPlayerSkin,
+         net.lax1dude.eaglercraft.v1_8.profile.EaglerProfile::getActiveCapeResourceLocation,
+         true
+      )).setPosition(skinX, skinY);
+      int profileButtonY = this.panelY + 176;
+      this.addRenderableWidget(
+         Button.builder(Component.literal("Edit Profile"),
+            var1x -> this.minecraft.gui.setScreen(new net.lax1dude.eaglercraft.v1_8.profile.EaglerProfileScreen26(this)))
+            .bounds(this.panelX + 20, profileButtonY, PANEL_WIDTH - 40, 20).build()
+      );
+      this.addRenderableWidget(
+         Button.builder(Component.literal("Credits"), var1x -> {
             if (eaglerHosted) {
                this.minecraft.gui.setScreen(new EaglerCreditsScreen(this));
             } else {
-               this.minecraft.stop();
+               this.minecraft.gui.setScreen(new CreditsAndAttributionScreen(this));
             }
-         }).bounds(this.width / 2 + 2, topPos, 98, 20).build()
+         }).bounds(this.panelX + 20, profileButtonY + 26, PANEL_WIDTH - 40, 20).build()
       );
       this.addRenderableWidget(
          new PlainTextButton(
@@ -221,7 +260,7 @@ public class TitleScreen extends Screen {
                   this.minecraft.gui.setScreen(new SelectWorldScreen(this));
                }
             })
-            .bounds(this.width / 2 - 100, topPos, 200, 20)
+            .bounds(this.menuX, topPos, MENU_WIDTH, 20)
             .build()
          );
          if (SharedConstants.IS_RUNNING_IN_IDE) {
@@ -242,7 +281,7 @@ public class TitleScreen extends Screen {
          }
          Screen screen = this.minecraft.options.skipMultiplayerWarning ? new JoinMultiplayerScreen(this) : new SafetyScreen(this);
          this.minecraft.gui.setScreen(screen);
-      }).bounds(this.width / 2 - 100, multiplayerPos, 200, 20).tooltip(tooltip).build()).active = multiplayerAllowed;
+      }).bounds(this.menuX, multiplayerPos, MENU_WIDTH, 20).tooltip(tooltip).build()).active = multiplayerAllowed;
 
       // Castle Client: the mod list lives in the page shell as a DOM overlay, so the
       // native button only has to ask the shell to open or close it.
@@ -251,7 +290,7 @@ public class TitleScreen extends Screen {
          Button.builder(
             Component.translatableWithFallback("menu.mods", "Mods"),
             var1 -> net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge.toggleModMenu()
-         ).bounds(this.width / 2 - 100, modsPos, 200, 20).build()
+         ).bounds(this.menuX, modsPos, MENU_WIDTH, 20).build()
       );
       return modsPos;
    }
@@ -290,7 +329,7 @@ public class TitleScreen extends Screen {
                   }
                }
             )
-            .bounds(this.width / 2 - 100, topPos, 200, 20)
+            .bounds(this.menuX, topPos, MENU_WIDTH, 20)
             .build()
       );
       int var5;
@@ -320,7 +359,7 @@ public class TitleScreen extends Screen {
                   }
                }
             )
-            .bounds(this.width / 2 - 100, var5 = topPos + spacing, 200, 20)
+            .bounds(this.menuX, var5 = topPos + spacing, MENU_WIDTH, 20)
             .build()
       );
       resetDemoButton.active = demoWorldPresent;
@@ -357,13 +396,16 @@ public class TitleScreen extends Screen {
       }
 
       this.extractPanorama(graphics, a);
+      this.renderProfilePanel(graphics, widgetFade);
       super.extractRenderState(graphics, mouseX, mouseY, a);
-      this.logoRenderer.extractRenderState(graphics, this.width, this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
+      this.logoRenderer.extractRenderStateAt(graphics, this.logoX, this.logoY,
+         this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
       if (this.splash != null && !this.minecraft.options.hideSplashTexts().get()) {
-         this.splash.extractRenderState(graphics, this.width, this.font, widgetFade);
+         this.splash.extractRenderStateAt(graphics, this.logoX + LogoRenderer.LOGO_WIDTH / 2.0F + 60.0F,
+            this.logoY + LogoRenderer.LOGO_HEIGHT - 14, this.font, widgetFade);
       }
 
-      String versionString = "Castle Client " + SharedConstants.getCurrentVersion().name();
+      String versionString = "Castle Client · Minecraft " + SharedConstants.getCurrentVersion().name();
       if (this.minecraft.isDemo()) {
          versionString = versionString + " Demo";
       }
@@ -379,6 +421,25 @@ public class TitleScreen extends Screen {
       } else {
          graphics.text(this.font, versionString, 2, this.height - 10, ARGB.white(widgetFade));
       }
+   }
+
+   private void renderProfilePanel(final GuiGraphicsExtractor graphics, final float alpha) {
+      int right = this.panelX + PANEL_WIDTH;
+      int bottom = this.panelY + PANEL_HEIGHT;
+      int background = ARGB.colorFromFloat(alpha * 0.78F, 12.0F / 255.0F, 16.0F / 255.0F, 22.0F / 255.0F);
+      int border = ARGB.colorFromFloat(alpha * 0.85F, 70.0F / 255.0F, 82.0F / 255.0F, 96.0F / 255.0F);
+      graphics.fill(this.panelX - 1, this.panelY - 1, right + 1, bottom + 1, border);
+      graphics.fill(this.panelX, this.panelY, right, bottom, background);
+      int center = this.panelX + PANEL_WIDTH / 2;
+      String header = "CASTLE CLIENT";
+      graphics.text(this.font, Component.literal(header), center - this.font.width(header) / 2,
+         this.panelY + 8, ARGB.white(alpha * 0.85F));
+      String name = net.lax1dude.eaglercraft.v1_8.profile.EaglerProfile.getName();
+      if (name == null || name.isBlank()) {
+         name = "Player";
+      }
+      graphics.text(this.font, Component.literal(name), center - this.font.width(name) / 2,
+         this.panelY + 156, ARGB.white(alpha));
    }
 
    @Override

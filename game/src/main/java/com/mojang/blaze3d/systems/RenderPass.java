@@ -7,6 +7,7 @@ import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Collection;
 import java.util.List;
@@ -45,6 +46,14 @@ public class RenderPass implements AutoCloseable {
       this.colorAttachments = colorAttachments;
       this.onFinish = onFinish;
       this.renderArea = renderArea;
+   }
+
+   public @Nullable CustomPass iris$getCustomPass() {
+      return this.backend.iris$getCustomPass();
+   }
+
+   public void iris$setCustomPass(final @Nullable CustomPass pass) {
+      this.backend.iris$setCustomPass(pass);
    }
 
    public void pushDebugGroup(final Supplier<String> label) {
@@ -249,11 +258,30 @@ public class RenderPass implements AutoCloseable {
       final Collection<String> dynamicUniforms,
       final T uniformArgument
    ) {
+      this.drawMultipleIndexed(draws, defaultIndexBuffer, defaultIndexType, dynamicUniforms, uniformArgument, null);
+   }
+
+   /**
+    * {@code multiDrawRows} is a tight little-endian array of 16-byte rows (x, y, z,
+    * visibility) indexed by each draw's {@link Draw#row()}. WebGL2 uses it to fill
+    * the draw-row uniform block for {@code WEBGL_multi_draw}; other backends ignore
+    * it and keep drawing one section at a time.
+    */
+   public <T> void drawMultipleIndexed(
+      final Collection<RenderPass.Draw<T>> draws,
+      final @Nullable GpuBuffer defaultIndexBuffer,
+      final @Nullable IndexType defaultIndexType,
+      final Collection<String> dynamicUniforms,
+      final T uniformArgument,
+      final @Nullable ByteBuffer multiDrawRows
+   ) {
       if (this.isClosed) {
          throw new IllegalStateException("Can't use a closed render pass");
       }
 
-      this.backend.drawMultipleIndexed(draws, defaultIndexBuffer, defaultIndexType, dynamicUniforms, uniformArgument);
+      this.backend.drawMultipleIndexed(
+         draws, defaultIndexBuffer, defaultIndexType, dynamicUniforms, uniformArgument, multiDrawRows
+      );
    }
 
    public void draw(final int vertexCount, final int instanceCount, final int firstVertex, final int firstInstance) {
@@ -360,8 +388,22 @@ public class RenderPass implements AutoCloseable {
       int firstIndex,
       int indexCount,
       int baseVertex,
-      @Nullable BiConsumer<T, RenderPass.UniformUploader> uniformUploaderConsumer
+      @Nullable BiConsumer<T, RenderPass.UniformUploader> uniformUploaderConsumer,
+      int row
    ) {
+      public Draw(
+         final int slot,
+         final GpuBuffer vertexBuffer,
+         final GpuBuffer indexBuffer,
+         final IndexType indexType,
+         final int firstIndex,
+         final int indexCount,
+         final int baseVertex,
+         final @Nullable BiConsumer<T, RenderPass.UniformUploader> uniformUploaderConsumer
+      ) {
+         this(slot, vertexBuffer, indexBuffer, indexType, firstIndex, indexCount, baseVertex, uniformUploaderConsumer, -1);
+      }
+
       public Draw(
          final int slot,
          final GpuBuffer vertexBuffer,
@@ -371,7 +413,7 @@ public class RenderPass implements AutoCloseable {
          final int indexCount,
          final int baseVertex
       ) {
-         this(slot, vertexBuffer, indexBuffer, indexType, firstIndex, indexCount, baseVertex, null);
+         this(slot, vertexBuffer, indexBuffer, indexType, firstIndex, indexCount, baseVertex, null, -1);
       }
    }
 

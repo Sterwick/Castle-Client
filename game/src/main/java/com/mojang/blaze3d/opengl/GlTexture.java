@@ -53,6 +53,10 @@ public class GlTexture extends GpuTexture implements FrameBufferAttachment {
    }
 
    @Override
+   public int iris$getGlId() {
+      return this.glId();
+   }
+
    public int glId() {
       return this.id;
    }

@@ -417,6 +417,7 @@ public class KeyboardHandler {
    private void keyPress(final long handle, final @KeyEvent.Action int action, final KeyEvent event) {
       Window window = this.minecraft.getWindow();
       if (handle == window.handle()) {
+         net.minecraft.client.castle.creamy.CreamyKeys.key(action, event.key());
          this.minecraft.getFramerateLimitTracker().onInputReceived();
          Options options = this.minecraft.options;
          boolean modifierAndOverlayIsSame = options.keyDebugModifier.key.getValue() == options.keyDebugOverlay.key.getValue();

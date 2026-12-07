@@ -76,6 +76,43 @@ public class DynamicUniformStorage<T extends DynamicUniformStorage.DynamicUnifor
       return this.ringBuffer.currentBuffer().slice(offset, this.blockSize);
    }
 
+   public GpuBufferSlice[] writeUniforms(final java.util.Collection<T> uniforms) {
+      int count = uniforms.size();
+      if (count == 0) {
+         return new GpuBufferSlice[0];
+      }
+
+      if (this.nextBlock + count > this.capacity) {
+         int newCapacity = Mth.smallestEncompassingPowerOfTwo(Math.max(this.capacity + 1, count));
+         LOGGER.debug(
+            "Resizing {}, capacity limit of {} reached during a single frame. New capacity will be {}.", new Object[]{this.label, this.capacity, newCapacity}
+         );
+         this.resizeBuffers(newCapacity);
+      }
+
+      int firstOffset = this.nextBlock * this.blockSize;
+      GpuBufferSlice[] result = new GpuBufferSlice[count];
+
+      try (GpuBufferSlice.MappedView view = this.ringBuffer.currentBuffer().slice(firstOffset, (long)count * this.blockSize).map(false, true)) {
+         ByteBuffer byteBuffer = view.data();
+         int i = 0;
+         T last = null;
+
+         for (T uniform : uniforms) {
+            result[i] = this.ringBuffer.currentBuffer().slice(firstOffset + i * this.blockSize, this.blockSize);
+            byteBuffer.position(i * this.blockSize);
+            uniform.write(byteBuffer);
+            last = uniform;
+            i++;
+         }
+
+         this.lastUniform = last;
+      }
+
+      this.nextBlock += count;
+      return result;
+   }
+
    public GpuBufferSlice[] writeUniforms(final T[] uniforms) {
       if (uniforms.length == 0) {
          return new GpuBufferSlice[0];

@@ -43,6 +43,8 @@ public class EaglerDropdownWidget26 extends AbstractWidget {
 	private int listHeight = 0;
 	private boolean draggingScrollbar = false;
 	private int listBottomLimit;
+	/** Shown in the closed box when the active entry is intentionally not listed. */
+	private String selectedLabelOverride;
 
 	public EaglerDropdownWidget26(int x, int y, Font font, List<String> options, int selectedSlot,
 			int listBottomLimit, IntConsumer onSelect) {
@@ -62,6 +64,10 @@ public class EaglerDropdownWidget26 extends AbstractWidget {
 		return selectedSlot;
 	}
 
+	public void setSelectedLabel(final String label) {
+		this.selectedLabelOverride = label;
+	}
+
 	@Override
 	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		int x = this.getX();
@@ -73,9 +79,11 @@ public class EaglerDropdownWidget26 extends AbstractWidget {
 		graphics.fill(x + DROPDOWN_WIDTH - 20, y + 1, x + DROPDOWN_WIDTH - 1, y + DROPDOWN_HEIGHT - 1, 0xFF000000);
 		graphics.blit(RenderPipelines.GUI_TEXTURED, EAGLER_GUI, x + DROPDOWN_WIDTH - 18, y + 3, 0.0F, 0.0F, 16, 16,
 				256, 256);
-		if(selectedSlot >= 0 && selectedSlot < options.size()) {
+		String selectedLabel = selectedSlot >= 0 && selectedSlot < options.size()
+				? options.get(selectedSlot) : selectedLabelOverride;
+		if(selectedLabel != null) {
 			// clip long names to the text area (box minus arrow button minus padding)
-			graphics.text(font, clipText(options.get(selectedSlot), DROPDOWN_WIDTH - 21 - 5 - 2), x + 5, y + 7,
+			graphics.text(font, clipText(selectedLabel, DROPDOWN_WIDTH - 21 - 5 - 2), x + 5, y + 7,
 					0xFFE0E0E0);
 		}
 
@@ -192,6 +200,7 @@ public class EaglerDropdownWidget26 extends AbstractWidget {
 				if(i + scrollPos < options.size()) {
 					if(my >= (listY + i * 10 + 5) && my < (listY + i * 10 + 15)) {
 						selectedSlot = i + scrollPos;
+						selectedLabelOverride = null;
 						dropDownOpen = false;
 						draggingScrollbar = false;
 						playDownSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());

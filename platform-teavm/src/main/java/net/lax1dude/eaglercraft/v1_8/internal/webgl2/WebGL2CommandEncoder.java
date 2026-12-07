@@ -36,6 +36,9 @@ import com.mojang.blaze3d.systems.TransientMemory;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 
+import net.lax1dude.eaglercraft.v1_8.internal.CastleShaderRuntime;
+import net.minecraft.client.renderer.RenderPipelines;
+
 import org.joml.Vector4fc;
 import org.teavm.jso.typedarrays.Int8Array;
 import org.teavm.jso.typedarrays.Uint8Array;
@@ -171,7 +174,9 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 
 	@Override
 	public RenderPassBackend createRenderPass(final RenderPassDescriptor descriptor) {
-		this.invalidateBindingStateCache();
+		// A pack post pass may have changed the program/VAO/textures through GlApi;
+		// forget everything so the next vanilla pass rebinds.
+		this.invalidateStateCache();
 		List<RenderPassDescriptor.Attachment<Optional<Vector4fc>>> colorAttachments = descriptor.colorAttachments();
 		List<WebGL2Texture> colorTextures = new ArrayList<>();
 		for (RenderPassDescriptor.Attachment<Optional<Vector4fc>> a : colorAttachments) {
@@ -229,7 +234,8 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 
 		ScissorState scissorState = new ScissorState();
 		scissorState.enable(descriptor.renderArea.x(), descriptor.renderArea.y(), descriptor.renderArea.width(), descriptor.renderArea.height());
-		return new WebGL2RenderPass(this, this.device, depthAttachment != null, colorTextures.size(), scissorState);
+		return new WebGL2RenderPass(this, this.device, depthAttachment != null, colorTextures.size(), scissorState,
+				colorTextures, depthTex, colorMipLevel);
 	}
 
 	@Override
@@ -584,6 +590,37 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 		if (!this.trySetup(renderPass)) {
 			return;
 		}
+		if (CastleShaderRuntime.packWorldActive()) {
+			String kind = packTerrainKind(renderPass.pipeline.info());
+			if (kind != null) {
+				CastleShaderPackPipeline pack = CastleShaderRuntime.pipeline();
+				int atlas = this.packTextureHandle(renderPass, "Sampler0");
+				int lightmap = this.packTextureHandle(renderPass, "Sampler2");
+				if (pack.beginWorldDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
+					WebGL2RenderPass.TextureViewAndSampler atlasView = renderPass.samplers.get("Sampler0");
+					if (atlasView != null && pack.worldAtlasUnit() >= 0) {
+						this.gl.bindSampler(pack.worldAtlasUnit(), atlasView.sampler().getId());
+					}
+					WebGL2RenderPass.TextureViewAndSampler lightmapView = renderPass.samplers.get("Sampler2");
+					if (lightmapView != null && pack.worldLightmapUnit() >= 0) {
+						this.gl.bindSampler(pack.worldLightmapUnit(), lightmapView.sampler().getId());
+					}
+					pack.setWorldChunk(kind);
+					for (java.util.Map.Entry<String, com.mojang.blaze3d.buffers.GpuBufferSlice> entry
+							: renderPass.pendingUniforms().entrySet()) {
+						pack.bindWorldUbo(entry.getKey(), entry.getValue());
+					}
+					pack.noteDrawGroup(1);
+					this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(
+							renderPass.pipeline.info().getVertexFormatBindings(), renderPass.vertexBuffers,
+							baseVertex, this.lastVertexArray);
+					this.drawFromBuffers(renderPass, baseVertex, firstIndex, drawCount, indexType,
+							renderPass.pipeline, instanceCount);
+					this.restoreRenderTarget(renderPass);
+					return;
+				}
+			}
+		}
 		this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(renderPass.pipeline.info().getVertexFormatBindings(),
 				renderPass.vertexBuffers, indexType != null ? baseVertex : 0,
 				renderPass.vertexBufferDirty ? null : this.lastVertexArray);
@@ -592,17 +629,45 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 	}
 
 	/**
-	 * Ported from GlCommandEncoder.executeDrawMultiple — a per-draw CPU loop (NOT a
-	 * GPU multi-draw). drawMultipleIndexed is not feature-gated, so it must work on
-	 * WebGL2; each element's baseVertex is folded via the VAO path.
+	 * Terrain's multi-draw path (ADR 0022): where the pipeline reads per-section
+	 * data from the draw-row block, sections sharing a vertex heap are drawn with
+	 * one {@code multiDrawElementsWEBGL} call per base-vertex remainder. Groups with
+	 * their own (sorted) index buffers fall back to one draw per section, still
+	 * reading row 0.
 	 */
-	protected <T> void executeDrawMultiple(final WebGL2RenderPass renderPass, final java.util.Collection<com.mojang.blaze3d.systems.RenderPass.Draw<T>> draws,
-			final GpuBuffer defaultIndexBuffer, IndexType defaultIndexType, final T uniformArgument) {
+	protected <T> void executeDrawMultiple(final WebGL2RenderPass renderPass,
+			final java.util.Collection<com.mojang.blaze3d.systems.RenderPass.Draw<T>> draws,
+			final GpuBuffer defaultIndexBuffer, IndexType defaultIndexType, final T uniformArgument,
+			final @org.jspecify.annotations.Nullable ByteBuffer multiDrawRows) {
 		if (!this.trySetup(renderPass)) {
 			return;
 		}
 		if (defaultIndexType == null) {
 			defaultIndexType = IndexType.SHORT;
+		}
+		if (CastleShaderRuntime.packWorldActive()) {
+			String kind = packTerrainKind(renderPass.pipeline.info());
+			if (kind != null) {
+				if (this.drawPackTerrain(renderPass, draws, defaultIndexBuffer, defaultIndexType,
+						uniformArgument, multiDrawRows, kind)) {
+					return;
+				}
+				// The pack could not take this layer (missing/unlinked program or a
+				// failed begin). Fall through to the vanilla draw so blocks are
+				// visible instead of leaving only the sky/entities.
+			}
+		}
+		if (multiDrawRows != null && this.device.multiDraw() && renderPass.pipeline != null && renderPass.pipeline.drawRows()) {
+			if (this.multiDrawTerrain(renderPass, draws, multiDrawRows)) {
+				return;
+			}
+			for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
+				this.drawSingleRow(renderPass, draw, defaultIndexBuffer, defaultIndexType, multiDrawRows);
+			}
+			return;
+		}
+		if (renderPass.pipeline != null && renderPass.pipeline.drawRows()) {
+			return; // no rows: can't bind the per-draw block this pipeline reads
 		}
 		for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
 			IndexType indexType = draw.indexType() == null ? defaultIndexType : draw.indexType();
@@ -627,6 +692,225 @@ public class WebGL2CommandEncoder implements CommandEncoderBackend, AutoCloseabl
 			}
 			this.drawFromBuffers(renderPass, draw.baseVertex(), draw.firstIndex(), draw.indexCount(), indexType, renderPass.pipeline, 1);
 		}
+	}
+
+	private static String packTerrainKind(final RenderPipeline pipeline) {
+		if (pipeline == RenderPipelines.SOLID_TERRAIN || pipeline == RenderPipelines.SOLID_TERRAIN_MULTIDRAW) {
+			return "solid";
+		}
+		if (pipeline == RenderPipelines.CUTOUT_TERRAIN || pipeline == RenderPipelines.CUTOUT_TERRAIN_MULTIDRAW) {
+			return "cutout";
+		}
+		if (pipeline == RenderPipelines.TRANSLUCENT_TERRAIN
+				|| pipeline == RenderPipelines.TRANSLUCENT_TERRAIN_MULTIDRAW) {
+			return "water";
+		}
+		return null;
+	}
+
+	private int packTextureHandle(final WebGL2RenderPass renderPass, final String name) {
+		WebGL2RenderPass.TextureViewAndSampler view = renderPass.samplers.get(name);
+		if (view == null) {
+			return 0;
+		}
+		return GlApi.registerExternalTexture(view.view().texture().glId());
+	}
+
+	/**
+	 * Draws the current terrain group into the pack's G-buffer instead of the
+	 * vanilla target. Always uses one draw per section so the per-section
+	 * ChunkSection UBO (chunk origin + visibility) is bound for every draw.
+	 */
+	private <T> boolean drawPackTerrain(final WebGL2RenderPass renderPass,
+			final java.util.Collection<com.mojang.blaze3d.systems.RenderPass.Draw<T>> draws,
+			final GpuBuffer defaultIndexBuffer, final IndexType defaultIndexType, final T uniformArgument,
+			final @org.jspecify.annotations.Nullable ByteBuffer multiDrawRows, final String kind) {
+		CastleShaderPackPipeline pack = CastleShaderRuntime.pipeline();
+		int atlas = this.packTextureHandle(renderPass, "Sampler0");
+		int lightmap = this.packTextureHandle(renderPass, "Sampler2");
+		if ("solid".equals(kind) || "cutout".equals(kind)) {
+			// Record this group for the frame's single, complete shadow pass.
+			pack.queueShadowDraw(kind, renderPass.pipeline.program(), atlas, lightmap,
+				() -> this.drawSectionList(renderPass, draws, defaultIndexBuffer, defaultIndexType,
+					uniformArgument));
+		}
+		if (!pack.beginWorldDraw(kind, renderPass.pipeline.program(), atlas, lightmap)) {
+			return false;
+		}
+		WebGL2RenderPass.TextureViewAndSampler atlasView = renderPass.samplers.get("Sampler0");
+		if (atlasView != null && pack.worldAtlasUnit() >= 0) {
+			this.gl.bindSampler(pack.worldAtlasUnit(), atlasView.sampler().getId());
+		}
+		WebGL2RenderPass.TextureViewAndSampler lightmapView = renderPass.samplers.get("Sampler2");
+		if (lightmapView != null && pack.worldLightmapUnit() >= 0) {
+			this.gl.bindSampler(pack.worldLightmapUnit(), lightmapView.sampler().getId());
+		}
+		pack.setWorldChunk(kind);
+		for (java.util.Map.Entry<String, com.mojang.blaze3d.buffers.GpuBufferSlice> entry
+				: renderPass.pendingUniforms().entrySet()) {
+			pack.bindWorldUbo(entry.getKey(), entry.getValue());
+		}
+		pack.noteDrawGroup(draws.size());
+		this.drawSectionList(renderPass, draws, defaultIndexBuffer, defaultIndexType, uniformArgument);
+		this.restoreRenderTarget(renderPass);
+		return true;
+	}
+
+	/** Draws the current section list with whatever program/FBO the pack just bound. */
+	private <T> void drawSectionList(final WebGL2RenderPass renderPass,
+			final java.util.Collection<com.mojang.blaze3d.systems.RenderPass.Draw<T>> draws,
+			final GpuBuffer defaultIndexBuffer, final IndexType defaultIndexType, final T uniformArgument) {
+		CastleShaderPackPipeline pack = CastleShaderRuntime.pipeline();
+		int mode = WebGL2Const.toGl(renderPass.pipeline.info().getPrimitiveTopology());
+		for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
+			IndexType indexType = draw.indexType() == null ? defaultIndexType : draw.indexType();
+			renderPass.setVertexBuffer(draw.slot(), draw.vertexBuffer().slice());
+			renderPass.setIndexBuffer(draw.indexBuffer() == null ? defaultIndexBuffer : draw.indexBuffer(), indexType);
+			java.util.function.BiConsumer<T, com.mojang.blaze3d.systems.RenderPass.UniformUploader> uploader = draw.uniformUploaderConsumer();
+			if (uploader != null) {
+				uploader.accept(uniformArgument, (name, buffer) -> {
+					WebGL2Uniform u = renderPass.pipeline.program().getUniform(name);
+					if (u instanceof WebGL2Uniform.Ubo ubo) {
+						bindUbo(ubo, buffer);
+					}
+					pack.bindWorldUbo(name, buffer);
+				});
+			}
+			this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(
+					renderPass.pipeline.info().getVertexFormatBindings(), renderPass.vertexBuffers,
+					draw.baseVertex(), this.lastVertexArray);
+			renderPass.vertexBufferDirty = false;
+			if (renderPass.indexBuffer == null) {
+				continue;
+			}
+			this.gl.bindBuffer(WebGL2Const.GL_ELEMENT_ARRAY_BUFFER,
+					((WebGL2Buffer)renderPass.indexBuffer).handle());
+			this.gl.drawElementsInstanced(mode, draw.indexCount(), WebGL2Const.toGl(indexType),
+					draw.firstIndex() * indexType.bytes, 1);
+			++this.drawCallsTotal;
+		}
+	}
+
+	/** Rebinds the pass's own framebuffer and invalidates the draw-state caches. */
+	private void restoreRenderTarget(final WebGL2RenderPass renderPass) {
+		this.bindColorDepthFbo(this.drawFbo, WebGL2Const.GL_FRAMEBUFFER, renderPass.passColorTextures(),
+				renderPass.passColorMipLevel(), renderPass.passDepthTexture(), 0);
+		int width = 0;
+		int height = 0;
+		for (WebGL2Texture texture : renderPass.passColorTextures()) {
+			if (texture != null) {
+				width = texture.getWidth(0);
+				height = texture.getHeight(0);
+				break;
+			}
+		}
+		if (width == 0 && renderPass.passDepthTexture() != null) {
+			width = renderPass.passDepthTexture().getWidth(0);
+			height = renderPass.passDepthTexture().getHeight(0);
+		}
+		if (width > 0 && height > 0) {
+			this.gl.viewport(0, 0, width, height);
+		}
+		if (renderPass.isScissorEnabled()) {
+			this.gl.enable(WebGL2Const.GL_SCISSOR_TEST);
+			this.gl.scissor(renderPass.getScissorX(), renderPass.getScissorY(), renderPass.getScissorWidth(),
+					renderPass.getScissorHeight());
+		}
+		this.lastDrawBufferCount = -1;
+		this.invalidateStateCache();
+	}
+
+	/**
+	 * Draws the whole group with multi-draws when every draw uses the game's
+	 * sequential quad indices, has a row, and shares one vertex heap. False means
+	 * the caller must use the per-draw path.
+	 */
+	private <T> boolean multiDrawTerrain(final WebGL2RenderPass renderPass,
+			final java.util.Collection<com.mojang.blaze3d.systems.RenderPass.Draw<T>> draws,
+			final ByteBuffer rowsSource) {
+		com.mojang.blaze3d.systems.RenderPass.Draw<T> firstDraw = null;
+		for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
+			if (firstDraw == null) {
+				firstDraw = draw;
+			} else if (draw.slot() != firstDraw.slot() || draw.vertexBuffer() != firstDraw.vertexBuffer()) {
+				return false;
+			}
+			if (draw.indexBuffer() != null || draw.indexType() != null || draw.row() < 0
+					|| (long)draw.row() * DrawRows.ROW_BYTES + DrawRows.ROW_BYTES > rowsSource.limit()) {
+				return false;
+			}
+		}
+		if (firstDraw == null) {
+			return true;
+		}
+		renderPass.setVertexBuffer(firstDraw.slot(), firstDraw.vertexBuffer().slice());
+		int mode = WebGL2Const.toGl(renderPass.pipeline.info().getPrimitiveTopology());
+		DrawRows rows = this.device.drawRows();
+		for (int remainder = 0; remainder < 4; remainder++) {
+			rows.clear();
+			long needed = 0;
+			boolean bound = false;
+			for (com.mojang.blaze3d.systems.RenderPass.Draw<T> draw : draws) {
+				int baseVertex = draw.baseVertex();
+				if ((baseVertex & 3) != remainder) {
+					continue;
+				}
+				if (!bound) {
+					this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(
+							renderPass.pipeline.info().getVertexFormatBindings(), renderPass.vertexBuffers, remainder, null);
+					renderPass.vertexBufferDirty = false;
+					bound = true;
+				}
+				int firstIndex = Math.toIntExact(draw.firstIndex() + (long)(baseVertex - remainder) / 4 * 6);
+				rows.add(rowsSource, draw.row() * DrawRows.ROW_BYTES, draw.indexCount(), firstIndex * 4);
+				needed = Math.max(needed, (long)firstIndex + draw.indexCount());
+				if (rows.full()) {
+					this.flushMulti(renderPass, rows, needed, mode);
+					rows.clear();
+					needed = 0;
+				}
+			}
+			if (rows.count() > 0) {
+				this.flushMulti(renderPass, rows, needed, mode);
+			}
+		}
+		return true;
+	}
+
+	private static boolean loggedMultiDraw;
+
+	private void flushMulti(final WebGL2RenderPass renderPass, final DrawRows rows, final long needed, final int mode) {
+		if (rows.count() == 0) {
+			return;
+		}
+		if (!loggedMultiDraw) {
+			loggedMultiDraw = true;
+			System.out.println("[Castle] terrain multi-draw active: first batch " + rows.count() + " sections");
+		}
+		this.device.quadIndices().bind(needed);
+		rows.upload();
+		this.drawCallsTotal += rows.count();
+		rows.multiDraw(this.device.multiDrawExtension(), mode);
+	}
+
+	private <T> void drawSingleRow(final WebGL2RenderPass renderPass,
+			final com.mojang.blaze3d.systems.RenderPass.Draw<T> draw,
+			final GpuBuffer defaultIndexBuffer, final IndexType defaultIndexType, final ByteBuffer rowsSource) {
+		if (draw.row() < 0 || (long)draw.row() * DrawRows.ROW_BYTES + DrawRows.ROW_BYTES > rowsSource.limit()) {
+			return;
+		}
+		IndexType indexType = draw.indexType() == null ? defaultIndexType : draw.indexType();
+		renderPass.setIndexBuffer(draw.indexBuffer() == null ? defaultIndexBuffer : draw.indexBuffer(), indexType);
+		renderPass.setVertexBuffer(draw.slot(), draw.vertexBuffer().slice());
+		DrawRows rows = this.device.drawRows();
+		rows.clear();
+		rows.add(rowsSource, draw.row() * DrawRows.ROW_BYTES, draw.indexCount(), 0);
+		rows.upload();
+		this.lastVertexArray = this.device.vertexArrayCache().bindVertexArray(
+				renderPass.pipeline.info().getVertexFormatBindings(), renderPass.vertexBuffers, draw.baseVertex(), null);
+		renderPass.vertexBufferDirty = false;
+		this.drawFromBuffers(renderPass, draw.baseVertex(), draw.firstIndex(), draw.indexCount(), indexType, renderPass.pipeline, 1);
+		rows.clear();
 	}
 
 	private void drawFromBuffers(final WebGL2RenderPass renderPass, final int baseVertex, final int firstIndex, final int drawCount,

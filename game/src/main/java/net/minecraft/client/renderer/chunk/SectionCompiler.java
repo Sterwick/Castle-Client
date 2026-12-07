@@ -84,6 +84,22 @@ public class SectionCompiler {
          return results;
       }
 
+      net.minecraft.client.castle.shaderpack.ShaderBlockIds.compiling =
+         net.minecraft.client.castle.shaderpack.ShaderBlockIds.active;
+      try {
+         return this.compileTagged(sectionPos, region, vertexSorting, builders, results);
+      } finally {
+         net.minecraft.client.castle.shaderpack.ShaderBlockIds.compiling = false;
+         net.minecraft.client.castle.shaderpack.ShaderBlockIds.current = 0;
+         net.minecraft.client.castle.shaderpack.ShaderBlockIds.currentLayer =
+            net.minecraft.client.castle.shaderpack.ShaderBlockIds.LAYER_DEFAULT;
+      }
+   }
+
+   private SectionCompiler.Results compileTagged(
+      final SectionPos sectionPos, final BlockAndTintGetter region, final VertexSorting vertexSorting, final SectionBufferBuilderPack builders,
+      final SectionCompiler.Results results
+   ) {
       BlockPos minPos = sectionPos.origin();
       BlockPos maxPos = minPos.offset(15, 15, 15);
       VisGraph visGraph = new VisGraph();
@@ -118,10 +134,23 @@ public class SectionCompiler {
 
                FluidState fluidState = blockState.getFluidState();
                if (!fluidState.isEmpty()) {
+                  if (net.minecraft.client.castle.shaderpack.ShaderBlockIds.compiling) {
+                     BlockState fluidBlock = fluidState.createLegacyBlock();
+                     net.minecraft.client.castle.shaderpack.ShaderBlockIds.current =
+                        net.minecraft.client.castle.shaderpack.ShaderBlockIds.bitsFor(fluidBlock);
+                     net.minecraft.client.castle.shaderpack.ShaderBlockIds.currentLayer =
+                        net.minecraft.client.castle.shaderpack.ShaderBlockIds.layerFor(fluidBlock);
+                  }
                   fluidRenderer.tesselate(region, pos, fluidOutput, blockState, fluidState);
                }
 
                if (blockState.getRenderShape() == RenderShape.MODEL) {
+                  if (net.minecraft.client.castle.shaderpack.ShaderBlockIds.compiling) {
+                     net.minecraft.client.castle.shaderpack.ShaderBlockIds.current =
+                        net.minecraft.client.castle.shaderpack.ShaderBlockIds.bitsFor(blockState);
+                     net.minecraft.client.castle.shaderpack.ShaderBlockIds.currentLayer =
+                        net.minecraft.client.castle.shaderpack.ShaderBlockIds.layerFor(blockState);
+                  }
                   BlockStateModel blockModel = this.blockModelSet.get(blockState);
                   // Keep FAST's opaque path only for a model made entirely from
                   // vanilla-style full cube boundary faces. Hybrid resource-pack
@@ -173,11 +202,28 @@ public class SectionCompiler {
    private BufferBuilder getOrBeginLayer(
       final Map<ChunkSectionLayer, BufferBuilder> startedLayers, final SectionBufferBuilderPack buffers, final ChunkSectionLayer layer
    ) {
-      BufferBuilder builder = startedLayers.get(layer);
+      ChunkSectionLayer effective = layer;
+      if (net.minecraft.client.castle.shaderpack.ShaderBlockIds.compiling) {
+         switch (net.minecraft.client.castle.shaderpack.ShaderBlockIds.currentLayer) {
+            case net.minecraft.client.castle.shaderpack.ShaderBlockIds.LAYER_SOLID:
+               effective = ChunkSectionLayer.SOLID;
+               break;
+            case net.minecraft.client.castle.shaderpack.ShaderBlockIds.LAYER_CUTOUT:
+            case net.minecraft.client.castle.shaderpack.ShaderBlockIds.LAYER_CUTOUT_MIPPED:
+               effective = ChunkSectionLayer.CUTOUT;
+               break;
+            case net.minecraft.client.castle.shaderpack.ShaderBlockIds.LAYER_TRANSLUCENT:
+               effective = ChunkSectionLayer.TRANSLUCENT;
+               break;
+            default:
+               break;
+         }
+      }
+      BufferBuilder builder = startedLayers.get(effective);
       if (builder == null) {
-         ByteBufferBuilder buffer = buffers.buffer(layer);
-         builder = new BufferBuilder(buffer, PrimitiveTopology.QUADS, layer.vertexFormat());
-         startedLayers.put(layer, builder);
+         ByteBufferBuilder buffer = buffers.buffer(effective);
+         builder = new BufferBuilder(buffer, PrimitiveTopology.QUADS, effective.vertexFormat());
+         startedLayers.put(effective, builder);
       }
 
       return builder;

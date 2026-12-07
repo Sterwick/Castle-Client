@@ -355,7 +355,7 @@ public final class Biome {
       }
    }
 
-   private record ClimateSettings(boolean hasPrecipitation, float temperature, Biome.TemperatureModifier temperatureModifier, float downfall) {
+   public record ClimateSettings(boolean hasPrecipitation, float temperature, Biome.TemperatureModifier temperatureModifier, float downfall) {
       public static final MapCodec<Biome.ClimateSettings> CODEC = RecordCodecBuilder.mapCodec(
          i -> i.group(
                Codec.BOOL.fieldOf("has_precipitation").forGetter(b -> b.hasPrecipitation),

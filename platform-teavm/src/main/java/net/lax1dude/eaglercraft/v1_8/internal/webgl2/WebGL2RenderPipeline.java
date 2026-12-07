@@ -14,7 +14,7 @@ import com.mojang.blaze3d.pipeline.CompiledRenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 
 /** Ported from com.mojang.blaze3d.opengl.GlRenderPipeline. */
-public record WebGL2RenderPipeline(RenderPipeline info, WebGL2Program program) implements CompiledRenderPipeline {
+public record WebGL2RenderPipeline(RenderPipeline info, WebGL2Program program, boolean drawRows) implements CompiledRenderPipeline {
 	@Override
 	public boolean isValid() {
 		return this.program != WebGL2Program.INVALID_PROGRAM;

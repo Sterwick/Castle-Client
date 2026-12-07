@@ -64,7 +64,18 @@ mkdir -p "$WEB" "$WEB/lang"
 #    — server worker + mesh pool — is spawned from)
 cp "$SRC/index.html" "$WEB/index.html"
 cp "$SRC/worker-bootstrap.js" "$WEB/worker-bootstrap.js"
+if [ -f "$SRC/sw.js" ]; then
+	cp "$SRC/sw.js" "$WEB/sw.js"
+fi
 cp "$REPO/game/src/main/resources/pack.png" "$WEB/favicon.png"
+
+# Bundled shader packs (selectable from the Shader Packs card). The packs are
+# third-party works; see shaderpacks/CREDITS.md. Replace the folder wholesale so
+# a removed pack cannot linger in a deployed build.
+rm -rf "$WEB/shaderpacks"
+if [ -d "$REPO/shaderpacks" ]; then
+	cp -R "$REPO/shaderpacks" "$WEB/shaderpacks"
+fi
 
 # 2. wasm binary (symlink -> the freshly generated one; the client emits only classes.wasm)
 ln -sf "$GEN/classes.wasm" "$WEB/classes.wasm"
@@ -98,6 +109,9 @@ BUILD_INPUTS=(
 	"$SRC/index.html"
 	"$SRC/worker-bootstrap.js"
 )
+if [ -f "$SRC/sw.js" ]; then
+	BUILD_INPUTS+=("$SRC/sw.js")
+fi
 if [ "$SERVER_WORKER_AVAILABLE" = true ]; then
 	BUILD_INPUTS+=("$SERVER_GEN/server-worker.wasm")
 fi
@@ -113,8 +127,18 @@ for e in assets sounds; do
 		BUILD_INPUTS+=("$JSWEB/$e.epk")
 	fi
 done
+# The selectable bundled packs are browser assets too; a changed zip must not
+# hide behind an older immutable shell cache entry.
+for f in "$REPO"/shaderpacks/*; do
+	if [ -f "$f" ]; then
+		BUILD_INPUTS+=("$f")
+	fi
+done
 BUILD_ID="$(hash256 "${BUILD_INPUTS[@]}" | hash256 | cut -c1-16)"
 sed_i "s/__EAGLER_BUILD_ID__/$BUILD_ID/g" "$WEB/index.html"
+if [ -f "$WEB/sw.js" ]; then
+	sed_i "s/__EAGLER_BUILD_ID__/$BUILD_ID/g" "$WEB/sw.js"
+fi
 
 ASSET_TOTAL_BYTES=0
 for e in assets sounds; do

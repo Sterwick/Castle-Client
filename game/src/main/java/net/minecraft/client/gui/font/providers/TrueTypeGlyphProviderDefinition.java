@@ -47,6 +47,16 @@ public record TrueTypeGlyphProviderDefinition(Identifier location, float size, f
    }
 
    private GlyphProvider load(final ResourceManager resourceManager) throws IOException {
+      GlyphProvider smooth = net.minecraft.client.castle.font.CastleSmoothFont.load(
+         resourceManager, this.location, this.size, this.shift.x, this.shift.y, this.skip
+      );
+      if (smooth != null) {
+         return smooth;
+      }
+      if (net.lax1dude.eaglercraft.v1_8.internal.CastleClientBridge.isSmoothFontAvailable()) {
+         throw new IOException("The browser smooth-font provider could not load " + this.location);
+      }
+
       FT_Face face = null;
       ByteBuffer fontData = null;
 

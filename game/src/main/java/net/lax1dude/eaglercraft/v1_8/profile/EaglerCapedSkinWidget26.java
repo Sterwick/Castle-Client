@@ -19,6 +19,7 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
 
@@ -44,12 +45,19 @@ public class EaglerCapedSkinWidget26 extends AbstractWidget {
 	private final Model.Simple capeModel;
 	private final Supplier<PlayerSkin> skin;
 	private final Supplier<Identifier> capeTexture;
+	private final boolean animateArms;
 	private float rotationX = -5.0F;
 	private float rotationY = 30.0F;
 
 	public EaglerCapedSkinWidget26(int width, int height, EntityModelSet models, Supplier<PlayerSkin> skin,
 			Supplier<Identifier> capeTexture) {
+		this(width, height, models, skin, capeTexture, false);
+	}
+
+	public EaglerCapedSkinWidget26(int width, int height, EntityModelSet models, Supplier<PlayerSkin> skin,
+			Supplier<Identifier> capeTexture, boolean animateArms) {
 		super(0, 0, width, height, CommonComponents.EMPTY);
+		this.animateArms = animateArms;
 		this.wideModel = new Model.Simple(models.bakeLayer(ModelLayers.PLAYER), RenderTypes::entityTranslucent);
 		this.slimModel = new Model.Simple(models.bakeLayer(ModelLayers.PLAYER_SLIM), RenderTypes::entityTranslucent);
 		ModelPart capeRoot = models.bakeLayer(ModelLayers.PLAYER_CAPE);
@@ -68,10 +76,23 @@ public class EaglerCapedSkinWidget26 extends AbstractWidget {
 		float scale = FIT_SCALE * this.getHeight() / MODEL_HEIGHT;
 		PlayerSkin playerSkin = this.skin.get();
 		Model.Simple model = playerSkin.model() == PlayerModelType.SLIM ? this.slimModel : this.wideModel;
+		if (this.animateArms) {
+			// Title-screen showcase: a barely-there breathing sway. The arms
+			// hang at the sides (a tiny outward z keeps them off the torso) and
+			// only rock a couple of degrees forward/back.
+			float phase = (float)(Util.getMillis() % 3600L) / 3600.0F * (float)(Math.PI * 2.0);
+			ModelPart left = model.root().getChild("left_arm");
+			ModelPart right = model.root().getChild("right_arm");
+			float sway = Mth.sin(phase) * 0.045F;
+			left.xRot = 0.02F + sway;
+			right.xRot = 0.02F + sway;
+			left.zRot = 0.10F;
+			right.zRot = -0.10F;
+		}
 		Identifier cape = capeTexture != null ? capeTexture.get() : null;
 		graphics.skin(model, playerSkin.body().texturePath(), cape != null ? this.capeModel : null, cape, scale,
 				this.rotationX, this.rotationY, -1.0625F, this.getX(), this.getY(), this.getRight(),
-				this.getBottom());
+				this.getBottom(), this.alpha);
 	}
 
 	@Override

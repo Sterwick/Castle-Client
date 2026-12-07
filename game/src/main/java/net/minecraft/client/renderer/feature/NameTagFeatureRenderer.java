@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.castle.optimization.TextLayouts;
 import net.minecraft.client.renderer.feature.submit.TranslucentSubmit;
 import net.minecraft.network.chat.Component;
 import org.joml.Matrix4f;
@@ -24,7 +25,9 @@ public class NameTagFeatureRenderer extends RenderTypeFeatureRenderer<NameTagFea
    }
 
    private static Font.PreparedText prepareText(final Font font, final NameTagFeatureRenderer.Submit nameTag) {
-      return font.prepareText(nameTag.text().getVisualOrderText(), nameTag.x(), nameTag.y(), nameTag.color(), false, false, nameTag.backgroundColor());
+      return TextLayouts.prepare(
+         font, nameTag.text().getVisualOrderText(), nameTag.x(), nameTag.y(), nameTag.color(), false, nameTag.backgroundColor()
+      );
    }
 
    private class GlyphRenderer implements Font.GlyphVisitor {

@@ -612,7 +612,7 @@ public class GlStateManager {
       Arrays.setAll(BLEND, var0 -> new GlStateManager.BlendState());
    }
 
-   private static class BlendState {
+   public static class BlendState {
       public final GlStateManager.BooleanState mode = new GlStateManager.BooleanState(3042);
       public int srcRgb = 1;
       public int dstRgb = 0;
@@ -622,9 +622,9 @@ public class GlStateManager {
       public int modeAlpha = 32774;
    }
 
-   private static class BooleanState {
+   public static class BooleanState {
       private final int state;
-      private boolean enabled;
+      public boolean enabled;
 
       public BooleanState(final int state) {
          this.state = state;
@@ -660,7 +660,7 @@ public class GlStateManager {
       public final GlStateManager.BooleanState enable = new GlStateManager.BooleanState(2884);
    }
 
-   private static class DepthState {
+   public static class DepthState {
       public final GlStateManager.BooleanState mode = new GlStateManager.BooleanState(2929);
       public boolean mask = true;
       public int func = 513;
@@ -676,7 +676,7 @@ public class GlStateManager {
       public final GlStateManager.BooleanState mode = new GlStateManager.BooleanState(3089);
    }
 
-   private static class TextureState {
+   public static class TextureState {
       public int binding;
    }
 }

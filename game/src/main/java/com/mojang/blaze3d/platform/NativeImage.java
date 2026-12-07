@@ -44,7 +44,7 @@ public final class NativeImage implements AutoCloseable {
    private final int width;
    private final int height;
    private final boolean useStbFree;
-   private long pixels;
+   public long pixels;
    private final long size;
 
    public NativeImage(final int width, final int height, final boolean zero) {

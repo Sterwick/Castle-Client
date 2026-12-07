@@ -12,6 +12,7 @@ import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import java.nio.ByteBuffer;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Optional;
@@ -24,7 +25,9 @@ public record ChunkSectionsToRender(
    GpuTextureView textureView,
    EnumMap<ChunkSectionLayer, Int2ObjectOpenHashMap<List<RenderPass.Draw<GpuBufferSlice[]>>>> drawGroupsPerLayer,
    int maxIndicesRequired,
-   GpuBufferSlice[] chunkSectionInfos
+   GpuBufferSlice[] chunkSectionInfos,
+   GpuBufferSlice terrainTransform,
+   ByteBuffer sectionRows
 ) {
    public void renderGroup(final ChunkSectionLayerGroup group, final GpuSampler sampler) {
       RenderSystem.AutoStorageIndexBuffer autoIndices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
@@ -45,6 +48,7 @@ public record ChunkSectionsToRender(
                OptionalDouble.empty()
             )) {
          RenderSystem.bindDefaultUniforms(renderPass);
+         renderPass.setUniform("ChunkSectionGlobals", this.terrainTransform);
          renderPass.bindTexture("Sampler0", this.textureView, sampler);
          renderPass.bindTexture("Sampler2", minecraft.gameRenderer.lightmap(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 
@@ -60,7 +64,9 @@ public record ChunkSectionsToRender(
                      draws = draws.reversed();
                   }
 
-                  renderPass.drawMultipleIndexed(draws, defaultIndexBuffer, defaultIndexType, List.of("ChunkSection"), this.chunkSectionInfos);
+                  renderPass.drawMultipleIndexed(
+                     draws, defaultIndexBuffer, defaultIndexType, List.of("ChunkSection"), this.chunkSectionInfos, this.sectionRows
+                  );
                }
             }
          }

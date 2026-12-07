@@ -784,6 +784,11 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
       return connection;
    }
 
+   /** The underlying Netty channel, for connection-pipeline integrations such as Via. */
+   public Channel getChannel() {
+      return this.channel;
+   }
+
    public static Connection fromChannel(final Channel channel, final PacketFlow flow, final @Nullable LocalSampleLogger bandwidthLogger) {
       Connection connection = new Connection(flow);
       if (bandwidthLogger != null) {

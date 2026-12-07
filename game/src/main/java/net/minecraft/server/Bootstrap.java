@@ -57,6 +57,9 @@ public class Bootstrap {
    public static void bootStrapSlim() {
       if (!isBootstrapped) {
          isBootstrapped = true;
+         if (net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isBrowserRuntime()) {
+            SharedConstants.CHECK_DATA_FIXER_SCHEMA = false;
+         }
          if (BuiltInRegistries.REGISTRY.keySet().isEmpty()) {
             throw new IllegalStateException("Unable to load registries");
          }
@@ -68,6 +71,11 @@ public class Bootstrap {
    public static void bootStrap() {
       if (!isBootstrapped) {
          isBootstrapped = true;
+         if (net.lax1dude.eaglercraft.v1_8.minecraft.EaglerHosted.isBrowserRuntime()) {
+            // The data-fixer schema check only validates registrations; on the web it
+            // would build every fixer schema since 2013 just to throw the answers away.
+            SharedConstants.CHECK_DATA_FIXER_SCHEMA = false;
+         }
          Instant start = Instant.now();
          if (BuiltInRegistries.REGISTRY.keySet().isEmpty()) {
             throw new IllegalStateException("Unable to load registries");

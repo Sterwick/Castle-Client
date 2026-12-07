@@ -6,6 +6,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Collection;
 import java.util.function.Supplier;
@@ -49,6 +50,22 @@ public interface RenderPassBackend {
       final T uniformArgument
    );
 
+   /**
+    * Terrain's multi-draw path. Backends without draw-row support keep the plain
+    * per-draw loop; WebGL2 with {@code WEBGL_multi_draw} reads the rows instead of
+    * rebinding a uniform block per section.
+    */
+   default <T> void drawMultipleIndexed(
+      final Collection<RenderPass.Draw<T>> draws,
+      final @Nullable GpuBuffer defaultIndexBuffer,
+      final @Nullable IndexType defaultIndexType,
+      final Collection<String> dynamicUniforms,
+      final T uniformArgument,
+      final @Nullable ByteBuffer multiDrawRows
+   ) {
+      this.drawMultipleIndexed(draws, defaultIndexBuffer, defaultIndexType, dynamicUniforms, uniformArgument);
+   }
+
    void draw(final int vertexCount, final int instanceCount, final int firstVertex, final int firstInstance);
 
    void multiDraw(final IntBuffer drawParameters, final int instanceCount, final int firstInstance, final int drawCount);
@@ -58,4 +75,11 @@ public interface RenderPassBackend {
    void drawIndirect(final GpuBufferSlice commands, final int drawCount);
 
    void writeTimestamp(GpuQueryPool pool, int index);
+
+   default @Nullable CustomPass iris$getCustomPass() {
+      return null;
+   }
+
+   default void iris$setCustomPass(final @Nullable CustomPass pass) {
+   }
 }

@@ -21,6 +21,9 @@ import org.teavm.jso.JSFunctor;
 import org.teavm.jso.JSObject;
 import org.teavm.jso.typedarrays.ArrayBuffer;
 
+//HACK!HACK! hack for teavm to allow fetch to be used in a way that is compatible with the existing Eaglercraft codebase
+// fuck
+
 public class TeaVMFetchJS {
 
 	@JSFunctor

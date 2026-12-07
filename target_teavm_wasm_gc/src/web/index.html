@@ -1181,8 +1181,29 @@
 					window.__log.push(__EAGLER_SERVER_WORKER_AVAILABLE__
 						? "L:[shell] dedicated mesh + server Wasm compiled"
 						: "L:[shell] dedicated mesh Wasm + shared full-image server module compiled");
-					window.__eaglerWasmRuntimeURL = new URL("classes.wasm-runtime.js?v=__EAGLER_BUILD_ID__", location.href).href;
-					window.__eaglerWasmWorkerBootstrapURL = new URL("worker-bootstrap.js?v=__EAGLER_BUILD_ID__", location.href).href;
+					const workerRuntimeURL = new URL("classes.wasm-runtime.js?v=__EAGLER_BUILD_ID__", location.href).href;
+					const workerBootstrapURL = new URL("worker-bootstrap.js?v=__EAGLER_BUILD_ID__", location.href).href;
+					window.__eaglerWasmRuntimeURL = workerRuntimeURL;
+					window.__eaglerWasmWorkerBootstrapURL = workerBootstrapURL;
+					try {
+						const [runtimeResponse, bootstrapResponse] = await Promise.all([
+							fetch(workerRuntimeURL, { cache: "force-cache" }),
+							fetch(workerBootstrapURL, { cache: "force-cache" })
+						]);
+						if (!runtimeResponse.ok || !bootstrapResponse.ok) {
+							throw new Error("HTTP " + runtimeResponse.status + "/" + bootstrapResponse.status);
+						}
+						const [runtimeSource, bootstrapSource] = await Promise.all([
+							runtimeResponse.text(),
+							bootstrapResponse.text()
+						]);
+						window.__eaglerWasmRuntimeURL = URL.createObjectURL(
+							new Blob([runtimeSource], { type: "text/javascript" }));
+						window.__eaglerWasmWorkerBootstrapURL = URL.createObjectURL(
+							new Blob([bootstrapSource], { type: "text/javascript" }));
+					} catch (workerScriptError) {
+						window.__log.push("W:[shell] Could not prepare offline worker scripts: " + workerScriptError);
+					}
 					if (typeof window.__eaglerWasmServerWorkerBootstrapURL !== "string") {
 						window.__eaglerWasmServerWorkerBootstrapURL = window.__eaglerWasmWorkerBootstrapURL;
 					}

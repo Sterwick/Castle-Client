@@ -6,6 +6,9 @@ Castle Client is a Castle Client branded build of the Eaglercraft 26.2 (u2) work
 The game engine is still Eaglercraft/Minecraft 26.2 — this project changes the
 player-facing branding and adds the Castle Client mod-menu overlay.
 
+# **CHAT APP:**
+https://communismnetwork.calvinthegreat.org/
+
 ## What was changed (Take this as a summary of the commits that was added before github repo)
 (And yes, this summary was made by AI)
 

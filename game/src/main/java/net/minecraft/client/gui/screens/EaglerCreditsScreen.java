@@ -29,6 +29,7 @@ public class EaglerCreditsScreen extends Screen {
          .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
          .append(Component.translatableWithFallback("eagler.credits.madeBy", "\nMade by o_xer").withStyle(ChatFormatting.AQUA))
          .append(Component.translatableWithFallback("eagler.credits.client", "\nClient Made By Sterwickg").withStyle(ChatFormatting.AQUA))
+         .append(Component.translatableWithFallback("eagler.credits.client.contributions", "\nBugfixes and more by kyprix").withStyle(ChatFormatting.AQUA))
          .append(Component.translatableWithFallback("eagler.credits.basedOnLong", "\n\nHeavily based on EaglercraftX 1.8 by lax1dude.")
             .withStyle(ChatFormatting.WHITE))
          .append(Component.translatableWithFallback("eagler.credits.contributors", "\n\nOriginal EaglercraftX 1.8 contributors")

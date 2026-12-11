@@ -78,6 +78,7 @@ import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
@@ -132,6 +133,8 @@ public class Hud {
    private static final Identifier HEART_VEHICLE_FULL_SPRITE = Identifier.withDefaultNamespace("hud/heart/vehicle_full");
    private static final Identifier HEART_VEHICLE_HALF_SPRITE = Identifier.withDefaultNamespace("hud/heart/vehicle_half");
    // Castle Client: Health Indicators' world-space hearts.
+   /** Beyond this many blocks an indicator is not drawn. */
+   private static final double CASTLE_HEALTH_BAR_MAX_DISTANCE = 30.0;
    private static final Identifier INDICATOR_HEART_CONTAINER = Identifier.withDefaultNamespace("hud/heart/container");
    private static final Identifier INDICATOR_HEART_FULL = Identifier.withDefaultNamespace("hud/heart/full");
    private static final Identifier INDICATOR_HEART_HALF = Identifier.withDefaultNamespace("hud/heart/half");
@@ -1257,7 +1260,7 @@ public class Hud {
          double dy = entity.getEyeY() - cameraPos.y();
          double dz = entity.getZ() - cameraPos.z();
          double distanceSq = dx * dx + dy * dy + dz * dz;
-         if (distanceSq < 1.0 || distanceSq > 48.0 * 48.0) {
+         if (distanceSq < 1.0 || distanceSq > CASTLE_HEALTH_BAR_MAX_DISTANCE * CASTLE_HEALTH_BAR_MAX_DISTANCE) {
             continue;
          }
          if (dx * forwardX + dy * forwardY + dz * forwardZ <= 0.05) {
@@ -1274,6 +1277,9 @@ public class Hud {
          int centerX = (int)Math.round((screen.x * 0.5 + 0.5) * screenWidth);
          int top = (int)Math.round((0.5 - screen.y * 0.5) * screenHeight);
          if (centerX < -80 || centerX > screenWidth + 80 || top < -80 || top > screenHeight + 80) {
+            continue;
+         }
+         if (!this.castleHealthBarHasLineOfSight(cameraPos, entity)) {
             continue;
          }
 
@@ -1330,6 +1336,23 @@ public class Hud {
             }
          }
       }
+   }
+
+   private boolean castleHealthBarHasLineOfSight(final Vec3 cameraPos, final Entity entity) {
+      if (this.minecraft.level == null) {
+         return false;
+      }
+      if (this.minecraft.player != null && this.minecraft.player.isSpectator()) {
+         // Spectators see through terrain, so the bars should too.
+         return true;
+      }
+      // Clip against block collision shapes so an indicator disappears as soon
+      // as the mob is behind terrain, a wall, or a closed door. Fluids do not
+      // block sight, matching how the mob itself remains visible underwater.
+      Vec3 target = new Vec3(entity.getX(), entity.getEyeY(), entity.getZ());
+      BlockHitResult hit = this.minecraft.level.clip(new ClipContext(cameraPos, target,
+         ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this.minecraft.player));
+      return hit.getType() == HitResult.Type.MISS;
    }
 
    private void extractCastleArmorHud(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
